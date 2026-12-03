@@ -33,6 +33,26 @@ const source = computed(() => status.value?.source)
 const isOpenWrt = computed(() => status.value?.platform === 'openwrt')
 const pendingNames: Record<string, MessageKey> = { listen: 'settings.listen', webPort: 'settings.webPort', udpPort: 'settings.udpPort' }
 
+// 當前 tailnet 訪客可供一鍵加入白名單的身份項（帳號、標籤或節點名）
+const callerTokens = computed(() => {
+  const id = status.value?.identity
+  if (source.value !== 'tailnet' || !id) return []
+  const list: string[] = []
+  if (id.loginName && id.loginName !== 'tagged-devices') list.push(id.loginName)
+  for (const tag of id.tags ?? []) {
+    if (tag && !list.includes(tag)) list.push(tag)
+  }
+  if (id.node) list.push(id.node)
+  return list
+})
+
+function addAllowed(v: string) {
+  const lower = v.toLowerCase()
+  if (!form.value.allowedLogins.some((x) => x.trim().toLowerCase() === lower)) {
+    form.value.allowedLogins.push(v)
+  }
+}
+
 // ---- 管理界面存取：端口、局域网访问、局域网密码（立即生效）----
 const con = ref<ConsoleInfo | null>(null)
 const conForm = ref({ port: 7890, lan: false })
@@ -225,6 +245,19 @@ onUnmounted(() => window.clearTimeout(prxTimer))
         <NFormItem :label="t('settings.allowedLogins')">
           <NSpace vertical style="width: 100%">
             <NDynamicTags v-model:value="form.allowedLogins" />
+            <NSpace v-if="callerTokens.length" align="center" :size="6">
+              <NText depth="3" style="font-size: 12px">{{ t('settings.currentIdentity') }}</NText>
+              <NButton
+                v-for="tok in callerTokens"
+                :key="tok"
+                size="tiny"
+                secondary
+                :disabled="form.allowedLogins.some((x) => x.trim().toLowerCase() === tok.toLowerCase())"
+                @click="addAllowed(tok)"
+              >
+                + {{ tok }}
+              </NButton>
+            </NSpace>
             <NText depth="3" style="font-size: 12px">
               {{ t('settings.allowedHint') }}
             </NText>

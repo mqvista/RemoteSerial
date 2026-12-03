@@ -70,7 +70,7 @@ func (s *Server) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	who := requesterLabel(r)
 
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		OriginPatterns: []string{"localhost:*", "127.0.0.1:*"},
+		OriginPatterns: wsOriginPatterns(),
 	})
 	if err != nil {
 		return

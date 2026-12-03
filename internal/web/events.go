@@ -8,7 +8,18 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
+
+	"rsagent/internal/buildinfo"
 )
+
+// wsOriginPatterns 决定 WebSocket 额外放行的 Origin。
+// 正式版仅允许同源（coder/websocket 默认行为）；仅 dev 模式放行 localhost / 127.0.0.1 供 Vite 代理开发使用。
+func wsOriginPatterns() []string {
+	if buildinfo.Version == "dev" {
+		return []string{"localhost:*", "127.0.0.1:*"}
+	}
+	return nil
+}
 
 // Hub 把状态变化广播给所有 /ws/events 连接。
 type Hub struct {
@@ -54,8 +65,7 @@ type Event struct {
 
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		// webview 和浏览器的 Origin 与 Host 一致；Vite 开发服务器通过代理访问时 Origin 是 localhost:5173。
-		OriginPatterns: []string{"localhost:*", "127.0.0.1:*"},
+		OriginPatterns: wsOriginPatterns(),
 	})
 	if err != nil {
 		return

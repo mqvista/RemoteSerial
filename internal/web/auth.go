@@ -44,8 +44,8 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			http.Error(w, i18n.T("无法识别请求方身份"), http.StatusForbidden)
 			return
 		}
-		if !s.loginAllowed(id.LoginName) {
-			s.deps.Log.Warn(i18n.T("登录名不在白名单，拒绝访问"), "login", id.LoginName, "node", id.Node, "path", r.URL.Path)
+		if !s.identityAllowed(id) {
+			s.deps.Log.Warn(i18n.T("登录名不在白名单，拒绝访问"), "login", id.LoginName, "node", id.Node, "tags", id.Tags, "path", r.URL.Path)
 			http.Error(w, i18n.T("此账号无权访问"), http.StatusForbidden)
 			return
 		}
@@ -54,14 +54,42 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-func (s *Server) loginAllowed(login string) bool {
-	allowed := s.deps.Config.Access.AllowedLogins
+func (s *Server) identityAllowed(id *tsnode.Identity) bool {
+	return identityAllowed(s.deps.Config.Snapshot().Access.AllowedLogins, id)
+}
+
+// identityAllowed 检查 tailnet 请求方身份是否在白名单内。
+// 白名单支持三种规则（不区分大小写）：
+//   - 个人登录名，如 you@gmail.com（也兼容 tagged-devices）
+//   - 标签，如 tag:mqvista
+//   - 节点名，如 mq-router 或 mq-router.tail859833.ts.net
+func identityAllowed(allowed []string, id *tsnode.Identity) bool {
 	if len(allowed) == 0 {
 		return true
 	}
-	login = strings.ToLower(strings.TrimSpace(login))
-	for _, a := range allowed {
-		if strings.ToLower(strings.TrimSpace(a)) == login {
+	if id == nil {
+		return false
+	}
+	login := strings.ToLower(strings.TrimSpace(id.LoginName))
+	node := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(id.Node), "."))
+	shortNode, _, _ := strings.Cut(node, ".")
+	for _, raw := range allowed {
+		a := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(raw), "."))
+		if a == "" {
+			continue
+		}
+		if strings.HasPrefix(a, "tag:") {
+			for _, t := range id.Tags {
+				if strings.ToLower(strings.TrimSpace(t)) == a {
+					return true
+				}
+			}
+			continue
+		}
+		if login != "" && a == login {
+			return true
+		}
+		if node != "" && (a == node || a == shortNode) {
 			return true
 		}
 	}

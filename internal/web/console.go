@@ -3,8 +3,10 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
+	"rsagent/internal/config"
 	"rsagent/internal/i18n"
 	"strconv"
 	"time"
@@ -26,7 +28,7 @@ type ConsoleInfo struct {
 }
 
 func (s *Server) consoleInfo() ConsoleInfo {
-	c := s.deps.Config
+	c := s.deps.Config.Snapshot()
 	return ConsoleInfo{
 		Port:        c.ConsolePort(),
 		LAN:         c.Access.LAN,
@@ -54,7 +56,7 @@ func (s *Server) checkConsolePort(port int) error {
 	if name, ok := reservedPorts[port]; ok && platform.OpenWrt() {
 		return i18n.Errorf("端口 %d 通常由 %s 使用，请换一个", port, name)
 	}
-	for _, b := range s.deps.Config.Bridges {
+	for _, b := range s.deps.Config.Snapshot().Bridges {
 		if b.TCPPort == port || b.LocalPort == port {
 			name := b.Name
 			if name == "" {
@@ -78,9 +80,9 @@ func (s *Server) handleConsolePut(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, i18n.T("请求体格式错误"))
 		return
 	}
-	cfg := s.deps.Config
-	oldPort := cfg.ConsolePort()
-	port, lan := oldPort, cfg.Access.LAN
+	cur := s.deps.Config.Snapshot()
+	oldPort := cur.ConsolePort()
+	port, lan := oldPort, cur.Access.LAN
 	if req.Port != nil {
 		port = *req.Port
 	}
@@ -97,32 +99,39 @@ func (s *Server) handleConsolePut(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if port == oldPort && lan == cfg.Access.LAN {
+	if port == oldPort && lan == cur.Access.LAN {
 		writeJSON(w, http.StatusOK, s.consoleInfo())
 		return
 	}
 
-	host, _, _ := net.SplitHostPort(cfg.Listen)
-	backup := *cfg
-	cfg.Listen = net.JoinHostPort(host, strconv.Itoa(port))
-	cfg.Access.LAN = lan
-	// OpenWrt 上两侧共用一个端口：原来相同就一起改
-	if cfg.Tailscale.WebPort == oldPort {
-		cfg.Tailscale.WebPort = port
-	}
-	if err := cfg.Validate(); err != nil {
-		*cfg = backup
+	_, err := s.deps.Config.Modify("", func(cfg *config.Config) error {
+		host, _, _ := net.SplitHostPort(cfg.Listen)
+		cfg.Listen = net.JoinHostPort(host, strconv.Itoa(port))
+		cfg.Access.LAN = lan
+		// OpenWrt 上两侧共用一个端口：原来相同就一起改
+		if cfg.Tailscale.WebPort == oldPort {
+			cfg.Tailscale.WebPort = port
+		}
+		if err := cfg.Validate(); err != nil {
+			return httpError{http.StatusBadRequest, err.Error()}
+		}
+		if s.deps.Console != nil {
+			if err := s.deps.Console.Apply(cfg.ConsoleBind(), cfg.Tailscale.WebPort); err != nil {
+				return httpError{http.StatusConflict, i18n.Sprintf("无法监听端口 %d: %v", port, err)}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		var he httpError
+		if errors.As(err, &he) {
+			writeError(w, he.code, he.msg)
+			return
+		}
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if s.deps.Console != nil {
-		if err := s.deps.Console.Apply(cfg.ConsoleBind(), cfg.Tailscale.WebPort); err != nil {
-			*cfg = backup
-			writeError(w, http.StatusConflict, i18n.Sprintf("无法监听端口 %d: %v", port, err))
-			return
-		}
-	}
-	if err := cfg.Save(s.deps.Paths.ConfigFile); err != nil {
+	if err := s.deps.Config.Save(s.deps.Paths.ConfigFile); err != nil {
 		s.deps.Log.Error(i18n.T("保存配置失败"), "err", err)
 	}
 	info := s.consoleInfo()

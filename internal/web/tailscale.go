@@ -3,7 +3,9 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"rsagent/internal/config"
 	"rsagent/internal/i18n"
 	"strings"
 	"time"
@@ -49,16 +51,19 @@ func (s *Server) handleTailscaleLogin(w http.ResponseWriter, r *http.Request) {
 			s.deps.Log.Warn(i18n.T("重新登录前停止节点失败"), "err", err)
 		}
 	}
-	if req.Hostname != "" || req.ControlURL != s.deps.Config.Tailscale.ControlURL {
+	cur := s.deps.Config.Snapshot()
+	if req.Hostname != "" || req.ControlURL != cur.Tailscale.ControlURL {
 		if err := s.deps.Node.UpdateConfig(req.Hostname, req.ControlURL); err != nil {
 			writeError(w, http.StatusConflict, err.Error())
 			return
 		}
-		if req.Hostname != "" {
-			s.deps.Config.Tailscale.Hostname = req.Hostname
-		}
-		s.deps.Config.Tailscale.ControlURL = req.ControlURL
-		if err := s.deps.Config.Save(s.deps.Paths.ConfigFile); err != nil {
+		if _, err := s.deps.Config.Modify(s.deps.Paths.ConfigFile, func(cfg *config.Config) error {
+			if req.Hostname != "" {
+				cfg.Tailscale.Hostname = req.Hostname
+			}
+			cfg.Tailscale.ControlURL = req.ControlURL
+			return nil
+		}); err != nil {
 			s.deps.Log.Error(i18n.T("保存配置失败"), "err", err)
 		}
 	}
@@ -71,13 +76,16 @@ func (s *Server) handleTailscaleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
-	if len(tags) > 0 && strings.Join(tags, ",") != strings.Join(s.deps.Config.Tailscale.Tags, ",") {
-		s.deps.Config.Tailscale.Tags = tags
-		if err := s.deps.Config.Save(s.deps.Paths.ConfigFile); err != nil {
+	cur = s.deps.Config.Snapshot()
+	if len(tags) > 0 && strings.Join(tags, ",") != strings.Join(cur.Tailscale.Tags, ",") {
+		if _, err := s.deps.Config.Modify(s.deps.Paths.ConfigFile, func(cfg *config.Config) error {
+			cfg.Tailscale.Tags = tags
+			return nil
+		}); err != nil {
 			s.deps.Log.Error(i18n.T("保存配置失败"), "err", err)
 		}
 	}
-	s.deps.Log.Info(i18n.T("已发起 Tailscale 登录"), "hostname", s.deps.Config.Tailscale.Hostname, "tags", tags, "oauth", strings.HasPrefix(req.AuthKey, "tskey-client-"), "by", requesterLabel(r))
+	s.deps.Log.Info(i18n.T("已发起 Tailscale 登录"), "hostname", s.deps.Config.Snapshot().Tailscale.Hostname, "tags", tags, "oauth", strings.HasPrefix(req.AuthKey, "tskey-client-"), "by", requesterLabel(r))
 	writeJSON(w, http.StatusAccepted, s.deps.Node.Snapshot())
 }
 
@@ -155,16 +163,21 @@ func (s *Server) handleTailscaleRoutesPut(w http.ResponseWriter, r *http.Request
 			clean = append(clean, rt)
 		}
 	}
-	s.deps.Config.Tailscale.AdvertiseRoutes = clean
-	if err := s.deps.Config.Validate(); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	if err := s.deps.Node.SetAdvertiseRoutesConfig(r.Context(), clean); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	if err := s.deps.Config.Save(s.deps.Paths.ConfigFile); err != nil {
+	if _, err := s.deps.Config.Modify(s.deps.Paths.ConfigFile, func(cfg *config.Config) error {
+		cfg.Tailscale.AdvertiseRoutes = clean
+		if err := cfg.Validate(); err != nil {
+			return httpError{http.StatusBadRequest, err.Error()}
+		}
+		if err := s.deps.Node.SetAdvertiseRoutesConfig(r.Context(), clean); err != nil {
+			return httpError{http.StatusBadRequest, err.Error()}
+		}
+		return nil
+	}); err != nil {
+		var he httpError
+		if errors.As(err, &he) {
+			writeError(w, he.code, he.msg)
+			return
+		}
 		writeError(w, http.StatusInternalServerError, i18n.Sprintf("保存配置失败: %v", err))
 		return
 	}

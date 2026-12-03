@@ -14,6 +14,7 @@ import (
 	"rsagent/internal/i18n"
 	"strconv"
 	"strings"
+	"sync"
 
 	"rsagent/internal/platform"
 )
@@ -21,8 +22,11 @@ import (
 // CurrentVersion 是当前配置文件格式版本，用于日后迁移。
 const CurrentVersion = 1
 
-// Config 是配置文件的根结构。
+// Config 是配置文件的根结构。运行时可能被多个 HTTP 请求和后台循环并发读写，
+// 请通过 Snapshot() 读取、通过 Modify() 修改。
 type Config struct {
+	mu sync.RWMutex
+
 	Version   int       `json:"version"`
 	Listen    string    `json:"listen"`             // 本机引导/控制监听地址，webview 窗口访问此地址
 	LogLevel  string    `json:"logLevel"`           // debug | info | warn | error
@@ -264,8 +268,85 @@ func Load(path string) (cfg *Config, created bool, err error) {
 	return cfg, false, nil
 }
 
+// cloneLocked 返回深拷贝副本（不含锁）。调用方须持有读锁或写锁。
+func (c *Config) cloneLocked() *Config {
+	cp := &Config{
+		Version:    c.Version,
+		Listen:     c.Listen,
+		LogLevel:   c.LogLevel,
+		Language:   c.Language,
+		Tailscale:  c.Tailscale,
+		Access:     c.Access,
+		Update:     c.Update,
+		Proxy:      c.Proxy,
+		StatusFile: c.StatusFile,
+	}
+	cp.Tailscale.AdvertiseRoutes = append([]string{}, c.Tailscale.AdvertiseRoutes...)
+	cp.Tailscale.Tags = append([]string{}, c.Tailscale.Tags...)
+	cp.Access.AllowedLogins = append([]string{}, c.Access.AllowedLogins...)
+	cp.Bridges = make([]Bridge, len(c.Bridges))
+	for i, b := range c.Bridges {
+		if b.Match != nil {
+			m := *b.Match
+			b.Match = &m
+		}
+		cp.Bridges[i] = b
+	}
+	return cp
+}
+
+// copyFieldsLocked 把 src 的所有配置字段写回 c（不动锁）。调用方须持有 c 的写锁。
+func (c *Config) copyFieldsLocked(src *Config) {
+	c.Version = src.Version
+	c.Listen = src.Listen
+	c.LogLevel = src.LogLevel
+	c.Language = src.Language
+	c.Tailscale = src.Tailscale
+	c.Access = src.Access
+	c.Update = src.Update
+	c.Bridges = src.Bridges
+	c.Proxy = src.Proxy
+	c.StatusFile = src.StatusFile
+}
+
+// Snapshot 返回当前配置的并发安全深拷贝。
+func (c *Config) Snapshot() *Config {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.cloneLocked()
+}
+
+// Modify 在副本上执行修改、校验并原子落盘；全部成功后才替换内存中的配置，
+// 避免并发读取看到未校验的中间状态，也不会在失败时留下脏数据。
+// path 为空时只校验并更新内存，不写文件。
+func (c *Config) Modify(path string, fn func(*Config) error) (*Config, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	next := c.cloneLocked()
+	if err := fn(next); err != nil {
+		return nil, err
+	}
+	next.normalize()
+	if err := next.Validate(); err != nil {
+		return nil, err
+	}
+	if path != "" {
+		if err := next.saveUnlocked(path); err != nil {
+			return nil, err
+		}
+	}
+	c.copyFieldsLocked(next)
+	return next.cloneLocked(), nil
+}
+
 // Save 原子写入配置文件。
 func (c *Config) Save(path string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.saveUnlocked(path)
+}
+
+func (c *Config) saveUnlocked(path string) error {
 	c.normalize()
 	if err := c.Validate(); err != nil {
 		return err

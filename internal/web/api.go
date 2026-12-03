@@ -27,6 +27,7 @@ func (s *Server) routes() {
 	api.HandleFunc("PUT /api/proxy", s.handleProxyPut)
 	api.HandleFunc("POST /api/language/follow", s.handleLanguageFollow)
 	api.HandleFunc("GET /api/network/interfaces", s.handleInterfaces)
+	api.HandleFunc("POST /api/network/probe", s.handleNetworkProbe)
 
 	api.HandleFunc("GET /api/tailscale/status", s.handleTailscaleStatus)
 	api.HandleFunc("POST /api/tailscale/login", s.handleTailscaleLogin)
@@ -112,6 +113,7 @@ type UpdateSummary struct {
 }
 
 func (s *Server) buildStatus(r *http.Request) StatusResponse {
+	cfg := s.deps.Config.Snapshot()
 	resp := StatusResponse{
 		Version:       buildinfo.Version,
 		Commit:        buildinfo.Commit,
@@ -120,11 +122,11 @@ func (s *Server) buildStatus(r *http.Request) StatusResponse {
 		PlatformVer:   platform.OpenWrtRelease(),
 		UptimeSec:     int64(time.Since(s.deps.StartedAt).Seconds()),
 		DataDir:       s.deps.Paths.DataDir,
-		Listen:        s.deps.Config.Listen,
-		AccessWarning: len(s.deps.Config.Access.AllowedLogins) == 0,
+		Listen:        cfg.Listen,
+		AccessWarning: len(cfg.Access.AllowedLogins) == 0,
 		Language:      string(i18n.Current()),
-		LanguageAuto:  s.deps.Config.Language == "",
-		WebPort:       s.deps.Config.Tailscale.WebPort,
+		LanguageAuto:  cfg.Language == "",
+		WebPort:       cfg.Tailscale.WebPort,
 		Bridges:       []bridge.Status{},
 	}
 	if r != nil {
@@ -209,7 +211,7 @@ func (s *Server) handleLanguageFollow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	followed := false
-	if s.deps.Config.Language == "" {
+	if s.deps.Config.Snapshot().Language == "" {
 		l := i18n.Normalize(req.Lang)
 		if l == "" {
 			l = i18n.EN
@@ -225,10 +227,10 @@ func (s *Server) handleLanguageFollow(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleSettingsGet(w http.ResponseWriter, _ *http.Request) {
 	// 配置里只有局域网密码的哈希算敏感项，去掉后整体返回。auth key 不落盘。
-	c := *s.deps.Config
+	c := s.deps.Config.Snapshot()
 	c.Access.PasswordHash = ""
 	c.Proxy.URL = netproxy.Redact(c.Proxy.URL)
-	writeJSON(w, http.StatusOK, &c)
+	writeJSON(w, http.StatusOK, c)
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

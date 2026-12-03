@@ -7,7 +7,7 @@ LDFLAGS := -s -w \
 	-X rsagent/internal/buildinfo.Commit=$(COMMIT) \
 	-X rsagent/internal/buildinfo.Date=$(DATE)
 
-.PHONY: all web windows linux-arm64 linux-amd64 darwin darwin-arm64 darwin-amd64 macapp dmg deb openwrt openwrt-pkg router luci luci-pot manifest run test clean
+.PHONY: all web windows linux-arm64 linux-amd64 darwin darwin-arm64 darwin-amd64 macapp dmg deb openwrt openwrt-pkg router luci luci-pot manifest release run test clean
 
 all: web windows linux-arm64
 
@@ -90,27 +90,44 @@ darwin-amd64:
 	MACOSX_DEPLOYMENT_TARGET=$(MACOS_MIN) CGO_ENABLED=1 GOOS=darwin GOARCH=amd64 CGO_CFLAGS="-arch x86_64 -mmacosx-version-min=$(MACOS_MIN)" CGO_LDFLAGS="-arch x86_64 -mmacosx-version-min=$(MACOS_MIN)" go build -trimpath -ldflags "$(LDFLAGS)" -o dist/rsagent-darwin-amd64 ./cmd/rsagent
 
 # macOS .app 包（arm64 + x86_64 通用二进制，ad-hoc 签名）：make macapp VERSION=0.4.0
+# 在本机临时目录组装与签名再拷回 dist/，避免仓库位于 SMB/NAS 时 codesign 因 AppleDouble/xattr 失败。
 # 产物 dist/RemoteSerial Agent.app 以及 dist/rsagent-macos.zip
 APP := dist/RemoteSerial Agent.app
 APP_VERSION := $(patsubst v%,%,$(VERSION))
 macapp: darwin
-	rm -rf "$(APP)"
-	mkdir -p "$(APP)/Contents/MacOS" "$(APP)/Contents/Resources"
-	lipo -create -output "$(APP)/Contents/MacOS/rsagent" dist/rsagent-darwin-arm64 dist/rsagent-darwin-amd64
-	sed 's/@VERSION@/$(if $(filter dev,$(APP_VERSION)),0.0.0,$(APP_VERSION))/g' deploy/macos/Info.plist > "$(APP)/Contents/Info.plist"
-	cp deploy/macos/rsagent.icns "$(APP)/Contents/Resources/rsagent.icns"
-	codesign --force --sign - "$(APP)"
-	cd dist && rm -f rsagent-macos.zip && ditto -c -k --keepParent "RemoteSerial Agent.app" rsagent-macos.zip
+	@TMP=$$(mktemp -d) && trap 'rm -rf "$$TMP"' EXIT && \
+	APP_TMP="$$TMP/RemoteSerial Agent.app" && \
+	mkdir -p "$$APP_TMP/Contents/MacOS" "$$APP_TMP/Contents/Resources" && \
+	lipo -create -output "$$APP_TMP/Contents/MacOS/rsagent" dist/rsagent-darwin-arm64 dist/rsagent-darwin-amd64 && \
+	sed 's/@VERSION@/$(if $(filter dev,$(APP_VERSION)),0.0.0,$(APP_VERSION))/g' deploy/macos/Info.plist > "$$APP_TMP/Contents/Info.plist" && \
+	cp deploy/macos/rsagent.icns "$$APP_TMP/Contents/Resources/rsagent.icns" && \
+	xattr -cr "$$APP_TMP" && \
+	codesign --force --sign - "$$APP_TMP" && \
+	ditto -c -k --keepParent "$$APP_TMP" "$$TMP/rsagent-macos.zip" && \
+	rm -rf "$(APP)" dist/rsagent-macos.zip && \
+	cp "$$TMP/rsagent-macos.zip" dist/rsagent-macos.zip && \
+	ditto --norsrc "$$APP_TMP" "$(APP)"
 
 # 拖放安装用的磁盘映像：.app 加一个指向 /Applications 的快捷方式。自更新仍使用 zip。
 DMG := dist/rsagent-macos.dmg
 dmg: macapp
-	rm -rf build/dmg "$(DMG)"
-	mkdir -p build/dmg
-	ditto "$(APP)" "build/dmg/RemoteSerial Agent.app"
-	ln -s /Applications build/dmg/Applications
-	hdiutil create -volname "RemoteSerial Agent" -srcfolder build/dmg -ov -format UDZO "$(DMG)"
-	rm -rf build/dmg
+	@TMP=$$(mktemp -d) && trap 'rm -rf "$$TMP"' EXIT && \
+	mkdir -p "$$TMP/dmg" && \
+	ditto -x -k dist/rsagent-macos.zip "$$TMP/dmg" && \
+	ln -s /Applications "$$TMP/dmg/Applications" && \
+	hdiutil create -volname "RemoteSerial Agent" -srcfolder "$$TMP/dmg" -ov -format UDZO "$$TMP/rsagent-macos.dmg" && \
+	cp "$$TMP/rsagent-macos.dmg" "$(DMG)"
+
+# 一键构建全部发布产物（macOS 主机）：make release VERSION=0.6.8
+release:
+	@test "$(VERSION)" != "dev" || { echo "usage: make release VERSION=x.y.z"; exit 2; }
+	rm -rf dist
+	$(MAKE) web windows linux-arm64 linux-amd64 VERSION=$(VERSION)
+	$(MAKE) deb VERSION=$(VERSION) ARCH=arm64
+	$(MAKE) deb VERSION=$(VERSION) ARCH=amd64
+	$(MAKE) dmg openwrt openwrt-pkg VERSION=$(VERSION)
+	rm -rf "dist/RemoteSerial Agent.app" dist/rsagent-darwin-*
+	$(MAKE) manifest VERSION=$(VERSION)
 
 run:
 	go run ./cmd/rsagent run --console

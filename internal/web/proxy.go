@@ -33,7 +33,7 @@ type proxyInfo struct {
 }
 
 func (s *Server) proxyInfo() proxyInfo {
-	p := s.deps.Config.Proxy
+	p := s.deps.Config.Snapshot().Proxy
 	info := proxyInfo{URL: netproxy.Redact(p.URL), Update: p.Update, Tailscale: p.Tailscale, Backend: config.BackendEmbedded}
 	if s.deps.Node != nil && s.deps.Node.System() {
 		info.Backend = config.BackendSystem
@@ -65,24 +65,28 @@ func (s *Server) handleProxyPut(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, i18n.Sprintf("请求体格式错误: %v", err))
 		return
 	}
-	cfg := s.deps.Config
-	old := cfg.Proxy
-	p := config.Proxy{URL: netproxy.Restore(strings.TrimSpace(req.URL), old.URL), Update: req.Update, Tailscale: req.Tailscale}
-	cfg.Proxy = p
-	if err := cfg.Validate(); err != nil {
-		cfg.Proxy = old
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	if err := cfg.Save(s.deps.Paths.ConfigFile); err != nil {
-		cfg.Proxy = old
+	var old, nextProxy config.Proxy
+	_, err := s.deps.Config.Modify(s.deps.Paths.ConfigFile, func(cfg *config.Config) error {
+		old = cfg.Proxy
+		nextProxy = config.Proxy{URL: netproxy.Restore(strings.TrimSpace(req.URL), old.URL), Update: req.Update, Tailscale: req.Tailscale}
+		cfg.Proxy = nextProxy
+		if err := cfg.Validate(); err != nil {
+			return httpError{http.StatusBadRequest, err.Error()}
+		}
+		return nil
+	})
+	if err != nil {
+		if he, ok := err.(httpError); ok {
+			writeError(w, he.code, he.msg)
+			return
+		}
 		writeError(w, http.StatusInternalServerError, i18n.Sprintf("保存配置失败: %v", err))
 		return
 	}
 	if s.deps.Proxy != nil {
-		s.deps.Proxy.Apply(old, p)
+		s.deps.Proxy.Apply(old, nextProxy)
 	}
-	s.deps.Log.Info(i18n.T("代理设置已更新"), "proxy", netproxy.Redact(p.URL), "update", p.Update, "tailscale", p.Tailscale, "by", requesterLabel(r))
+	s.deps.Log.Info(i18n.T("代理设置已更新"), "proxy", netproxy.Redact(nextProxy.URL), "update", nextProxy.Update, "tailscale", nextProxy.Tailscale, "by", requesterLabel(r))
 	s.hub.Notify()
 	writeJSON(w, http.StatusOK, s.proxyInfo())
 }

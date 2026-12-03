@@ -88,6 +88,7 @@ type Bridge struct {
 	onChg func()
 
 	mu           sync.Mutex
+	writeMu      sync.Mutex // 串行化对 serial.Port 的写入（TCP 客户端与网页终端可能同时写）
 	state        State
 	resolved     string
 	lastErr      i18n.Text // 渲染状态时按当前语言翻译
@@ -224,6 +225,13 @@ func (b *Bridge) Subscribe() ([]Chunk, <-chan Chunk, func()) {
 	}
 }
 
+// writePort 串行写入串口，避免 TCP 客户端与网页终端并发写同一个 serial.Port。
+func (b *Bridge) writePort(p serial.Port, data []byte) (int, error) {
+	b.writeMu.Lock()
+	defer b.writeMu.Unlock()
+	return p.Write(data)
+}
+
 // WriteDevice 直接向串口写入，供网页终端输入使用。
 func (b *Bridge) WriteDevice(p []byte) error {
 	b.mu.Lock()
@@ -235,7 +243,7 @@ func (b *Bridge) WriteDevice(p []byte) error {
 		}
 		return i18n.New("串口未打开")
 	}
-	n, err := port.Write(p)
+	n, err := b.writePort(port, p)
 	b.toDevice.Add(int64(n))
 	if n > 0 {
 		b.captureTx(p[:n])
@@ -778,6 +786,31 @@ func (b *Bridge) acceptClient(ctx context.Context, c net.Conn, kind string) {
 		client = srv
 	}
 
+	// 放锁期间（replace 断开旧连接或 RFC2217 协商）桥接可能已停止，或有另一个新连接抢先接入。
+	if ctx.Err() != nil {
+		b.mu.Unlock()
+		_ = c.Close()
+		return
+	}
+	for b.client != nil {
+		if b.cfg.ClientPolicy == "reject" {
+			b.mu.Unlock()
+			b.log.Info(i18n.T("已有客户端，拒绝新连接"), "new", label)
+			_, _ = c.Write([]byte("rsagent: port busy\r\n"))
+			_ = c.Close()
+			return
+		}
+		prev := b.client
+		b.mu.Unlock()
+		b.dropClientConn(prev, i18n.T("被新连接替换"))
+		b.mu.Lock()
+		if ctx.Err() != nil {
+			b.mu.Unlock()
+			_ = c.Close()
+			return
+		}
+	}
+
 	cctx, ccancel := context.WithCancel(ctx)
 	b.client = client
 	b.clientNet = c
@@ -819,7 +852,7 @@ func (b *Bridge) serveClient(ctx context.Context, client io.ReadWriteCloser, nc 
 			p := b.port
 			b.mu.Unlock()
 			if p != nil {
-				if wn, werr := p.Write(buf[:n]); werr != nil {
+				if wn, werr := b.writePort(p, buf[:n]); werr != nil {
 					b.log.Debug(i18n.T("写入串口失败"), "err", werr)
 				} else if wn > 0 {
 					b.captureTx(buf[:wn])

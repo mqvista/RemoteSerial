@@ -148,8 +148,10 @@ func (s *Server) handleTailscaleBackend(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
-	s.deps.Config.Tailscale.Backend = req.Backend
-	if err := s.deps.Config.Save(s.deps.Paths.ConfigFile); err != nil {
+	if _, err := s.deps.Config.Modify(s.deps.Paths.ConfigFile, func(cfg *config.Config) error {
+		cfg.Tailscale.Backend = req.Backend
+		return nil
+	}); err != nil {
 		writeError(w, http.StatusInternalServerError, i18n.Sprintf("保存配置失败: %v", err))
 		return
 	}

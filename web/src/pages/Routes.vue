@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { NAlert, NButton, NCard, NDynamicInput, NList, NListItem, NSpace, NTag, NText, NThing, useMessage } from 'naive-ui'
+import { NAlert, NButton, NCard, NDynamicInput, NInput, NList, NListItem, NSpace, NTag, NText, NThing, useMessage } from 'naive-ui'
 import { api } from '../api'
-import type { InterfaceInfo, RouteStatus } from '../api'
+import type { InterfaceInfo, ProbeResult, RouteStatus } from '../api'
 import { useStatus } from '../status'
 import { t } from '../i18n'
 
@@ -14,6 +14,10 @@ const saved = ref<RouteStatus>({ advertised: [], approved: [] })
 const ifaces = ref<InterfaceInfo[]>([])
 const showHidden = ref(false)
 const busy = ref(false)
+
+const probeTarget = ref('')
+const probing = ref(false)
+const probeResult = ref<ProbeResult | null>(null)
 
 // 系统 Tailscale 由 luci-app-tailscale-community 管理时，它保存设置会用自己的子网路由列表覆盖这里的设置
 const luciManaged = computed(() => status.value?.tailscale.backend === 'system' && !!status.value?.tailscale.system?.luciApp)
@@ -57,6 +61,20 @@ async function save() {
   }
 }
 
+async function runProbe() {
+  const target = probeTarget.value.trim()
+  if (!target) return
+  probing.value = true
+  probeResult.value = null
+  try {
+    probeResult.value = await api.probe(target)
+  } catch (e) {
+    message.error(String(e))
+  } finally {
+    probing.value = false
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -95,6 +113,28 @@ onMounted(load)
         </NListItem>
       </NList>
       <NText v-if="!visibleIfaces.length" depth="3">{{ t('routes.noIfaces') }}</NText>
+    </NCard>
+
+    <NCard :title="t('routes.probeTitle')">
+      <NSpace vertical :size="10">
+        <NText depth="3" style="font-size: 12px">{{ t('routes.probeHint') }}</NText>
+        <NSpace align="center">
+          <NInput
+            v-model:value="probeTarget"
+            :placeholder="t('routes.probePlaceholder')"
+            style="width: 260px"
+            @keyup.enter="runProbe"
+          />
+          <NButton type="primary" :loading="probing" :disabled="!probeTarget.trim()" @click="runProbe">{{ t('routes.probeRun') }}</NButton>
+        </NSpace>
+        <NAlert v-if="probeResult" :type="probeResult.ok ? 'success' : 'error'">
+          {{
+            probeResult.ok
+              ? t('routes.probeOK', { ms: probeResult.latencyMs.toFixed(1), local: probeResult.localAddr ?? '', remote: probeResult.remoteAddr ?? probeResult.target })
+              : t('routes.probeFail', { ms: probeResult.latencyMs.toFixed(1), err: probeResult.err ?? '' })
+          }}
+        </NAlert>
+      </NSpace>
     </NCard>
   </NSpace>
 </template>

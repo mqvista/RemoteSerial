@@ -456,5 +456,9 @@ var catalog = map[string][2]string{
 	"串口已拔出":                                       {"Serial device unplugged", "序列埠裝置已拔除"},
 	"串口不在，拒绝新连接":                                  {"Serial device not present; rejecting the new connection", "序列埠裝置不在，拒絕新連線"},
 	"串口 %s 已被桥接 %s 使用（检查两个桥接的串口与 USB 比对设置）": {"serial port %s is already used by bridge %s (check both bridges' port and USB match settings)", "序列埠 %s 已被橋接 %s 使用（請檢查兩個橋接的序列埠與 USB 比對設定）"},
-	"浏览器登录超时：请重新点「在浏览器中登录」取得新的认证链接":         {"Browser login timed out: click \"Log in with browser\" again to get a new link", "瀏覽器登入逾時：請重新點「在瀏覽器中登入」取得新的認證連結"},
+	"浏览器登录超时：请重新点「在浏览器中登录」取得新的认证链接": {"Browser login timed out: click \"Log in with browser\" again to get a new link", "瀏覽器登入逾時：請重新點「在瀏覽器中登入」取得新的認證連結"},
+	"白名单不能把当前访问的身份排除在外，否则会切断你自己的连接": {"the allowlist cannot exclude your current identity, or it would cut your own connection", "白名單不能把目前存取的身份排除在外，否則會切斷你自己的連線"},
+	"地址格式错误，请填写 IP:端口 或 主机:端口": {"invalid target address; enter IP:port or host:port", "位址格式錯誤，請填寫 IP:連接埠 或 主機:連接埠"},
+	"网络探测": {"Network probe", "網路探測"},
+	"无法挂接子网路由转发，内嵌节点可能无法转发子网 TCP/UDP 流量": {"Could not hook subnet forwarding; the embedded node may not forward subnet TCP/UDP traffic", "無法掛接子網路由轉發，內嵌節點可能無法轉發子網 TCP/UDP 流量"},
 }

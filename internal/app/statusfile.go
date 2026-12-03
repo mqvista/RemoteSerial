@@ -147,13 +147,14 @@ func statusFileLoop(ctx context.Context, cfg *config.Config, node *tsnode.Node, 
 		}
 	}()
 	for {
-		path := cfg.StatusFile
+		snapCfg := cfg.Snapshot()
+		path := snapCfg.StatusFile
 		if last != "" && path != last {
 			_ = os.Remove(last)
 		}
 		last = path
 		if path != "" {
-			err := writeStatusFile(path, buildScreenStatus(cfg, node.Snapshot(), bridges.Status(), time.Now()))
+			err := writeStatusFile(path, buildScreenStatus(snapCfg, node.Snapshot(), bridges.Status(), time.Now()))
 			if msg := fmt.Sprint(err); err != nil && msg != lastErr {
 				log(i18n.T("写入状态文件失败"), "file", path, "err", err)
 				lastErr = msg

@@ -18,11 +18,12 @@ func (s *Server) deployOptions() deploy.Options {
 			exe = p
 		}
 	}
+	cfg := s.deps.Config.Snapshot()
 	return deploy.Options{
 		ExePath: exe,
 		DataDir: s.deps.Paths.DataDir,
-		Listen:  s.deps.Config.Listen,
-		UDPPort: s.deps.Config.Tailscale.UDPPort,
+		Listen:  cfg.Listen,
+		UDPPort: cfg.Tailscale.UDPPort,
 		Log:     s.deps.Log,
 	}
 }

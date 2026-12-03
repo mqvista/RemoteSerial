@@ -305,19 +305,19 @@ var apkScripts = map[string][]string{
 }
 
 func buildAPKs(pkgs []pkg, ver, out, image string) error {
-	// 放在仓库的 build/ 下：docker（OrbStack、Docker Desktop）一定能挂载
-	if err := os.MkdirAll("build", 0o755); err != nil {
-		return err
-	}
-	stage, err := os.MkdirTemp("build", "owpkg-")
+	// 放在本机临时目录而不是仓库目录：仓库挂在 NAS/SMB 时，Docker/OrbStack 绑定挂载 SMB 路径会卡死在 Created。
+	stage, err := os.MkdirTemp("", "rsagent-owpkg-stage-")
 	if err != nil {
 		return err
 	}
-	if stage, err = filepath.Abs(stage); err != nil {
+	defer os.RemoveAll(stage)
+	tmpOut, err := os.MkdirTemp("", "rsagent-owpkg-out-")
+	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(stage)
+	defer os.RemoveAll(tmpOut)
 
+	var names []string
 	var sh strings.Builder
 	sh.WriteString("set -e\ncp -a /stage /tmp/s && chown -R 0:0 /tmp/s && cd /tmp/s\n")
 	for i, p := range pkgs {
@@ -351,17 +351,28 @@ func buildAPKs(pkgs []pkg, ver, out, image string) error {
 			}
 		}
 		name := fmt.Sprintf("%s-%s_%s.apk", p.name, ver, p.arch)
+		names = append(names, name)
 		args = append(args, "--files", fmt.Sprintf("p%d/root", i), "--output", "/out/"+name)
 		for _, a := range args {
 			sh.WriteString(shq(a) + " ")
 		}
-		sh.WriteString("\necho " + shq(filepath.Join(out, name)) + "\n")
+		sh.WriteString("\n")
 	}
-	absOut, _ := filepath.Abs(out)
-	cmd := exec.Command("docker", "run", "--rm", "-v", stage+":/stage:ro", "-v", absOut+":/out", image, "sh", "-c", sh.String())
+	cmd := exec.Command("docker", "run", "--rm", "-v", stage+":/stage:ro", "-v", tmpOut+":/out", image, "sh", "-c", sh.String())
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("apk mkpkg in %s: %w", image, err)
+	}
+	for _, name := range names {
+		data, err := os.ReadFile(filepath.Join(tmpOut, name))
+		if err != nil {
+			return err
+		}
+		dst := filepath.Join(out, name)
+		if err := os.WriteFile(dst, data, 0o644); err != nil {
+			return err
+		}
+		fmt.Println(dst)
 	}
 	return nil
 }

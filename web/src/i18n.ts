@@ -191,7 +191,7 @@ const en = {
 
   // 子网路由
   'routes.intro':
-    'Subnet routes advertise the remote LAN to the tailnet so local devices can reach other devices on the remote network. After advertising, approve them in the Tailscale admin console or configure autoApprovers for the tag in your ACL. Userspace forwarding only supports TCP and UDP, so pinging remote devices failing is expected; source addresses are SNATed. Do not advertise ranges that overlap your local network.',
+    'Subnet routes advertise the remote LAN to the tailnet so local devices can reach other devices on the remote network. After advertising, approve them in the Tailscale admin console or configure autoApprovers for the tag in your ACL. Userspace forwarding supports TCP, UDP and ICMP ping; source addresses are SNATed. Do not advertise ranges that overlap your local network.',
   'routes.advertised': 'Advertised ranges',
   'routes.saveAdvertise': 'Save and advertise',
   'routes.savedAdvertised': 'Saved and advertised',
@@ -207,6 +207,12 @@ const en = {
   'routes.added': 'Added',
   'routes.add': 'Add',
   'routes.noIfaces': 'No usable networks.',
+  'routes.probeTitle': 'Remote TCP reachability test',
+  'routes.probeHint': 'Dial a LAN address directly from this remote machine to verify whether the target is reachable locally (separate from Tailscale routing / ACLs).',
+  'routes.probePlaceholder': 'e.g. 192.168.0.1:502',
+  'routes.probeRun': 'Test',
+  'routes.probeOK': 'Connected in {ms} ms ({local} → {remote})',
+  'routes.probeFail': 'Failed in {ms} ms: {err}',
 
   // 终端
   'term.selectBridge': 'Select a bridge',
@@ -430,7 +436,9 @@ const en = {
   'settings.pending': 'These items are saved and take effect after restarting the program: {items}',
   'settings.access': 'Access control',
   'settings.allowedLogins': 'Allowed logins',
-  'settings.allowedHint': 'Only these Tailscale login names can open the admin UI from the tailnet, e.g. you@gmail.com. If empty, every user in the tailnet can. The window on the remote machine itself is not restricted.',
+  'settings.allowedHint':
+    'Only these Tailscale identities can open the admin UI from the tailnet: login name (you@gmail.com), tag (tag:admin), or node name (my-router). If empty, every peer allowed by ACL can access. The window on the remote machine itself is not restricted.',
+  'settings.currentIdentity': 'Current caller:',
   'settings.runtime': 'Runtime',
   'settings.logLevel': 'Log level',
   'settings.listen': 'Local listen address',
@@ -692,7 +700,7 @@ const zhTWMessages: Messages = {
   'policy.reject': '拒絕新連線',
 
   'routes.intro':
-    '子網路由把遠端區域網路宣告到 Tailscale 網路，本地裝置就能直接存取遠端網段裡的其他裝置。宣告後需要在 Tailscale 後台核准，或在 ACL 的 autoApprovers 裡為標籤設定自動核准。使用者態轉送只支援 TCP 和 UDP，ping 遠端裝置不通屬正常；來源位址會做 SNAT。不要宣告與本地網段重疊的網段。',
+    '子網路由把遠端區域網路宣告到 Tailscale 網路，本地裝置就能直接存取遠端網段裡的其他裝置。宣告後需要在 Tailscale 後台核准，或在 ACL 的 autoApprovers 裡為標籤設定自動核准。使用者態轉送支援 TCP、UDP 與 ICMP ping；來源位址會做 SNAT。不要宣告與本地網段重疊的網段。',
   'routes.advertised': '宣告的網段',
   'routes.saveAdvertise': '儲存並宣告',
   'routes.savedAdvertised': '已儲存並宣告',
@@ -708,6 +716,12 @@ const zhTWMessages: Messages = {
   'routes.added': '已加入',
   'routes.add': '加入',
   'routes.noIfaces': '沒有可用的網段。',
+  'routes.probeTitle': '遠端本機 TCP 連通測試',
+  'routes.probeHint': '從這台遠端主機直接連線內網目標，用來快速區分是遠端本機連不到設備，還是 Tailscale 路由／ACL 問題。',
+  'routes.probePlaceholder': '如 192.168.0.1:502',
+  'routes.probeRun': '測試',
+  'routes.probeOK': '連線成功（{ms} ms，{local} → {remote}）',
+  'routes.probeFail': '連線失敗（{ms} ms）：{err}',
 
   'term.selectBridge': '選擇橋接',
   'term.connect': '連線',
@@ -925,8 +939,10 @@ const zhTWMessages: Messages = {
 
   'settings.pending': '以下項目已儲存，重新啟動程式後生效：{items}',
   'settings.access': '存取控制',
-  'settings.allowedLogins': '允許的登入名稱',
-  'settings.allowedHint': '只有這些 Tailscale 登入名稱能從 Tailscale 網路存取管理介面，例如 you@gmail.com。留空則 Tailscale 網路內所有使用者都能存取。遠端本機視窗不受限制。',
+  'settings.allowedLogins': '允許的身份',
+  'settings.allowedHint':
+    '只有這些 Tailscale 身份能從 Tailscale 網路存取管理介面：登入名稱（you@gmail.com）、標籤（tag:admin）或節點名稱（my-router）。留空則依 Tailscale ACL 放行。遠端本機視窗不受限制。',
+  'settings.currentIdentity': '目前訪客身份：',
   'settings.runtime': '執行',
   'settings.logLevel': '記錄等級',
   'settings.listen': '本機監聽位址',

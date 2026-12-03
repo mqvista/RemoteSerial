@@ -43,8 +43,9 @@ func (s *Server) bridgeViews() []bridgeView {
 			statuses[st.ID] = st
 		}
 	}
-	out := make([]bridgeView, 0, len(s.deps.Config.Bridges))
-	for _, c := range s.deps.Config.Bridges {
+	cfg := s.deps.Config.Snapshot()
+	out := make([]bridgeView, 0, len(cfg.Bridges))
+	for _, c := range cfg.Bridges {
 		v := bridgeView{Config: c}
 		if st, ok := statuses[c.ID]; ok {
 			stCopy := st
@@ -67,22 +68,25 @@ func (s *Server) handleBridgesPut(w http.ResponseWriter, r *http.Request) {
 	for i := range req.Bridges {
 		normalizeBridge(&req.Bridges[i])
 	}
-	old := s.deps.Config.Bridges
-	s.deps.Config.Bridges = req.Bridges
-	if err := s.deps.Config.Validate(); err != nil {
-		s.deps.Config.Bridges = old
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	if err := s.deps.Config.Save(s.deps.Paths.ConfigFile); err != nil {
-		s.deps.Config.Bridges = old
+	saved, err := s.deps.Config.Modify(s.deps.Paths.ConfigFile, func(cfg *config.Config) error {
+		cfg.Bridges = req.Bridges
+		if err := cfg.Validate(); err != nil {
+			return httpError{http.StatusBadRequest, err.Error()}
+		}
+		return nil
+	})
+	if err != nil {
+		if he, ok := err.(httpError); ok {
+			writeError(w, he.code, he.msg)
+			return
+		}
 		writeError(w, http.StatusInternalServerError, i18n.Sprintf("保存配置失败: %v", err))
 		return
 	}
 	if s.deps.Bridges != nil {
-		s.deps.Bridges.Apply(s.deps.Config.Bridges)
+		s.deps.Bridges.Apply(saved.Bridges)
 	}
-	s.deps.Log.Info(i18n.T("桥接配置已更新"), "count", len(req.Bridges), "by", requesterLabel(r))
+	s.deps.Log.Info(i18n.T("桥接配置已更新"), "count", len(saved.Bridges), "by", requesterLabel(r))
 	writeJSON(w, http.StatusOK, map[string]any{"bridges": s.bridgeViews()})
 }
 
@@ -94,14 +98,14 @@ func (s *Server) handleBridgeAction(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, i18n.T("桥接模块未初始化"))
 		return
 	}
-	idx := -1
-	for i, b := range s.deps.Config.Bridges {
+	found := false
+	for _, b := range s.deps.Config.Snapshot().Bridges {
 		if b.ID == id {
-			idx = i
+			found = true
 			break
 		}
 	}
-	if idx < 0 {
+	if !found {
 		writeError(w, http.StatusNotFound, i18n.T("桥接不存在"))
 		return
 	}
@@ -109,8 +113,15 @@ func (s *Server) handleBridgeAction(w http.ResponseWriter, r *http.Request) {
 	switch action {
 	case "start", "stop":
 		enabled := action == "start"
-		s.deps.Config.Bridges[idx].Enabled = enabled
-		if serr := s.deps.Config.Save(s.deps.Paths.ConfigFile); serr != nil {
+		if _, serr := s.deps.Config.Modify(s.deps.Paths.ConfigFile, func(cfg *config.Config) error {
+			for i := range cfg.Bridges {
+				if cfg.Bridges[i].ID == id {
+					cfg.Bridges[i].Enabled = enabled
+					return nil
+				}
+			}
+			return httpError{http.StatusNotFound, i18n.T("桥接不存在")}
+		}); serr != nil {
 			s.deps.Log.Error(i18n.T("保存配置失败"), "err", serr)
 		}
 		err = s.deps.Bridges.SetEnabled(id, enabled)

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"rsagent/internal/config"
 	"rsagent/internal/i18n"
 	"strings"
 	"sync"
@@ -62,6 +63,20 @@ func (s *sessions) gc(now time.Time) {
 			delete(s.active, k)
 		}
 	}
+	cut := now.Add(-time.Minute)
+	for ip, ts := range s.fails {
+		keep := ts[:0]
+		for _, t := range ts {
+			if t.After(cut) {
+				keep = append(keep, t)
+			}
+		}
+		if len(keep) == 0 {
+			delete(s.fails, ip)
+		} else {
+			s.fails[ip] = keep
+		}
+	}
 }
 
 // newToken 生成 60 秒内有效、只能使用一次的令牌。
@@ -93,8 +108,10 @@ func (s *sessions) redeem(token string) (string, bool) {
 func (s *sessions) create() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	now := time.Now()
+	s.gc(now)
 	id := randomID()
-	s.active[id] = time.Now().Add(sessionTTL)
+	s.active[id] = now.Add(sessionTTL)
 	return id
 }
 
@@ -131,15 +148,9 @@ func (s *sessions) dropAll() {
 func (s *sessions) allowAttempt(ip string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cut := time.Now().Add(-time.Minute)
-	keep := s.fails[ip][:0]
-	for _, t := range s.fails[ip] {
-		if t.After(cut) {
-			keep = append(keep, t)
-		}
-	}
-	s.fails[ip] = keep
-	return len(keep) < 10
+	now := time.Now()
+	s.gc(now)
+	return len(s.fails[ip]) < 10
 }
 
 func (s *sessions) fail(ip string) {
@@ -247,11 +258,12 @@ type SessionInfo struct {
 // GET /api/session
 func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 	src := SourceOf(r)
+	cfg := s.deps.Config.Snapshot()
 	writeJSON(w, http.StatusOK, SessionInfo{
 		Source:        src,
 		Authenticated: src != SourceLAN || s.sessionOK(r),
-		PasswordSet:   s.deps.Config.Access.PasswordHash != "",
-		LAN:           s.deps.Config.Access.LAN,
+		PasswordSet:   cfg.Access.PasswordHash != "",
+		LAN:           cfg.Access.LAN,
 	})
 }
 
@@ -264,7 +276,7 @@ func (s *Server) handleSessionLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, i18n.T("请求体格式错误"))
 		return
 	}
-	hash := s.deps.Config.Access.PasswordHash
+	hash := s.deps.Config.Snapshot().Access.PasswordHash
 	if hash == "" {
 		writeError(w, http.StatusForbidden, i18n.T("尚未设置局域网密码，请从 LuCI 的“打开管理界面”进入"))
 		return
@@ -301,12 +313,13 @@ func (s *Server) handleSessionToken(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, i18n.T("仅限本机"))
 		return
 	}
+	cfg := s.deps.Config.Snapshot()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"token":     s.sess.newToken(),
 		"param":     tokenParam,
 		"expiresIn": int(tokenTTL.Seconds()),
-		"port":      s.deps.Config.ConsolePort(),
-		"lan":       s.deps.Config.Access.LAN,
+		"port":      cfg.ConsolePort(),
+		"lan":       cfg.Access.LAN,
 	})
 }
 
@@ -336,10 +349,10 @@ func (s *Server) handleSessionPassword(w http.ResponseWriter, r *http.Request) {
 		}
 		hash = string(b)
 	}
-	old := s.deps.Config.Access.PasswordHash
-	s.deps.Config.Access.PasswordHash = hash
-	if err := s.deps.Config.Save(s.deps.Paths.ConfigFile); err != nil {
-		s.deps.Config.Access.PasswordHash = old
+	if _, err := s.deps.Config.Modify(s.deps.Paths.ConfigFile, func(cfg *config.Config) error {
+		cfg.Access.PasswordHash = hash
+		return nil
+	}); err != nil {
 		writeError(w, http.StatusInternalServerError, i18n.Sprintf("保存配置失败: %v", err))
 		return
 	}

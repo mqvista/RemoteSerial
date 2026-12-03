@@ -233,6 +233,15 @@ export interface InterfaceInfo {
   hidden: boolean
 }
 
+export interface ProbeResult {
+  target: string
+  ok: boolean
+  latencyMs: number
+  localAddr?: string
+  remoteAddr?: string
+  err?: string
+}
+
 export interface Config {
   version: number
   listen: string
@@ -393,6 +402,7 @@ export const api = {
   settings: () => request<Config>('/api/settings'),
   saveSettings: (u: SettingsUpdate) => request<SettingsResponse>('/api/settings', json('PUT', u)),
   interfaces: () => request<{ interfaces: InterfaceInfo[] }>('/api/network/interfaces'),
+  probe: (target: string, timeoutMs = 3000) => request<ProbeResult>('/api/network/probe', json('POST', { target, timeoutMs })),
   deployStatus: () => request<DeployStatus>('/api/deploy/status'),
   deployAction: async (action: DeployAction) => {
     const r = await fetch(`/api/deploy/${action}`, { method: 'POST', cache: 'no-store' })
