@@ -137,7 +137,11 @@ func (s *Server) ListenAndServe(ctx context.Context, addr string, src Source) er
 
 // Serve 用给定监听器提供服务，ctx 取消时优雅关闭。tsnet 的监听器也走这里。
 func (s *Server) Serve(ctx context.Context, ln net.Listener, src Source) error {
+	// 已升级的连接（WebSocket）不归 Shutdown 管，靠请求的 ctx 结束
+	base, closePages := context.WithCancel(context.Background())
+	defer closePages()
 	srv := &http.Server{
+		BaseContext:       func(net.Listener) context.Context { return base },
 		Handler:           s.Handler(src),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,

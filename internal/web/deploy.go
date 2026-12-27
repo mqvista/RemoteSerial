@@ -117,6 +117,8 @@ func (s *Server) handleDeployAction(w http.ResponseWriter, r *http.Request) {
 	s.firewall.Unlock()
 	s.hub.Notify()
 
+	st := deploy.GetStatus(opts) // 可能要几秒，先查完再让位，回应才来得及送到
+
 	// 服务起来后，本进程的 core 让位给服务；壳继续运行并自动连上服务。
 	if res.OK && (action == deploy.ActionServiceInstall || action == deploy.ActionServiceStart) &&
 		s.deps.Mode == "standalone" && s.deps.Handoff != nil {
@@ -129,8 +131,5 @@ func (s *Server) handleDeployAction(w http.ResponseWriter, r *http.Request) {
 	if !res.OK {
 		code = http.StatusBadRequest
 	}
-	writeJSON(w, code, map[string]any{
-		"result": res,
-		"status": deploy.GetStatus(opts),
-	})
+	writeJSON(w, code, map[string]any{"result": res, "status": st})
 }
