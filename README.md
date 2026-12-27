@@ -2,7 +2,7 @@
 
 在异地 PC 上运行的单文件程序：内嵌 Tailscale 节点，把本机串口转成 tailnet 内可达的 TCP 服务，带 web 管理界面、托盘和 webview 窗口，可作为子网路由。
 
-设计与计划见 [docs/开发方案与计划.md](docs/开发方案与计划.md)。
+文档：[使用说明](docs/使用说明.md) · [架构](docs/architecture.md) · [计划](docs/plan.md) · [决定记录](docs/decisions/README.md)
 
 ## 使用
 
@@ -34,7 +34,7 @@ rsagent version
 
 安装包 `rsagent-setup-<版本>.exe` 支持静默批量部署：`/VERYSILENT /AUTHKEY=tskey-client-… /TAGS=tag:serial-agent /HOSTNAME=rs-site1 /TASKS="autostart,firewall"`。Linux 用 `deploy/install.sh` 或 `.deb`。详见 `docs/使用说明.md` 第 9、10 节。
 
-OpenWrt（x86_64、aarch64，24.10 / 25.x）用同一个 Linux 程序，启动时识别 OpenWrt：默认使用系统自带的 tailscale 套件而不是内嵌节点，服务为 procd 的 `/etc/init.d/rsagent`，配置在 `/etc/rsagent`，日志在 `/tmp/rsagent`；LuCI 中有“服务 → RemoteSerial”页面（`openwrt/luci-app-rsagent`），可一键进入管理界面。安装与说明见 `docs/使用说明.md` 第 11 节，计划见 [docs/OpenWrt版本计划.md](docs/OpenWrt版本计划.md)。
+OpenWrt（x86_64、aarch64，24.10 / 25.x）用同一个 Linux 程序，启动时识别 OpenWrt：默认使用系统自带的 tailscale 套件而不是内嵌节点，服务为 procd 的 `/etc/init.d/rsagent`，配置在 `/etc/rsagent`，日志在 `/tmp/rsagent`；LuCI 中有“服务 → RemoteSerial”页面（`deploy/openwrt/luci-app-rsagent`），可一键进入管理界面。安装与说明见 `docs/使用说明.md` 第 11 节。
 
 数据目录默认 Windows 为 `%ProgramData%\RemoteSerial`，Linux root 为 `/var/lib/rsagent`，内含 `config.json`、`tsstate\`（节点私钥，勿外泄）、`logs\`。
 
@@ -114,28 +114,4 @@ go build -o dist/tsprobe.exe ./cmd/tsprobe
 
 ## 目录
 
-```
-cmd/rsagent        入口与子命令
-cmd/tsprobe        联调探测工具
-internal/app       组件装配：Run（core）、RunUI（桌面模式）
-internal/config    配置文件
-internal/logging   日志：滚动文件 + 内存环
-internal/tsnode    Tailscale 节点封装：内嵌 tsnet，或系统 tailscaled（LocalAPI）
-internal/bridge    串口桥接
-internal/web       HTTP API、WebSocket 推送、内嵌前端
-internal/shell     托盘 + webview（Windows）
-internal/deploy    部署检测与动作：计划任务、服务（含 OpenWrt procd）、防火墙、WebView2、提权子进程、更新替换
-internal/platform  运行环境识别（OpenWrt）
-internal/photonicat Photonicat 2 小屏幕上的 RemoteSerial 页（安装 / 移除）
-internal/systs     系统自带 tailscale 的检测、安装、启动与防火墙（OpenWrt）
-internal/update    自更新：清单、下载校验、替换文件、重启
-tools/mkicon       图标生成
-tools/mkmanifest   发布清单与 SHA256SUMS 生成
-tools/luci-i18n    LuCI 翻译：提取模板、把 .po 编译成 .lmo（不需要 OpenWrt SDK）
-tools/owpkg        OpenWrt 套件：.ipk 直接生成，.apk 用 Alpine 容器里的 apk mkpkg（不需要 OpenWrt SDK）
-openwrt/           LuCI 页面 luci-app-rsagent（页面、菜单、ACL、rpcd 插件、翻译）
-installer/         Inno Setup 安装包脚本
-web/               Vue 3 + Vite 前端
-deploy/            ACL 模板、systemd 单元、install.sh、nfpm 打包配置
-docs/              设计文档
-```
+各目录的内容与数据位置见 [docs/architecture.md](docs/architecture.md)。提交前运行 `make check`。

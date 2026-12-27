@@ -22,11 +22,13 @@ const cleanAssets: Plugin = {
 // 构建产物输出到 Go 包目录，由 go:embed 打进二进制。
 export default defineConfig({
   plugins: [vue(), cleanAssets],
+  resolve: { alias: { '@': resolve(__dirname, 'src') } },
   build: {
     outDir: '../internal/web/dist',
     emptyOutDir: false,
   },
   server: {
+    fs: { allow: ['..'] }, // locales/ 在仓库根目录
     port: 5173,
     proxy: {
       '/api': api,

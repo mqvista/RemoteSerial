@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { NAlert, NButton, NCard, NConfigProvider, NInput, NSelect, NSpace, NText } from 'naive-ui'
-import { api } from '../api'
-import { needLogin, sessionInfo } from '../session'
-import { locale, localeOptions, naiveDateLocale, naiveLocale, t } from '../i18n'
+import { api } from '@/api'
+import { needLogin, sessionInfo } from '@/stores/session'
+import { locale, localeOptions, naiveDateLocale, naiveLocale, t } from '@/i18n'
 
 // 局域网访问的登录页：LuCI 的“打开管理界面”会带一次性令牌直接登录，这里是密码登录的入口。
 const password = ref('')

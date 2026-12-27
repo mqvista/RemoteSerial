@@ -1,7 +1,7 @@
 # nfpm 打包配置：生成 deb（也可 -p rpm）。
 # nfpm 只展开 arch/version 等顶层字段里的环境变量，contents.src 不展开，所以先把程序复制到固定路径：
 #   cp dist/rsagent-linux-arm64 build/nfpm/rsagent
-#   ARCH=arm64 VERSION=0.4.0 nfpm package -f deploy/nfpm.yaml -p deb -t dist/
+#   ARCH=arm64 VERSION=0.4.0 nfpm package -f deploy/linux/nfpm.yaml -p deb -t dist/
 name: rsagent
 arch: ${ARCH}
 platform: linux
@@ -16,11 +16,11 @@ contents:
     dst: /usr/bin/rsagent
     file_info:
       mode: 0755
-  - src: ./deploy/systemd/rsagent.service
+  - src: ./deploy/linux/rsagent.service
     dst: /lib/systemd/system/rsagent.service
-  - src: ./deploy/rsagent.default
+  - src: ./deploy/linux/rsagent.default
     dst: /etc/default/rsagent
     type: config|noreplace
 scripts:
-  postinstall: ./deploy/postinstall.sh
-  preremove: ./deploy/preremove.sh
+  postinstall: ./deploy/linux/postinstall.sh
+  preremove: ./deploy/linux/preremove.sh

@@ -84,7 +84,7 @@ if ($Installer) {
     $iscc = Find-ISCC
     if (-not $iscc) { throw "ISCC.exe not found: install Inno Setup 6, or set ISCC / INNO_SETUP_DIR" }
     Write-Host "==> installer via $iscc"
-    & $iscc /Q "/DAppVersion=$Version" (Join-Path $root "installer\rsagent.iss")
+    & $iscc /Q "/DAppVersion=$Version" (Join-Path $root "deploy\windows\rsagent.iss")
     if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
 }
 

@@ -49,7 +49,7 @@ jobs:
           mkdir -p build/nfpm
           for arch in arm64 amd64; do
             cp "dist/rsagent-linux-$arch" build/nfpm/rsagent
-            ARCH=$arch VERSION=$VERSION /tmp/nfpm/nfpm package -f deploy/nfpm.yaml -p deb -t dist/
+            ARCH=$arch VERSION=$VERSION /tmp/nfpm/nfpm package -f deploy/linux/nfpm.yaml -p deb -t dist/
           done
           rm -rf build/nfpm
           ls -la dist
@@ -73,7 +73,7 @@ jobs:
       - name: 安装包
         shell: pwsh
         run: |
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ needs.build.outputs.version }}" installer\rsagent.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ needs.build.outputs.version }}" deploy\windows\rsagent.iss
           Get-ChildItem dist
       - uses: actions/upload-artifact@v7
         with:

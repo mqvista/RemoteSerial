@@ -18,6 +18,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -252,7 +253,7 @@ func tarGz(entries []tarEntry) []byte {
 func dataEntries(files []file) []tarEntry {
 	dirs := map[string]bool{}
 	for _, f := range files {
-		for d := filepath.Dir(f.path); d != "/" && d != "."; d = filepath.Dir(d) {
+		for d := path.Dir(f.path); d != "/" && d != "."; d = path.Dir(d) {
 			dirs[d] = true
 		}
 	}

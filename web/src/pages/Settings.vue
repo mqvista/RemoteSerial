@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { NAlert, NButton, NCard, NDynamicTags, NForm, NFormItem, NInput, NInputNumber, NSelect, NSpace, NSwitch, NText, useMessage } from 'naive-ui'
-import { api } from '../api'
-import type { Config, ConsoleInfo, ProxyInfo } from '../api'
-import { useStatus } from '../status'
-import { t } from '../i18n'
-import type { MessageKey } from '../i18n'
+import { api } from '@/api'
+import type { Config, ConsoleInfo, ProxyInfo } from '@/api'
+import { useStatus } from '@/stores/status'
+import { t } from '@/i18n'
+import type { MessageKey } from '@/i18n'
 
 const { status } = useStatus()
 const message = useMessage()

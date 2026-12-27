@@ -1,6 +1,6 @@
 ; RemoteSerial Agent 安装包（Inno Setup 6）
 ;
-; 编译：ISCC.exe /DAppVersion=0.4.0 installer\rsagent.iss
+; 编译：ISCC.exe /DAppVersion=0.4.0 deploy\windows\rsagent.iss
 ; build.ps1 -Installer 会自动调用。
 ;
 ; 静默批量部署示例（OAuth client secret 入网 + 计划任务 + 防火墙）：
@@ -12,7 +12,7 @@
   #define AppVersion "0.0.0"
 #endif
 #ifndef SourceExe
-  #define SourceExe "..\dist\rsagent-windows-amd64.exe"
+  #define SourceExe "..\..\dist\rsagent-windows-amd64.exe"
 #endif
 #define AppName "RemoteSerial Agent"
 #define AppExe "rsagent.exe"
@@ -29,7 +29,7 @@ AppSupportURL=https://github.com/mqvista/RemoteSerial
 DefaultDirName={autopf}\RemoteSerial
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
-OutputDir=..\dist
+OutputDir=..\..\dist
 OutputBaseFilename=rsagent-setup-{#AppVersion}
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -37,7 +37,7 @@ PrivilegesRequired=admin
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-SetupIconFile=..\internal\shell\icon.ico
+SetupIconFile=..\..\internal\shell\icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
 MinVersion=10.0

@@ -18,10 +18,11 @@ import {
   useMessage,
 } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
-import { api, formatBytes } from '../api'
-import type { NetcheckReport, Peer, PingResult, SystemAction, SystemJob, TailscaleSnapshot } from '../api'
-import { useStatus } from '../status'
-import { formatTime, t, tOr } from '../i18n'
+import { api } from '@/api'
+import { formatBytes } from '@/utils/format'
+import type { NetcheckReport, Peer, PingResult, SystemAction, SystemJob, TailscaleSnapshot } from '@/api'
+import { useStatus } from '@/stores/status'
+import { formatTime, t, tOr } from '@/i18n'
 
 const { status } = useStatus()
 const message = useMessage()

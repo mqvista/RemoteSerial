@@ -21,10 +21,12 @@ import {
   useMessage,
 } from 'naive-ui'
 import type { DataTableColumns, SelectOption } from 'naive-ui'
-import { api, BAUD_RATES, formatBytes, formatRate } from '../api'
-import type { BridgeConfig, BridgeStatus, CaptureFile, SerialPort } from '../api'
-import { useStatus } from '../status'
-import { formatTime, t, tOr } from '../i18n'
+import { api } from '@/api'
+import { formatBytes, formatRate } from '@/utils/format'
+import { BAUD_RATES } from '@/utils/serial'
+import type { BridgeConfig, BridgeStatus, CaptureFile, SerialPort } from '@/api'
+import { useStatus } from '@/stores/status'
+import { formatTime, t, tOr } from '@/i18n'
 
 const { status } = useStatus()
 const message = useMessage()

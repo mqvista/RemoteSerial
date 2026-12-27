@@ -15,12 +15,12 @@ import {
   NButton,
 } from 'naive-ui'
 import type { MenuOption } from 'naive-ui'
-import { routes, routeTitle } from './router'
-import { locale, localeOptions, naiveDateLocale, naiveLocale, t } from './i18n'
-import type { Locale } from './i18n'
-import { api } from './api'
-import { useStatus } from './status'
-import { needLogin, sessionInfo } from './session'
+import { routes, routeTitle } from '@/router'
+import { locale, localeOptions, naiveDateLocale, naiveLocale, t } from '@/i18n'
+import type { Locale } from '@/i18n'
+import { api } from '@/api'
+import { useStatus } from '@/stores/status'
+import { needLogin, sessionInfo } from '@/stores/session'
 
 const route = useRoute()
 const { status } = useStatus()

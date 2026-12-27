@@ -2,9 +2,9 @@
 import { computed, h, onMounted, onUnmounted, ref } from 'vue'
 import { NDataTable, NSelect, NSpace, NSwitch, NTag, NText } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
-import { api } from '../api'
-import type { LogEntry } from '../api'
-import { formatTime, t } from '../i18n'
+import { api } from '@/api'
+import type { LogEntry } from '@/api'
+import { formatTime, t } from '@/i18n'
 
 const entries = ref<LogEntry[]>([])
 const level = ref('debug')

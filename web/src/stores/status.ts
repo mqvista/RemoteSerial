@@ -1,7 +1,7 @@
 // 全局状态：通过 /ws/events 接收推送，断开后退回轮询。
 import { onMounted, onUnmounted, ref } from 'vue'
-import { api } from './api'
-import type { Status } from './api'
+import { api } from '@/api'
+import type { Status } from '@/api'
 
 const status = ref<Status | null>(null)
 const connected = ref(false)

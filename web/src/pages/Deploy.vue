@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { NAlert, NButton, NCard, NDescriptions, NDescriptionsItem, NPopconfirm, NProgress, NRadio, NRadioGroup, NSpace, NTag, NText, useMessage } from 'naive-ui'
-import { api, formatBytes, hasNativeDeploy, nativeDeploy } from '../api'
-import type { DeployAction, DeployStatus, UpdateStatus } from '../api'
-import { useStatus } from '../status'
-import { formatTime, t, tOr } from '../i18n'
+import { api, hasNativeDeploy, nativeDeploy } from '@/api'
+import { formatBytes } from '@/utils/format'
+import type { DeployAction, DeployStatus, UpdateStatus } from '@/api'
+import { useStatus } from '@/stores/status'
+import { formatTime, t, tOr } from '@/i18n'
 
 const { status, connected } = useStatus()
 const message = useMessage()

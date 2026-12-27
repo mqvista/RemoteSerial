@@ -1,18 +1,17 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 import { watch } from 'vue'
-import Overview from './pages/Overview.vue'
-import Tailscale from './pages/Tailscale.vue'
-import Bridges from './pages/Bridges.vue'
-import Routes from './pages/Routes.vue'
-import TerminalPage from './pages/Terminal.vue'
-import Logs from './pages/Logs.vue'
-import Deploy from './pages/Deploy.vue'
-import Settings from './pages/Settings.vue'
-import { locale, t } from './i18n'
-import type { MessageKey } from './i18n'
+import Overview from '@/pages/Overview.vue'
+import Tailscale from '@/pages/Tailscale.vue'
+import Bridges from '@/pages/Bridges.vue'
+import Routes from '@/pages/Routes.vue'
+import TerminalPage from '@/pages/Terminal.vue'
+import Logs from '@/pages/Logs.vue'
+import Deploy from '@/pages/Deploy.vue'
+import Settings from '@/pages/Settings.vue'
+import { locale, t } from '@/i18n'
+import type { MessageKey } from '@/i18n'
 
-// 页面清单对应方案文档 4.3 节。
 export const routes: RouteRecordRaw[] = [
   { path: '/', name: 'overview', component: Overview, meta: { titleKey: 'nav.overview' } },
   { path: '/tailscale', name: 'tailscale', component: Tailscale, meta: { titleKey: 'nav.tailscale' } },

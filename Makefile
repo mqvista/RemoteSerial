@@ -7,7 +7,7 @@ LDFLAGS := -s -w \
 	-X rsagent/internal/buildinfo.Commit=$(COMMIT) \
 	-X rsagent/internal/buildinfo.Date=$(DATE)
 
-.PHONY: all web windows linux-arm64 linux-amd64 darwin darwin-arm64 darwin-amd64 macapp dmg deb openwrt openwrt-pkg router luci luci-pot manifest release run test clean
+.PHONY: all check web windows linux-arm64 linux-amd64 darwin darwin-arm64 darwin-amd64 macapp dmg deb openwrt openwrt-pkg router luci luci-pot manifest release run test clean
 
 all: web windows linux-arm64
 
@@ -15,14 +15,14 @@ all: web windows linux-arm64
 ARCH ?= arm64
 deb: linux-$(ARCH)
 	mkdir -p build/nfpm && cp dist/rsagent-linux-$(ARCH) build/nfpm/rsagent
-	ARCH=$(ARCH) VERSION=$(VERSION) nfpm package -f deploy/nfpm.yaml -p deb -t dist/
+	ARCH=$(ARCH) VERSION=$(VERSION) nfpm package -f deploy/linux/nfpm.yaml -p deb -t dist/
 	rm -rf build/nfpm
 
 # 自更新清单与校验和：make manifest VERSION=0.4.0 [BASE_URL=https://...]
 BASE_URL ?= https://github.com/mqvista/RemoteSerial/releases/download/v$(VERSION)
 # LuCI 页面（luci-app-rsagent）的文件树，按安装后的路径排好，与架构无关：
 # htdocs → /www，root → /，翻译编译成 /usr/lib/lua/luci/i18n/rsagent.<lang>.lmo。
-LUCI := openwrt/luci-app-rsagent
+LUCI := deploy/openwrt/luci-app-rsagent
 luci:
 	rm -rf build/luci && mkdir -p build/luci/www build/luci/usr/lib/lua/luci/i18n
 	cp -R $(LUCI)/htdocs/. build/luci/www/
@@ -134,6 +134,12 @@ run:
 
 test:
 	go test ./...
+
+# 提交前的全部检查：Go 静态检查与测试、前端类型检查
+check:
+	go vet ./...
+	go test ./...
+	cd web && npm run check
 
 clean:
 	rm -rf dist internal/web/dist/assets internal/web/dist/index.html

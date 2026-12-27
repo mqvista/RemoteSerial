@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { NAlert, NButton, NCard, NDynamicInput, NInput, NList, NListItem, NSpace, NTag, NText, NThing, useMessage } from 'naive-ui'
-import { api } from '../api'
-import type { InterfaceInfo, ProbeResult, RouteStatus } from '../api'
-import { useStatus } from '../status'
-import { t } from '../i18n'
+import { api } from '@/api'
+import type { InterfaceInfo, ProbeResult, RouteStatus } from '@/api'
+import { useStatus } from '@/stores/status'
+import { t } from '@/i18n'
 
 const { status } = useStatus()
 const message = useMessage()

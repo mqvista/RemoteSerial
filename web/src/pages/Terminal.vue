@@ -5,10 +5,10 @@ import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { useRoute } from 'vue-router'
-import { useStatus } from '../status'
-import { formatBytes } from '../api'
-import { t } from '../i18n'
-import { DIR_RX, isTx, MonitorRenderer, parseFrame, parseHex, type TrafficRecord } from '../monitor'
+import { useStatus } from '@/stores/status'
+import { formatBytes } from '@/utils/format'
+import { t } from '@/i18n'
+import { DIR_RX, isTx, MonitorRenderer, parseFrame, parseHex, type TrafficRecord } from '@/utils/monitor'
 
 const { status } = useStatus()
 const message = useMessage()
