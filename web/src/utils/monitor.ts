@@ -50,6 +50,8 @@ const TAG: Record<number, string> = {
   [DIR_RX_WEB]: ESC + '35mRX' + RESET, // 洋红：本页送到 TCP 客户端
 }
 const HEX_PER_LINE = 16
+const HEX_WIDTH = HEX_PER_LINE * 3 - 1
+const HEX_GAP = 2 // 十六进制与右侧字符之间的空列
 const MIN_TEXT = 20 // 正文剩下不到这么宽时不再对齐，交给 xterm 折行
 
 /** 每行开头时间与方向所占的列数。 */
@@ -146,15 +148,27 @@ export class MonitorRenderer {
     }
 
     if (this.o.hex) {
+      // 右侧的字符放得下才显示。一行可能分几次收到，所以每次写完十六进制后跳到右侧补上字符，再跳回来接着写
+      const left = prefixWidth(this.o)
+      const right = left + HEX_WIDTH + HEX_GAP
+      const side = this.o.cols >= right + HEX_PER_LINE
+      let chars = ''
+      const flush = () => {
+        if (side && chars) out += `${ESC}${right + this.col - chars.length + 1}G${chars}${ESC}${left + this.col * 3}G`
+        chars = ''
+      }
       for (const b of r.data) {
         if (this.open && this.col >= HEX_PER_LINE) {
+          flush()
           out += '\r\n' + this.prefix(r.time, true)
           this.col = 0
         }
         start()
         out += (this.col ? ' ' : '') + b.toString(16).padStart(2, '0').toUpperCase()
         this.col++
+        chars += b >= 0x20 && b <= 0x7e ? String.fromCharCode(b) : '.'
       }
+      flush()
       return out
     }
 

@@ -422,14 +422,24 @@ const monitor = computed(() => prefs.view === 'monitor')
   min-height: 200px;
   background: #101418;
   overflow: hidden;
+  display: flex;
+  align-items: center; /* 排不满一行的空隙上下平分 */
 }
 /* 留白放在 xterm 自己身上，它算行列数时才会扣除 */
 .term :deep(.xterm) {
-  height: 100%;
+  flex: 1;
+  min-width: 0;
   padding: 8px 0 8px var(--pad);
 }
 .term :deep(.xterm-viewport) {
   background: none; /* 默认是纯黑，会在留白处露出来 */
+  overflow: hidden; /* xterm 6 的滚动条自己画，这一层没有内容可滚，默认却开着滚动，会露出两个箭头 */
+}
+/* 与页面的滚动条一样细、两头圆；能按住的仍是整个宽度 */
+.term :deep(.xterm-scrollable-element > .scrollbar > .slider) {
+  border: 4px solid transparent;
+  border-radius: 7px;
+  background-clip: padding-box;
 }
 .send {
   display: flex;
