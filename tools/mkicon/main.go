@@ -1,141 +1,142 @@
-// mkicon 生成托盘和窗口用的图标文件（ICO 容器内嵌 PNG），避免在仓库里放二进制来源不明的图片。
+// mkicon 从同一组几何参数生成全部图标，仓库里不放来源不明的图片。在仓库根目录运行：
 //
-//	go run ./tools/mkicon -o internal/shell/icon.ico
+//	go run ./tools/mkicon
+//
+// 标志是串口接头的轮廓，被一道信号跳变沿分成咬合的两半；凹槽同时构成字母 S。
+// 每个尺寸单独计算并把凹槽与边缘对齐到像素，不由大图缩小得来，见 mark.go。
 package main
 
 import (
 	"bytes"
 	"encoding/binary"
-	"flag"
+	"fmt"
 	"image"
-	"image/color"
 	"image/png"
 	"os"
+	"path/filepath"
+
+	"github.com/tc-hib/winres"
 )
 
+// Windows 在 100% 到 400% 各缩放比例下，会用到的小图标（16 起）、任务栏（24 起）、大图标（32 起）与桌面图标（48 起）。
+var appSizes = []int{16, 20, 24, 28, 30, 32, 36, 40, 42, 48, 54, 56, 60, 64, 72, 80, 84, 96, 120, 128, 144, 192, 256}
+
+// 托盘库按大图标尺寸取图，再由系统缩小一半放进托盘，所以图是两倍大小，边缘对齐到 2 个像素，缩小后仍然清晰。
+var traySizes = []int{16, 20, 24, 28, 32, 36, 40, 48, 56, 64}
+
 func main() {
-	out := flag.String("o", "icon.ico", "输出文件")
-	flag.Parse()
-
-	sizes := []int{16, 32, 48, 256}
-	var pngs [][]byte
-	for _, s := range sizes {
-		var buf bytes.Buffer
-		if err := png.Encode(&buf, draw(s)); err != nil {
-			panic(err)
-		}
-		pngs = append(pngs, buf.Bytes())
-	}
-
-	var ico bytes.Buffer
-	// ICONDIR
-	binary.Write(&ico, binary.LittleEndian, uint16(0))
-	binary.Write(&ico, binary.LittleEndian, uint16(1))
-	binary.Write(&ico, binary.LittleEndian, uint16(len(sizes)))
-	offset := 6 + 16*len(sizes)
-	for i, s := range sizes {
-		w := byte(s)
-		if s >= 256 {
-			w = 0
-		}
-		ico.WriteByte(w)
-		ico.WriteByte(w)
-		ico.WriteByte(0)
-		ico.WriteByte(0)
-		binary.Write(&ico, binary.LittleEndian, uint16(1))
-		binary.Write(&ico, binary.LittleEndian, uint16(32))
-		binary.Write(&ico, binary.LittleEndian, uint32(len(pngs[i])))
-		binary.Write(&ico, binary.LittleEndian, uint32(offset))
-		offset += len(pngs[i])
-	}
-	for _, p := range pngs {
-		ico.Write(p)
-	}
-	if err := os.WriteFile(*out, ico.Bytes(), 0o644); err != nil {
-		panic(err)
+	if err := run("."); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }
 
-// draw 画一个深蓝圆角方块，中间是白色的串口针脚图案：上排 5 针、下排 4 针。
-func draw(size int) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
-	bg := color.NRGBA{R: 0x1f, G: 0x4e, B: 0x8c, A: 0xff}
-	fg := color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
-	f := float64(size)
-	radius := f * 0.22
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			if inRoundedRect(float64(x)+0.5, float64(y)+0.5, f, radius) {
-				img.SetNRGBA(x, y, bg)
-			}
+func run(root string) error {
+	app := appICO()
+	files := map[string][]byte{
+		"internal/shell/icon.ico":      app,
+		"internal/shell/icon_tray.ico": trayICO(),
+		// 菜单栏图标是模板图：系统只用它的形状，按菜单栏深浅自动上色。16 pt 的 2 倍图。
+		"internal/shell/icon_tray.png":    encode(markImage(32, 2, black, black)),
+		"deploy/macos/rsagent.icns":       icns(),
+		"web/public/favicon.svg":          []byte(markSVG(smallMark, trayTop, trayBottom)),
+		"web/public/apple-touch-icon.png": encode(tileImage(180, 0, 0)),
+		"docs/images/logo.svg":            []byte(markSVG(largeMark, green, deep)),
+		"docs/images/logo-dark.svg":       []byte(markSVG(largeMark, light, green)),
+		"docs/images/logo-app.svg":        []byte(tileSVG()),
+	}
+	syso, err := resource(app)
+	if err != nil {
+		return err
+	}
+	files["cmd/rsagent/rsrc_windows_amd64.syso"] = syso
+	for name, data := range files {
+		p := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, data, 0o644); err != nil {
+			return err
 		}
 	}
-	// 针脚：圆点
-	dot := f * 0.07
-	if dot < 1 {
-		dot = 1
-	}
-	rows := [][]float64{
-		{0.22, 0.36, 0.50, 0.64, 0.78},
-		{0.29, 0.43, 0.57, 0.71},
-	}
-	ys := []float64{0.40, 0.60}
-	for r, xs := range rows {
-		for _, px := range xs {
-			fillCircle(img, px*f, ys[r]*f, dot, fg)
-		}
-	}
-	// 外框：梯形轮廓的近似，用一条细线框住
-	thick := f * 0.045
-	if thick < 1 {
-		thick = 1
-	}
-	strokeRoundedRect(img, f*0.12, f*0.28, f*0.88, f*0.72, thick, fg)
-	return img
+	return nil
 }
 
-func inRoundedRect(x, y, size, r float64) bool {
-	if x < 0 || y < 0 || x > size || y > size {
-		return false
+func appICO() []byte {
+	var imgs []image.Image
+	for _, n := range appSizes {
+		imgs = append(imgs, tileImage(n, 0, tileRadius))
 	}
-	cx := clamp(x, r, size-r)
-	cy := clamp(y, r, size-r)
-	dx, dy := x-cx, y-cy
-	return dx*dx+dy*dy <= r*r
+	return ico(imgs)
 }
 
-func clamp(v, lo, hi float64) float64 {
-	if v < lo {
-		return lo
+func trayICO() []byte {
+	var imgs []image.Image
+	for _, n := range traySizes {
+		imgs = append(imgs, markImage(2*n, 2, trayTop, trayBottom))
 	}
-	if v > hi {
-		return hi
-	}
-	return v
+	return ico(imgs)
 }
 
-func fillCircle(img *image.NRGBA, cx, cy, r float64, c color.NRGBA) {
-	b := img.Bounds()
-	for y := b.Min.Y; y < b.Max.Y; y++ {
-		for x := b.Min.X; x < b.Max.X; x++ {
-			dx, dy := float64(x)+0.5-cx, float64(y)+0.5-cy
-			if dx*dx+dy*dy <= r*r {
-				img.SetNRGBA(x, y, c)
-			}
-		}
+func encode(m image.Image) []byte {
+	var b bytes.Buffer
+	if err := (&png.Encoder{CompressionLevel: png.BestCompression}).Encode(&b, m); err != nil {
+		panic(err) // 写入内存不会失败
 	}
+	return b.Bytes()
 }
 
-func strokeRoundedRect(img *image.NRGBA, x0, y0, x1, y1, thick float64, c color.NRGBA) {
-	b := img.Bounds()
-	for y := b.Min.Y; y < b.Max.Y; y++ {
-		for x := b.Min.X; x < b.Max.X; x++ {
-			px, py := float64(x)+0.5, float64(y)+0.5
-			inOuter := px >= x0 && px <= x1 && py >= y0 && py <= y1
-			inInner := px >= x0+thick && px <= x1-thick && py >= y0+thick && py <= y1-thick
-			if inOuter && !inInner {
-				img.SetNRGBA(x, y, c)
-			}
-		}
+func ico(imgs []image.Image) []byte {
+	le := binary.LittleEndian
+	out := le.AppendUint16(nil, 0)
+	out = le.AppendUint16(out, 1)
+	out = le.AppendUint16(out, uint16(len(imgs)))
+	var body []byte
+	for _, m := range imgs {
+		data := encode(m)
+		side := byte(m.Bounds().Dx()) // 256 按格式写成 0
+		out = append(out, side, side, 0, 0)
+		out = le.AppendUint16(out, 1)
+		out = le.AppendUint16(out, 32)
+		out = le.AppendUint32(out, uint32(len(data)))
+		out = le.AppendUint32(out, uint32(6+16*len(imgs)+len(body)))
+		body = append(body, data...)
 	}
+	return append(out, body...)
+}
+
+// icns 按苹果的图标网格留边：1024 的画布里图形占 824。
+func icns() []byte {
+	var body []byte
+	for _, e := range []struct {
+		kind string
+		size int
+	}{
+		{"icp4", 16}, {"ic11", 32}, {"icp5", 32}, {"ic12", 64}, {"ic07", 128}, {"ic13", 256},
+		{"ic08", 256}, {"ic14", 512}, {"ic09", 512}, {"ic10", 1024},
+	} {
+		data := encode(tileImage(e.size, 100.0/1024, tileRadius))
+		body = append(body, e.kind...)
+		body = binary.BigEndian.AppendUint32(body, uint32(8+len(data)))
+		body = append(body, data...)
+	}
+	out := binary.BigEndian.AppendUint32([]byte("icns"), uint32(8+len(body)))
+	return append(out, body...)
+}
+
+// resource 生成链接进 rsagent.exe 的图标资源，资源管理器、快捷方式与固定的任务栏图标取自这里。
+func resource(app []byte) ([]byte, error) {
+	icon, err := winres.LoadICO(bytes.NewReader(app))
+	if err != nil {
+		return nil, err
+	}
+	var rs winres.ResourceSet
+	if err := rs.SetIcon(winres.ID(1), icon); err != nil {
+		return nil, err
+	}
+	var b bytes.Buffer
+	if err := rs.WriteObject(&b, winres.ArchAMD64); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
 }

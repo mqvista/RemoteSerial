@@ -12,6 +12,9 @@ var (
 	procSetProcessDpiAwarenessContext = user32.NewProc("SetProcessDpiAwarenessContext") // Windows 10 1703+
 	procSetProcessDPIAware            = user32.NewProc("SetProcessDPIAware")            // Vista+，仅系统 DPI
 	procGetDpiForSystem               = user32.NewProc("GetDpiForSystem")               // Windows 10 1607+
+	procGetDpiForWindow               = user32.NewProc("GetDpiForWindow")               // Windows 10 1607+
+	procGetSystemMetrics              = user32.NewProc("GetSystemMetrics")
+	procGetSystemMetricsForDpi        = user32.NewProc("GetSystemMetricsForDpi") // Windows 10 1607+
 	shcore                            = windows.NewLazySystemDLL("shcore.dll")
 	procSetProcessDpiAwareness        = shcore.NewProc("SetProcessDpiAwareness") // Windows 8.1+
 	procGetDeviceCaps                 = windows.NewLazySystemDLL("gdi32.dll").NewProc("GetDeviceCaps")
@@ -64,3 +67,18 @@ func systemDPI() uint {
 
 // scaled 把以 96 DPI 为基准的尺寸换算成当前显示器的像素。
 func scaled(px uint) uint { return px * systemDPI() / 96 }
+
+// metricForWindow 取窗口所在显示器缩放下的系统尺寸；旧系统退回主显示器的，仍取不到时用 fallback。
+func metricForWindow(hwnd, metric uintptr, fallback int) int {
+	if procGetDpiForWindow.Find() == nil && procGetSystemMetricsForDpi.Find() == nil {
+		if dpi, _, _ := procGetDpiForWindow.Call(hwnd); dpi != 0 {
+			if v, _, _ := procGetSystemMetricsForDpi.Call(metric, dpi); v != 0 {
+				return int(v)
+			}
+		}
+	}
+	if v, _, _ := procGetSystemMetrics.Call(metric); v != 0 {
+		return int(v)
+	}
+	return fallback
+}

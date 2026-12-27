@@ -33,6 +33,11 @@ import (
 //go:embed icon.ico
 var iconICO []byte
 
+// 托盘图标是两倍大小的专用图，原因见 tools/mkicon。
+//
+//go:embed icon_tray.ico
+var iconTrayICO []byte
+
 // Options 是壳层参数。
 type Options struct {
 	Listen     string // core 的本机监听地址
@@ -187,7 +192,7 @@ func (s *Shell) showWindow(url string) {
 func (s *Shell) runTray(baseURL string) {
 	runtime.LockOSThread()
 	systray.Run(func() {
-		systray.SetIcon(iconICO)
+		systray.SetIcon(iconTrayICO)
 		it := &trayItems{}
 		it.open = systray.AddMenuItem("", "")
 		it.status = systray.AddMenuItem("", "")
@@ -341,26 +346,30 @@ func bringToFront(hwnd uintptr) {
 	_, _, _ = procSetForegroundWindow.Call(hwnd)
 }
 
-// setWindowIcon 把嵌入的 ICO 里的 32 和 16 像素图设为窗口图标。
+// setWindowIcon 按窗口所在显示器的缩放比例，从嵌入的 ICO 里取大小合适的图设为窗口图标。
 func setWindowIcon(hwnd uintptr) {
 	const (
 		wmSetIcon = 0x0080
 		iconSmall = 0
 		iconBig   = 1
+		smCXIcon  = 11
+		smCXSmall = 49
 		lrDefault = 0x00000000
 		verNT     = 0x00030000
 	)
 	for _, e := range []struct {
-		size  int
-		which uintptr
-	}{{32, iconBig}, {16, iconSmall}} {
-		img := icoEntry(iconICO, e.size)
+		metric uintptr
+		base   int // 100% 缩放时的边长
+		which  uintptr
+	}{{smCXIcon, 32, iconBig}, {smCXSmall, 16, iconSmall}} {
+		size := metricForWindow(hwnd, e.metric, e.base)
+		img := icoEntry(iconICO, size)
 		if len(img) == 0 {
 			continue
 		}
 		h, _, _ := procCreateIconFromResEx.Call(
 			uintptr(unsafe.Pointer(&img[0])), uintptr(len(img)), 1, verNT,
-			uintptr(e.size), uintptr(e.size), lrDefault,
+			uintptr(size), uintptr(size), lrDefault,
 		)
 		if h != 0 {
 			_, _, _ = procSendMessageW.Call(hwnd, wmSetIcon, e.which, h)
@@ -368,30 +377,30 @@ func setWindowIcon(hwnd uintptr) {
 	}
 }
 
-// icoEntry 从 ICO 容器里取出指定边长的图像数据（PNG 或 DIB）。
+// icoEntry 从 ICO 容器里取出边长不小于 size 的最小一档（PNG 或 DIB）；都不够大时取最大的。
 func icoEntry(ico []byte, size int) []byte {
 	if len(ico) < 6 {
 		return nil
 	}
-	n := int(binary.LittleEndian.Uint16(ico[4:6]))
-	for i := 0; i < n; i++ {
+	var best []byte
+	bestW := 0
+	for i := 0; i < int(binary.LittleEndian.Uint16(ico[4:6])); i++ {
 		off := 6 + 16*i
 		if off+16 > len(ico) {
-			return nil
+			break
 		}
 		w := int(ico[off])
 		if w == 0 {
 			w = 256
 		}
-		if w != size {
-			continue
-		}
 		length := int(binary.LittleEndian.Uint32(ico[off+8 : off+12]))
 		start := int(binary.LittleEndian.Uint32(ico[off+12 : off+16]))
 		if start+length > len(ico) {
-			return nil
+			continue
 		}
-		return ico[start : start+length]
+		if best == nil || (w >= size && (bestW < size || w < bestW)) || (w < size && bestW < w) {
+			best, bestW = ico[start:start+length], w
+		}
 	}
-	return nil
+	return best
 }

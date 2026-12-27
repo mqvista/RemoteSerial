@@ -176,7 +176,7 @@ func (s *Shell) Run(ctx context.Context) error {
 }
 
 func (s *Shell) onReady() {
-	systray.SetIcon(iconTray)
+	systray.SetTemplateIcon(iconTray, iconTray)
 	it := &trayItems{}
 	it.open = systray.AddMenuItem("", "")
 	it.status = systray.AddMenuItem("", "")
