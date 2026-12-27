@@ -1,0 +1,28 @@
+{
+  "access": {
+    "badDecision": "Unknown decision",
+    "channelNotOnline": "The channel is not online",
+    "grantNotFound": "This authorization no longer exists",
+    "notConnected": "The device is not connected",
+    "pendingExpired": "The request has expired",
+    "tokenNameRequired": "Enter a name for the token"
+  },
+  "channel": {
+    "error": "Error",
+    "off": "Off",
+    "online": "Online",
+    "starting": "Connecting"
+  },
+  "link": {
+    "BAD_REQUEST": "The remote device did not understand the request",
+    "BLOCKED": "This device is blocked by the remote device",
+    "BUSY": "In use by someone else",
+    "DEVICE_NOT_FOUND": "The remote device no longer has this serial port",
+    "DEVICE_STOPPED": "The serial port is not shared at the moment",
+    "PAIRING_REQUIRED": "Waiting for approval on the remote device",
+    "REJECTED": "The remote device declined the connection",
+    "TOKEN_INVALID": "The token is invalid or has been revoked",
+    "TOKEN_REQUIRED": "The remote device requires a token",
+    "UNSUPPORTED": "The remote device does not support this; update it"
+  }
+}

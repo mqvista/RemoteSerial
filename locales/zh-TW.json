@@ -1,0 +1,28 @@
+{
+  "access": {
+    "badDecision": "未知的操作",
+    "channelNotOnline": "通道尚未上線",
+    "grantNotFound": "此授權已不存在",
+    "notConnected": "此裝置未連線",
+    "pendingExpired": "連線請求已失效",
+    "tokenNameRequired": "請輸入權杖名稱"
+  },
+  "channel": {
+    "error": "錯誤",
+    "off": "未開啟",
+    "online": "線上",
+    "starting": "連線中"
+  },
+  "link": {
+    "BAD_REQUEST": "遠端無法辨識此請求",
+    "BLOCKED": "遠端已封鎖此裝置",
+    "BUSY": "正由其他人使用",
+    "DEVICE_NOT_FOUND": "遠端已沒有此序列埠",
+    "DEVICE_STOPPED": "此序列埠目前未共用",
+    "PAIRING_REQUIRED": "等待遠端核准",
+    "REJECTED": "遠端已拒絕連線",
+    "TOKEN_INVALID": "權杖無效或已撤銷",
+    "TOKEN_REQUIRED": "遠端要求提供權杖",
+    "UNSUPPORTED": "遠端不支援此功能，請更新遠端程式"
+  }
+}
