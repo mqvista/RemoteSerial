@@ -102,25 +102,42 @@ function frame(op, payload) {
   const head = payload.length < 126 ? Buffer.from([0x80 | op, payload.length]) : Buffer.from([0x80 | op, 126, payload.length >> 8, payload.length & 255])
   return Buffer.concat([head, payload])
 }
+function record(dir, ms, data) {
+  const head = Buffer.alloc(13)
+  head[0] = dir
+  head.writeBigUInt64BE(BigInt(ms) * 1000n, 1)
+  head.writeUInt32BE(data.length, 9)
+  return Buffer.concat([head, data])
+}
 function traffic(text) {
   const hex = (line) => Buffer.from(line + '\r\n').toString('hex')
   const boot = [[0, hex('U-Boot 2024.01 (board rev C)')], [0, hex('DRAM:  512 MiB')], [0, hex('Loading kernel from eMMC ... done')], [0, hex('Starting application 3.2.1')], [0, hex('temp=41.8C  vin=24.1V  state=READY')], [1, hex('version')], [0, hex('app 3.2.1  build 1184  uptime 00:02:07')], [1, hex('get speed')], [0, hex('speed=1450 rpm')], [0, hex('temp=42.0C  vin=24.1V  state=RUN')]]
   const rows = text ? boot : [[1, '01 03 00 00 00 0A C5 CD'], [0, '01 03 14 00 64 00 C8 01 2C 01 90 01 F4 02 58 02 BC 03 20 03 84 03 E8 A1 7C'], [1, '01 06 00 10 00 01 49 CF'], [0, '01 06 00 10 00 01 49 CF']]
   const start = Date.UTC(2026, 11, 27, 6, 2, 11, 204)
-  return Buffer.concat(rows.flatMap(([dir, hex], i) => {
-    const data = Buffer.from(hex.replaceAll(' ', ''), 'hex')
-    const head = Buffer.alloc(13)
-    head[0] = dir
-    head.writeBigUInt64BE(BigInt(start + i * 480) * 1000n, 1)
-    head.writeUInt32BE(data.length, 9)
-    return [head, data]
-  }))
+  return Buffer.concat(rows.map(([dir, hex], i) => record(dir, start + i * 480, Buffer.from(hex.replaceAll(' ', ''), 'hex'))))
 }
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' }
 
 export function start(port = 0) {
   let scene = 'full'
+  const events = new Set()
+  const terms = new Set()
+  let line = 0
+  let flooding
+  const lines = (n) => frame(2, Buffer.concat(Array.from({ length: n }, () => record(0, Date.now(), Buffer.from(`line ${String(line++).padStart(7, '0')}\r\n`)))))
+  // 一开始就有 count 行，之后不停地来新的；count 为 0 时停止
+  const flood = (count) => {
+    clearInterval(flooding)
+    if (!count) return
+    for (const s of terms) for (let i = 0; i < count; i += 1000) s.write(lines(1000))
+    flooding = setInterval(() => terms.forEach((s) => s.write(lines(20))), 20)
+  }
+  const setRates = (rx, tx) => {
+    const status = structuredClone(scenes[scene].status)
+    Object.assign(status.bridges[0], { rateFromDevice: rx, rateToDevice: tx })
+    for (const s of events) s.write(frame(1, Buffer.from(JSON.stringify({ type: 'status', status }))))
+  }
   const server = createServer(async (req, res) => {
     const path = new URL(req.url, 'http://x').pathname
     if (path.startsWith('/api/')) {
@@ -144,11 +161,14 @@ export function start(port = 0) {
     const accept = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')
     sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`)
     sock.on('error', () => {})
-    if (req.url.startsWith('/ws/events')) return sock.write(frame(1, Buffer.from(JSON.stringify({ type: 'status', status: scenes[scene].status }))))
+    const set = req.url.startsWith('/ws/events') ? events : terms
+    set.add(sock)
+    sock.on('close', () => set.delete(sock))
+    if (set === events) return sock.write(frame(1, Buffer.from(JSON.stringify({ type: 'status', status: scenes[scene].status }))))
     sock.write(frame(1, Buffer.from(JSON.stringify({ type: 'status', deviceOpen: true, dtr: true, rts: true, client: 'service-laptop', viewers: 1 }))))
     sock.write(frame(2, traffic(req.url.includes('b1'))))
   })
-  return new Promise((ok) => server.listen(port, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${server.address().port}`, setScene: (s) => (scene = s), close: () => (server.closeAllConnections(), server.close()) })))
+  return new Promise((ok) => server.listen(port, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${server.address().port}`, setScene: (s) => (scene = s), flood, setRates, close: () => (flood(0), server.closeAllConnections(), server.close()) })))
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) console.log((await start(7999)).url)

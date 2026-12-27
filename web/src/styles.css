@@ -35,6 +35,19 @@
   box-sizing: border-box;
   scrollbar-width: thin;
 }
+/* 会变的文字预留好位置，后面的内容不跟着移动：--ch 按字符数，data-alt 按它可能换成的文字 */
+.hold {
+  display: inline-block;
+  min-width: calc(var(--ch, 0) * 1ch);
+  font-variant-numeric: tabular-nums;
+}
+[data-alt]::after {
+  content: attr(data-alt);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
 html {
   scrollbar-color: #c3c9d1 transparent;
 }

@@ -168,8 +168,8 @@ async function remove() {
     <template #actions>
       <Btn :disabled="!online || !isLocal || busy" :why="online ? m('request.localOnly') : m('remote.notOnline')" @click="openAdmin">{{ m('remote.openAdmin') }}</Btn>
       <Btn v-if="remote.state === 'refused'" kind="primary" :busy="busy" @click="run(() => api.retryRemote(id))">{{ m('remote.retry') }}</Btn>
-      <Btn v-if="remote.enabled" :busy="busy" @click="run(() => api.updateRemote(id, { enabled: false }))">{{ m('remote.disconnect') }}</Btn>
-      <Btn v-else kind="primary" :busy="busy" @click="run(() => api.updateRemote(id, { enabled: true }))">{{ m('remote.connect') }}</Btn>
+      <Btn v-if="remote.enabled" :alt="m('remote.connect')" :busy="busy" @click="run(() => api.updateRemote(id, { enabled: false }))">{{ m('remote.disconnect') }}</Btn>
+      <Btn v-else kind="primary" :alt="m('remote.disconnect')" :busy="busy" @click="run(() => api.updateRemote(id, { enabled: true }))">{{ m('remote.connect') }}</Btn>
     </template>
 
     <template v-if="tab !== 'settings'">

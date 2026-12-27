@@ -38,7 +38,7 @@ const line = computed(() => {
     leftSub: b.active,
     active: use === 'used',
     via: via ? listText(via.channel, via.path) : '',
-    rates: use === 'used' ? [`${m('serial.rx')} ${formatRate(b.rateFromDevice)}`, `${m('serial.tx')} ${formatRate(b.rateToDevice)}`] : [],
+    rates: use === 'used' ? [{ label: m('serial.rx'), value: formatRate(b.rateFromDevice) }, { label: m('serial.tx'), value: formatRate(b.rateToDevice) }] : [],
     right: useText(b),
     rightSub: sinceText(b.clientSince),
     problem: b.enabled && b.problem ? payloadText(b.problem) : '',
@@ -79,8 +79,8 @@ async function remove() {
   <Page v-if="bridge && line" :title="bridgeName(bridge)" :tabs="tabs">
     <template #actions>
       <Btn :disabled="!bridge.client || busy" :why="m('serial.idle')" @click="act('kick', m('serial.disconnectUser'))">{{ m('serial.disconnectUser') }}</Btn>
-      <Btn v-if="bridge.enabled" :busy="busy" @click="act('stop', m('serial.stopSharing'))">{{ m('serial.stopSharing') }}</Btn>
-      <Btn v-else kind="primary" :busy="busy" @click="act('start', m('serial.startSharing'))">{{ m('serial.startSharing') }}</Btn>
+      <Btn v-if="bridge.enabled" :alt="m('serial.startSharing')" :busy="busy" @click="act('stop', m('serial.stopSharing'))">{{ m('serial.stopSharing') }}</Btn>
+      <Btn v-else kind="primary" :alt="m('serial.stopSharing')" :busy="busy" @click="act('start', m('serial.startSharing'))">{{ m('serial.startSharing') }}</Btn>
     </template>
     <template #link><LinkLine icon="serial" v-bind="line" /></template>
 

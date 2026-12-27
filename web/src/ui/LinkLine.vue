@@ -11,7 +11,7 @@ defineProps<{
   rightSub: string
   active: boolean
   via: string
-  rates?: string[]
+  rates?: { label: string; value: string }[]
   problem?: string
 }>()
 </script>
@@ -27,7 +27,7 @@ defineProps<{
       <span class="clip" :title="via">{{ via }}</span>
       <i />
       <span v-if="problem" class="err clip" :title="problem">{{ problem }}</span>
-      <span v-else class="rt"><span v-for="r in rates" :key="r">{{ r }}</span></span>
+      <span v-else class="rt"><span v-for="r in rates" :key="r.label">{{ r.label }} <span class="hold num">{{ r.value }}</span></span></span>
     </div>
     <div class="end user">
       <Icon name="pc" />
@@ -40,7 +40,7 @@ defineProps<{
 <style scoped>
 .link {
   display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(120px, 1fr) minmax(0, max-content);
+  grid-template-columns: minmax(0, 240px) minmax(120px, 1fr) minmax(0, 240px); /* 两端定宽，换了使用者连线也不移动 */
   align-items: center;
   gap: 16px;
   margin: 0 var(--pad) 4px;
@@ -71,9 +71,6 @@ defineProps<{
   line-height: 18px;
   color: var(--dim);
 }
-.user {
-  min-width: 96px;
-}
 .wire {
   display: grid;
   grid-template: 18px 2px 18px / minmax(0, 1fr);
@@ -94,12 +91,24 @@ defineProps<{
   gap: 16px;
   white-space: nowrap;
 }
+.num {
+  --ch: 11; /* 1023.9 KB/s */
+  text-align: left;
+}
 .idle .wire i {
   border-top: 2px dashed #c9ced6;
 }
 .idle .user b {
   font-weight: 400;
   color: var(--dim);
+}
+@container page (max-width: 860px) {
+  .link {
+    grid-template-columns: minmax(0, max-content) minmax(120px, 1fr) minmax(0, max-content);
+  }
+  .user {
+    min-width: 96px;
+  }
 }
 @container page (max-width: 600px) {
   .link {

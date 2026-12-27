@@ -78,9 +78,9 @@ async function logout() {
   <AlertBar v-if="restart">{{ m('settings.restartNeeded') }}</AlertBar>
   <Group :title="m('tailscale.node')">
     <Field :label="m('ui.state')">
-      <span>{{ tailscaleStateText(snap) }}</span>
-      <Btn v-if="started" :busy="busy" :disabled="!isLocal || system" :why="system ? m('tailscale.managedElsewhere') : m('request.localOnly')" @click="run(api.tailscaleStop)">{{ m('ui.stop') }}</Btn>
-      <Btn v-else :busy="busy" :disabled="snap.state !== 'Stopped'" :why="tailscaleStateText(snap)" @click="run(api.tailscaleStart)">{{ m('ui.start') }}</Btn>
+      <span class="hold" :style="{ '--ch': 14 }">{{ tailscaleStateText(snap) }}</span>
+      <Btn v-if="started" :alt="m('ui.start')" :busy="busy" :disabled="!isLocal || system" :why="system ? m('tailscale.managedElsewhere') : m('request.localOnly')" @click="run(api.tailscaleStop)">{{ m('ui.stop') }}</Btn>
+      <Btn v-else :alt="m('ui.stop')" :busy="busy" :disabled="snap.state !== 'Stopped'" :why="tailscaleStateText(snap)" @click="run(api.tailscaleStart)">{{ m('ui.start') }}</Btn>
     </Field>
     <Field :label="m('tailscale.source')">
       <Seg

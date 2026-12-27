@@ -259,7 +259,7 @@ onMounted(() => {
     fontSize: 13,
     fontFamily: '"Cascadia Mono", Consolas, Menlo, monospace',
     scrollback: 20000,
-    theme: { background: '#101418', foreground: '#d7dde4', green: '#4fd28f', yellow: '#e8b339' },
+    theme: { background: '#101418', foreground: '#d7dde4', green: '#4fd28f', yellow: '#e8b339', scrollbarSliderBackground: '#4a525c', scrollbarSliderHoverBackground: '#6b7480', scrollbarSliderActiveBackground: '#8a939f' },
   })
   fit = new FitAddon()
   term.loadAddon(fit)
@@ -378,7 +378,6 @@ const monitor = computed(() => prefs.view === 'monitor')
   background: #101418;
   padding: 8px 0 8px var(--pad);
   overflow: hidden;
-  scrollbar-color: #4a525c #101418;
 }
 .send {
   display: flex;

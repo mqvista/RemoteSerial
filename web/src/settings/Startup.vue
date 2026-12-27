@@ -35,11 +35,11 @@ async function remove() {
 async function stop() {
   if (await confirm(m('deploy.stopService'), status.value?.source === 'local' ? m('deploy.interrupts') : m('deploy.stopRemoteText'), m('ui.stop'))) await runDeploy('service-stop')
 }
-const serviceText = computed(() => {
+const serviceText = (running?: boolean) => {
   const s = service.value
   if (!s?.installed) return m('ui.notInstalled')
-  return listText(s.running ? m('ui.running') : m('ui.stopped'), s.enabled === undefined ? '' : s.enabled ? m('deploy.bootOn') : m('deploy.bootOff'), s.packaged)
-})
+  return listText(running ? m('ui.running') : m('ui.stopped'), s.enabled === undefined ? '' : s.enabled ? m('deploy.bootOn') : m('deploy.bootOff'), s.packaged)
+}
 </script>
 
 <template>
@@ -49,11 +49,11 @@ const serviceText = computed(() => {
       <span v-if="login.on && deploy.task.runLevel === 'Highest'">{{ m('deploy.asAdmin') }}</span>
     </Field>
     <Field v-if="service?.supported" :label="m('deploy.service')">
-      <span>{{ serviceText }}</span>
+      <span class="hold" :data-alt="serviceText(!service.running)">{{ serviceText(service.running) }}</span>
       <Btn v-if="!service.installed" :busy="busy" @click="install">{{ m('ui.install') }}</Btn>
       <template v-else>
-        <Btn v-if="service.running" :busy="busy" @click="stop">{{ m('ui.stop') }}</Btn>
-        <Btn v-else :busy="busy" @click="runDeploy('service-start')">{{ m('ui.start') }}</Btn>
+        <Btn v-if="service.running" :alt="m('ui.start')" :busy="busy" @click="stop">{{ m('ui.stop') }}</Btn>
+        <Btn v-else :alt="m('ui.stop')" :busy="busy" @click="runDeploy('service-start')">{{ m('ui.start') }}</Btn>
         <Btn kind="danger" :busy="busy" @click="remove">{{ m('ui.uninstall') }}</Btn>
       </template>
       <span v-if="service.detail" class="err">{{ service.detail }}</span>

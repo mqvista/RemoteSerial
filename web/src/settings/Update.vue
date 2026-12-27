@@ -73,7 +73,7 @@ async function apply() {
       <Btn v-if="canDownload" kind="primary" :busy="busy" @click="run(api.updateDownload)">{{ m('ui.download') }}</Btn>
       <template v-if="upd?.downloading">
         <progress :value="percent" max="100" :aria-label="m('update.downloading')" />
-        <span>{{ percent }}%</span>
+        <span class="hold" :style="{ '--ch': 5 }">{{ percent }}%</span>
         <Btn @click="run(api.updateCancel)">{{ m('ui.cancel') }}</Btn>
       </template>
       <template v-if="ready">

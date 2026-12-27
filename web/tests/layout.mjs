@@ -226,6 +226,51 @@ if (!readme && !only) {
     }
   }
 }
+// 数据不停地来的时候，监看的滑块也要跟着鼠标走；速率变化时后面的内容不能移动
+if (!readme && !only) {
+  mock.setScene('full')
+  await page('Page.navigate', { url: mock.url + '/serial/b1' })
+  await run("new Promise((ok) => setTimeout(ok, 800))")
+  const check = (what, found) => {
+    count++
+    if (found.length) {
+      bad++
+      console.log(what + '\n  ' + found.join('\n  '))
+    }
+  }
+  const places = []
+  for (const [rx, tx] of [[0, 0], [6144, 1048064], [1048064, 6144]]) {
+    mock.setRates(rx, tx)
+    await run("new Promise((ok) => setTimeout(ok, 150))")
+    places.push(await run("[...document.querySelectorAll('.link .rt > span, .link .end')].map((e) => Math.round(e.getBoundingClientRect().left)).join()"))
+  }
+  check('changing rates', new Set(places).size > 1 ? ['the content moves: ' + places.join(' | ')] : [])
+
+  mock.flood(25000)
+  await run("new Promise((ok) => setTimeout(ok, 1500))")
+  const bar = () => run("(() => { const t = document.querySelector('.xterm .scrollbar.vertical'), s = t.querySelector('.slider'), a = t.getBoundingClientRect(), b = s.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, top: a.top, room: a.height - b.height, half: b.height / 2, at: (b.top - a.top) / (a.height - b.height), width: b.width } })()")
+  const mouse = (type, x, y, buttons = 1) => page('Input.dispatchMouseEvent', { type, x, y, button: buttons ? 'left' : 'none', buttons: type === 'mouseReleased' ? 0 : buttons, clickCount: 1 })
+  // 滚动条在鼠标移进来时才出现
+  await mouse('mouseMoved', 600, 400, 0)
+  await run("new Promise((ok) => setTimeout(ok, 300))")
+  const b = await bar()
+  await mouse('mouseMoved', b.x, b.y, 0)
+  const found = []
+  await mouse('mousePressed', b.x, b.y)
+  for (const want of [0, 1, 0.5, 0.1, 0.9, 0]) {
+    await mouse('mouseMoved', b.x, b.top + b.half + b.room * want)
+    for (const wait of [60, 400]) {
+      await run(`new Promise((ok) => setTimeout(ok, ${wait}))`)
+      const { at } = await bar()
+      if (process.argv.includes('--moves')) console.log('slider', want, wait + 'ms', at.toFixed(3))
+      if (Math.abs(at - want) > 0.03) found.push(`the slider is at ${at.toFixed(2)} instead of ${want} after ${wait} ms`)
+    }
+  }
+  await mouse('mouseReleased', b.x, b.top + b.half)
+  if (shots) await writeFile(join(shots, 'slider.png'), Buffer.from((await page('Page.captureScreenshot', { format: 'png' })).data, 'base64'))
+  mock.flood(0)
+  check('dragging the slider', found)
+}
 mock.close()
 ws.close()
 proc.kill()

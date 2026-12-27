@@ -8,7 +8,7 @@ import { confirm, toast } from '@/ui/feedback'
 import { api } from '@/api'
 import type { BridgeStatus, CaptureFile } from '@/api'
 import { refresh } from '@/stores/status'
-import { formatBytes, formatWhen, listText, sinceText } from '@/utils/format'
+import { formatBytes, formatWhen, sinceText } from '@/utils/format'
 import { m } from '@/i18n/msg'
 
 const props = defineProps<{ bridge: BridgeStatus }>()
@@ -65,8 +65,11 @@ const columns = computed<Column<CaptureFile>[]>(() => [
 
 <template>
   <div class="tools">
-    <Btn :kind="recording ? undefined : 'primary'" :busy="busy" :disabled="!bridge.enabled" :why="m('serial.stopped')" @click="toggle">{{ recording ? m('capture.stop') : m('capture.start') }}</Btn>
-    <span v-if="recording">{{ listText(sinceText(bridge.capture.started), formatBytes(bridge.capture.rxBytes + bridge.capture.txBytes)) }}</span>
+    <Btn :kind="recording ? undefined : 'primary'" :alt="recording ? m('capture.start') : m('capture.stop')" :busy="busy" :disabled="!bridge.enabled" :why="m('serial.stopped')" @click="toggle">{{ recording ? m('capture.stop') : m('capture.start') }}</Btn>
+    <template v-if="recording">
+      <span class="hold" :style="{ '--ch': 12 }">{{ sinceText(bridge.capture.started) }}</span>
+      <span class="hold" :style="{ '--ch': 9 }">{{ formatBytes(bridge.capture.rxBytes + bridge.capture.txBytes) }}</span>
+    </template>
     <span class="grow" />
     <Seg v-model="all" :label="m('capture.scope')" :options="[{ value: false, label: m('capture.thisPort') }, { value: true, label: m('ui.all') }]" />
   </div>
