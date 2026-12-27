@@ -251,6 +251,13 @@ func firewallAdd(o Options) error {
 	out, err := runHidden("netsh", "advfirewall", "firewall", "add", "rule",
 		"name="+firewallRule, "dir=in", "action=allow", "protocol=UDP",
 		fmt.Sprintf("localport=%d", port), "program="+o.ExePath, "enable=yes", "profile=any")
+	if err == nil {
+		// 使用本机 Tailscale 时，管理界面与串口端口直接监听在它的地址上。没有允许规则的话，第一次监听时
+		// Windows 会弹窗，被关掉就留下一条拒绝规则。两条规则同名，一起删除
+		out, err = runHidden("netsh", "advfirewall", "firewall", "add", "rule",
+			"name="+firewallRule, "dir=in", "action=allow", "protocol=TCP",
+			"remoteip=100.64.0.0/10,fd7a:115c:a1e0::/48", "program="+o.ExePath, "enable=yes", "profile=any")
+	}
 	if err != nil {
 		return i18n.Errorf("netsh 添加规则失败: %s", strings.TrimSpace(decodeConsole(out)))
 	}

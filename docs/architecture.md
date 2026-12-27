@@ -54,7 +54,7 @@ flowchart LR
 | Tailcat | 临时接入、没有账号 | WireGuard 公钥 | 需要 |
 | 直连 | 无外网的局域网、已有端口映射 | 专属令牌，加证书指纹固定 | 需要 |
 
-各通道独立开关，可以同时开启。通道、授权与控制端目前经命令行与 API 使用，界面 ◇。Tailscale 有两种后端：程序内置的节点，或本机已安装的 Tailscale（R-002）。
+各通道独立开关，可以同时开启。通道、授权与控制端目前经命令行与 API 使用，界面 ◇。Tailscale 有两种后端：程序内置的节点，或本机已安装的 Tailscale（R-002，各平台都可选）。
 
 ## 组成
 
@@ -73,7 +73,7 @@ flowchart LR
 | `internal/bridge` | 串口桥接；`Manager` 按配置与网络状态启停各桥接 |
 | `internal/rfc2217` | RFC2217 服务端 |
 | `internal/tsnode` | Tailscale 节点：内置 tsnet，或经 LocalAPI 使用本机的 tailscaled |
-| `internal/systs` | 本机 Tailscale 的检测；OpenWrt 上的安装、启动与防火墙 |
+| `internal/systs` | 本机 Tailscale 的检测（各平台）；OpenWrt 上的安装、启动与防火墙 |
 | `internal/link` | 三个通道共用的握手协议、设备清单的推送、远端地址的写法 |
 | `internal/secret` | 密钥与令牌的加密保存 |
 | `internal/access` | 被控端：Tailcat 与直连的监听、信任名单、待批准、令牌、当前接入 |

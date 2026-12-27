@@ -127,6 +127,11 @@ func (s *Server) handleTailscaleLoginInteractive(w http.ResponseWriter, r *http.
 	writeJSON(w, http.StatusAccepted, s.deps.Node.Snapshot())
 }
 
+// GET /api/tailscale/local：本机已安装的 Tailscale 能不能用，只读。
+func (s *Server) handleTailscaleLocal(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.deps.Node.ProbeLocal(r.Context()))
+}
+
 // PUT /api/tailscale/backend {"backend":"system"|"embedded"}：切换网络后端并保存。
 func (s *Server) handleTailscaleBackend(w http.ResponseWriter, r *http.Request) {
 	if channelOf(r) == link.ChannelTailscale {

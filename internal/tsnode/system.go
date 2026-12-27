@@ -1,21 +1,25 @@
 package tsnode
 
-// system 后端：不内嵌 tsnet，改为通过 LocalAPI 使用系统自带的 tailscaled（OpenWrt 的 tailscale 套件）。
+// system 后端：不内嵌 tsnet，改为通过 LocalAPI 使用本机已安装的 Tailscale（Windows 与 macOS 的客户端、
+// Linux 的 tailscaled、OpenWrt 的 tailscale 套件）。
 //
 // 与内嵌节点共用状态映射（watch / applyState）、WhoIs、Peers、Ping、路由查询，区别在于：
-//   - 生命周期由 sysLoop 管：检测是否安装、守护进程是否在跑、socket 能否连上，连上后订阅 IPN 总线，
+//   - 生命周期由 sysLoop 管：检测是否安装、守护进程是否在跑、LocalAPI 能否连上，连上后订阅 IPN 总线，
 //     断开（tailscaled 重启或被卸载）后回到检测。
 //   - 监听用普通 net.Listen 绑定本机的 tailscale IP；节点 Running 且拿到 IP 时调用 OnStarted，
 //     离开 Running 或 IP 变化时调用 OnStopped 并关掉这些监听。
 //   - 不提供登出、停止守护进程、netcheck；子网路由只增删 rsagent 自己加的条目。
+//
+// Windows 上 Tailscale 同一时刻只供一个用户使用，以先连上的为准，系统服务（SYSTEM）不受限。rsagent 以
+// 某个用户的身份运行时，其他用户无法打开 Tailscale；反过来则是 rsagent 被拒绝，原因照原样显示。
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/netip"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -23,6 +27,7 @@ import (
 
 	"tailscale.com/client/local"
 	"tailscale.com/ipn"
+	"tailscale.com/paths"
 
 	"rsagent/internal/i18n"
 	"rsagent/internal/systs"
@@ -227,22 +232,60 @@ func (n *Node) sysStop() error {
 	return nil
 }
 
+// localClient 返回本机 Tailscale 的 LocalAPI 客户端。用默认地址时允许它按平台另找：macOS 的应用版不用
+// socket，而是本机的一个端口加令牌。
+func localClient(socket string) *local.Client {
+	return &local.Client{Socket: socket, UseSocketOnly: socket != paths.DefaultTailscaledSocket()}
+}
+
+// LocalNode 是本机已安装的 Tailscale 的概况。
+type LocalNode struct {
+	Online  bool   `json:"online"`
+	Name    string `json:"name,omitempty"`
+	IP      string `json:"ip,omitempty"`
+	Version string `json:"version,omitempty"`
+}
+
+// ProbeLocal 查看本机已安装的 Tailscale 能不能用，只读。使用内置节点时用它提示可以改用本机的。
+func (n *Node) ProbeLocal(ctx context.Context) LocalNode {
+	n.mu.Lock()
+	socket := n.cfg.Socket
+	n.mu.Unlock()
+	return ProbeLocal(ctx, socket)
+}
+
+// ProbeLocal 同 Node.ProbeLocal，供没有运行 core 的命令行使用。
+func ProbeLocal(ctx context.Context, socket string) LocalNode {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	st, err := localClient(socket).StatusWithoutPeers(ctx)
+	if err != nil {
+		return LocalNode{}
+	}
+	out := LocalNode{Online: st.BackendState == ipn.Running.String(), Version: st.Version}
+	if st.Self != nil {
+		out.Name = strings.TrimSuffix(st.Self.DNSName, ".")
+	}
+	for _, ip := range st.TailscaleIPs {
+		if ip.Is4() {
+			out.IP = ip.String()
+			break
+		}
+	}
+	return out
+}
+
 // sysLoop 检测并连接系统 tailscaled，断开后重新检测，直到 ctx 取消。
 func (n *Node) sysLoop(ctx context.Context, done chan struct{}) {
 	defer close(done)
 	for ctx.Err() == nil {
 		info := systs.Detect(n.cfg.Socket)
-		lc := &local.Client{Socket: n.cfg.Socket, UseSocketOnly: true}
-		_, sockErr := os.Stat(n.cfg.Socket)
-		var err error = sockErr
-		if sockErr == nil {
-			cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-			st, serr := lc.StatusWithoutPeers(cctx)
-			cancel()
-			err = serr
-			if serr == nil {
-				info.SocketOK, info.Installed, info.Version = true, true, st.Version
-			}
+		lc := localClient(n.cfg.Socket)
+		cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		st, err := lc.StatusWithoutPeers(cctx)
+		cancel()
+		if err == nil {
+			info.SocketOK, info.Installed, info.Version = true, true, st.Version
 		}
 		if info.SocketOK {
 			n.mu.Lock()
@@ -266,18 +309,7 @@ func (n *Node) sysLoop(ctx context.Context, done chan struct{}) {
 			continue
 		}
 
-		var s State
-		var msg i18n.Text
-		switch {
-		case !info.Installed && errors.Is(sockErr, os.ErrNotExist):
-			s, msg = StateNotInstalled, i18n.M("系统未安装 Tailscale")
-		case info.Installed && info.ServicePackage != "" && !info.DaemonRunning:
-			s, msg = StateNotRunning, i18n.M("这个固件的 tailscale 套件没有服务脚本，需要另外安装 %s", info.ServicePackage)
-		case !info.DaemonRunning || errors.Is(sockErr, os.ErrNotExist):
-			s, msg = StateNotRunning, i18n.M("系统 Tailscale 未运行")
-		default:
-			s, msg = StateError, i18n.ErrText(i18n.Errorf("连接系统 Tailscale 失败: %w", err))
-		}
+		s, msg := unavailable(info, err)
 		n.mu.Lock()
 		changed := n.snap.State != s
 		n.sys = info
@@ -295,6 +327,21 @@ func (n *Node) sysLoop(ctx context.Context, done chan struct{}) {
 		case <-time.After(sysRetryInterval):
 		}
 	}
+}
+
+// unavailable 说明 LocalAPI 为什么连不上。
+func unavailable(info systs.Info, err error) (State, i18n.Text) {
+	missing := errors.Is(err, fs.ErrNotExist) // 没有 socket 或管道
+	switch {
+	case !info.Installed && missing:
+		return StateNotInstalled, i18n.M("系统未安装 Tailscale")
+	case info.Installed && info.ServicePackage != "" && !info.DaemonRunning:
+		return StateNotRunning, i18n.M("这个固件的 tailscale 套件没有服务脚本，需要另外安装 %s", info.ServicePackage)
+	case missing || (!info.DaemonRunning && !local.IsAccessDeniedError(err)):
+		return StateNotRunning, i18n.M("系统 Tailscale 未运行")
+	}
+	// 连上了但被拒绝，如 Windows 上正由另一个用户使用
+	return StateError, i18n.ErrText(i18n.Errorf("连接系统 Tailscale 失败: %w", err))
 }
 
 // sysAttach 在节点 Running 且有 IP 时让 app 创建 tailnet 侧监听；IP 变了就先拆掉旧的。

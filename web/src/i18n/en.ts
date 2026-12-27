@@ -413,7 +413,7 @@ export const en = {
   'deploy.installConfirm': 'After installing the service, core in this process stops and the service takes over. Continue?',
   'deploy.removeConfirm': 'After removing the service you need to launch the program again. Continue?',
   'deploy.firewall': 'Firewall rule',
-  'deploy.firewallHint': 'Allows inbound UDP {p} to improve the chance of direct connections with local devices. Everything still works through relays without it.',
+  'deploy.firewallHint': 'Allows inbound UDP {p} for direct connections, and TCP from the tailnet when the Tailscale on this computer is used.',
   'deploy.readd': 'Re-add',
   'deploy.webview2': 'WebView2 runtime',
   'deploy.webview2Installed': 'Installed {v}',

@@ -26,7 +26,7 @@ rsagent channel      status | enable | disable | address | reset-address  Tailca
 rsagent access       list | approve | reject | block | revoke | disconnect | token  谁可以连接（被控端）
 rsagent remote       list | add | edit | enable | disable | retry | remove | open | close  使用其他电脑的串口（控制端）
 rsagent provision    --auth-key <key> --tags tag:x [--hostname 名]  无人值守入网（支持 OAuth client secret）
-rsagent tailscale    status | install | start | firewall | backend <embedded|system>  系统 tailscale（OpenWrt）
+rsagent tailscale    status | backend <embedded|system>  内置节点或本机已装的 Tailscale；install | start | firewall 仅 OpenWrt
 rsagent ctl          status | service | bridge | console | token | password | tailscale …  JSON 接口（LuCI 使用）
 rsagent update       [--check]  检查、下载并应用更新
 rsagent quit         让本机运行中的托盘实例退出

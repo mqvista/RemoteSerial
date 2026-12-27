@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, onUnmounted, ref } from 'vue'
+import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   NAlert,
   NButton,
@@ -20,9 +20,10 @@ import {
 import type { DataTableColumns } from 'naive-ui'
 import { api } from '@/api'
 import { formatBytes } from '@/utils/format'
-import type { NetcheckReport, Peer, PingResult, SystemAction, SystemJob, TailscaleSnapshot } from '@/api'
+import type { LocalTailscale, NetcheckReport, Peer, PingResult, SystemAction, SystemJob, TailscaleSnapshot } from '@/api'
 import { useStatus } from '@/stores/status'
 import { formatTime, t, tOr } from '@/i18n'
+import { m } from '@/i18n/msg'
 
 const { status } = useStatus()
 const message = useMessage()
@@ -33,8 +34,24 @@ const isLocal = computed(() => status.value?.source === 'local')
 // ---- 系统 Tailscale（OpenWrt 默认） ----
 const isSystem = computed(() => snap.value?.backend === 'system')
 const sys = computed(() => snap.value?.system)
-// 内嵌与系统 Tailscale 之间切换：只在 Linux / OpenWrt 上有意义（其他系统的 Tailscale 客户端不提供这个 socket）
-const showBackendSwitch = computed(() => isLocal.value && (isSystem.value || status.value?.platform === 'linux' || status.value?.platform === 'openwrt'))
+const isOpenWrt = computed(() => status.value?.platform === 'openwrt')
+const showBackendSwitch = isLocal
+// 内置节点还没登录时，看看本机已安装的 Tailscale 能不能直接用
+const localNode = ref<LocalTailscale | null>(null)
+watch(
+  () => isLocal.value && !isSystem.value && !!snap.value && snap.value.state !== 'Running' && snap.value.state !== 'Starting',
+  async (want) => {
+    localNode.value = null
+    if (!want) return
+    try {
+      const n = await api.tailscaleLocal()
+      if (n.online) localNode.value = n
+    } catch {
+      // 只是提示，查不到就不显示
+    }
+  },
+  { immediate: true },
+)
 const sysStep = computed(() => {
   const s = snap.value?.state
   if (s === 'NotInstalled') return 'install'
@@ -313,14 +330,14 @@ onUnmounted(() => {
           </template>
           {{ t('tsp.logoutConfirm') }}
         </NPopconfirm>
-        <NPopconfirm v-if="showBackendSwitch" @positive-click="switchBackend(isSystem ? 'embedded' : 'system')">
+        <NPopconfirm v-if="showBackendSwitch && (isSystem || !localNode)" @positive-click="switchBackend(isSystem ? 'embedded' : 'system')">
           <template #trigger>
             <NButton :loading="busy">{{ isSystem ? t('tsp.useEmbedded') : t('tsp.useSystem') }}</NButton>
           </template>
           {{ isSystem ? t('tsp.switchEmbeddedConfirm') : t('tsp.switchSystemConfirm') }}
         </NPopconfirm>
-        <NText v-if="isSystem" depth="3">{{ t('tsp.systemManaged') }}</NText>
-        <NText v-else-if="!isLocal" depth="3">{{ t('tsp.remoteOnly') }}</NText>
+        <NText v-if="isSystem && isOpenWrt" depth="3">{{ t('tsp.systemManaged') }}</NText>
+        <NText v-else-if="!isSystem && !isLocal" depth="3">{{ t('tsp.remoteOnly') }}</NText>
       </NSpace>
     </NCard>
 
@@ -342,7 +359,7 @@ onUnmounted(() => {
             <NButton v-else-if="sysStep === 'service'" type="primary" :loading="job?.running" @click="runSystem('service')">{{ t('tsp.installServicePkg', { pkg: sys?.servicePackage ?? '' }) }}</NButton>
             <NButton v-else type="primary" :loading="job?.running" @click="runSystem('firewall')">{{ t('tsp.fixFirewall') }}</NButton>
           </template>
-          <NText v-else depth="3">{{ t('tsp.manualOnly') }}</NText>
+          <NText v-else-if="isOpenWrt || status?.platform === 'linux'" depth="3">{{ t('tsp.manualOnly') }}</NText>
         </NSpace>
         <div v-if="sysStep === 'install' && sys?.installCommand" class="hint">
           {{ t('tsp.manual') }} <code>{{ sys.installCommand }}</code>
@@ -350,10 +367,10 @@ onUnmounted(() => {
         <div v-else-if="sysStep === 'service' && sys?.serviceInstallCommand" class="hint">
           {{ t('tsp.manual') }} <code>{{ sys.serviceInstallCommand }}</code>
         </div>
-        <div v-else-if="sysStep === 'start'" class="hint">
+        <div v-else-if="sysStep === 'start' && isOpenWrt" class="hint">
           {{ t('tsp.manual') }} <code>/etc/init.d/tailscale enable && /etc/init.d/tailscale start</code>
         </div>
-        <div v-if="sysStep === 'install'" class="hint">{{ t('tsp.offlineHint') }}</div>
+        <div v-if="sysStep === 'install' && isOpenWrt" class="hint">{{ t('tsp.offlineHint') }}</div>
         <div v-if="sysStep === 'install' && showBackendSwitch" class="hint">
           {{ t('tsp.fallbackEmbedded') }}
           <NButton text type="primary" size="small" @click="switchBackend('embedded')">{{ t('tsp.useEmbedded') }}</NButton>
@@ -365,6 +382,17 @@ onUnmounted(() => {
         </NText>
         <pre v-if="job.log" class="joblog">{{ job.log }}</pre>
       </template>
+    </NCard>
+
+    <NCard v-if="canLogin && localNode" size="small">
+      <NSpace align="center" justify="space-between">
+        <NSpace align="center">
+          <NText strong>{{ m('tailscale.localFound') }}</NText>
+          <NText>{{ localNode.name }}</NText>
+          <NText depth="3">{{ localNode.ip }}</NText>
+        </NSpace>
+        <NButton type="primary" :loading="busy" @click="switchBackend('system')">{{ m('tailscale.useLocal') }}</NButton>
+      </NSpace>
     </NCard>
 
     <NCard v-if="canLogin" :title="t('tsp.login')">

@@ -44,6 +44,7 @@ func (s *Server) routes() {
 	api.HandleFunc("GET /api/tailscale/netcheck", s.handleTailscaleNetcheck)
 	api.HandleFunc("POST /api/tailscale/login-interactive", s.handleTailscaleLoginInteractive)
 	api.HandleFunc("PUT /api/tailscale/backend", s.handleTailscaleBackend)
+	api.HandleFunc("GET /api/tailscale/local", s.handleTailscaleLocal)
 	api.HandleFunc("POST /api/tailscale/system/{action}", s.handleSystemAction)
 	api.HandleFunc("GET /api/tailscale/system/job", s.handleSystemJob)
 

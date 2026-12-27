@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"tailscale.com/paths"
+
 	"rsagent/internal/platform"
 )
 
@@ -20,7 +22,7 @@ func TestOpenWrtDefaults(t *testing.T) {
 	if b := c.Tailscale.EffectiveBackend(); b != BackendEmbedded {
 		t.Errorf("explicit backend ignored: %q", b)
 	}
-	if c.Tailscale.Socket() != DefaultSystemSocket {
+	if c.Tailscale.Socket() != paths.DefaultTailscaledSocket() {
 		t.Errorf("socket = %q", c.Tailscale.Socket())
 	}
 	p := ResolvePaths("/etc/rsagent")

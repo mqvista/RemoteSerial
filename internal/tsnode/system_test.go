@@ -1,9 +1,16 @@
 package tsnode
 
 import (
+	"errors"
+	"fmt"
+	"io/fs"
 	"net/netip"
 	"slices"
 	"testing"
+
+	"tailscale.com/client/local"
+
+	"rsagent/internal/systs"
 )
 
 func TestMergePrefixes(t *testing.T) {
@@ -27,5 +34,26 @@ func TestMergePrefixes(t *testing.T) {
 	}
 	if got := mergePrefixes(nil, nil, nil); len(got) != 0 {
 		t.Fatalf("empty: %v", got)
+	}
+}
+
+func TestUnavailable(t *testing.T) {
+	gone := fmt.Errorf("dial: %w", fs.ErrNotExist)
+	installed, running := systs.Info{Installed: true}, systs.Info{Installed: true, DaemonRunning: true}
+	for name, c := range map[string]struct {
+		info systs.Info
+		err  error
+		want State
+	}{
+		"未安装":        {systs.Info{}, gone, StateNotInstalled},
+		"已安装未运行":     {installed, gone, StateNotRunning},
+		"查不到进程也连不上":  {installed, errors.New("refused"), StateNotRunning},
+		"正在启动，还没有管道": {running, gone, StateNotRunning},
+		"正由其他用户使用":   {running, &local.AccessDeniedError{}, StateError},
+		"查不到进程但被拒绝":  {installed, &local.AccessDeniedError{}, StateError},
+	} {
+		if got, _ := unavailable(c.info, c.err); got != c.want {
+			t.Errorf("%s: %s，应为 %s", name, got, c.want)
+		}
 	}
 }

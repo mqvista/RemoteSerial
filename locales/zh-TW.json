@@ -122,7 +122,11 @@
     "badRoute": "子網路無效：{value}",
     "badTag": "標籤的格式應為 tag:name：{tag}",
     "keyRequired": "請輸入驗證金鑰",
-    "notReady": "Tailscale 尚未就緒"
+    "localFound": "本機的 Tailscale",
+    "logoutElsewhere": "請在 Tailscale 本身登出",
+    "netcheckElsewhere": "請在該電腦執行「tailscale netcheck」",
+    "notReady": "Tailscale 尚未就緒",
+    "useLocal": "使用"
   },
   "update": {
     "badUrl": "更新位址必須是 http 或 https 位址：{value}",

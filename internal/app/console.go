@@ -8,6 +8,7 @@ import (
 	"net"
 	"strconv"
 	"sync"
+	"time"
 
 	"rsagent/internal/tsnode"
 	"rsagent/internal/web"
@@ -28,8 +29,11 @@ type consoleNet struct {
 	tn      *served
 	tnPort  int
 	webPort int
-	tnUp    bool // 节点已就绪（OnStarted 之后、OnStopped 之前）
+	retry   *time.Timer // tailnet 侧监听失败后重试
+	tnUp    bool        // 节点已就绪（OnStarted 之后、OnStopped 之前）
 }
+
+const tailnetRetry = 5 * time.Second
 
 type served struct {
 	ln     net.Listener
@@ -117,6 +121,9 @@ func (c *consoleNet) Apply(bind string, webPort int) error {
 // syncTailnet 让 tailnet 侧监听与设置一致。系统 Tailscale 模式下本机监听若已绑定所有地址且端口相同，
 // tailnet 的连接会直接进本机监听（按来源地址识别），不再另外监听。调用方持有 c.mu。
 func (c *consoleNet) syncTailnet() {
+	if c.retry != nil {
+		c.retry.Stop()
+	}
 	want := c.tnUp && !(c.node.System() && wildcard(c.bind) && portOf(c.bind) == c.webPort)
 	if c.tn != nil && (!want || c.tnPort != c.webPort) {
 		c.tn.close()
@@ -128,9 +135,20 @@ func (c *consoleNet) syncTailnet() {
 	addr := fmt.Sprintf(":%d", c.webPort)
 	ln, err := c.node.Listen("tcp", addr)
 	if err != nil {
-		c.log.Error("failed to listen for the tailnet admin UI", "addr", addr, "err", err)
+		// 用本机 Tailscale 时，刚上线的地址可能还没配到网卡上，端口也可能被其他程序占用
+		if c.retry == nil {
+			c.log.Error("failed to listen for the tailnet admin UI; retrying", "addr", addr, "err", err)
+		}
+		c.retry = time.AfterFunc(tailnetRetry, func() {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if c.ctx.Err() == nil {
+				c.syncTailnet()
+			}
+		})
 		return
 	}
+	c.retry = nil
 	c.tn = c.serve(ln, web.SourceTailnet)
 	c.tnPort = c.webPort
 	c.log.Info("tailnet admin UI listening", "port", c.webPort)

@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 
+	"tailscale.com/paths"
+
 	"rsagent/internal/platform"
 )
 
@@ -106,11 +108,8 @@ func ParseProxyURL(s string) (*url.URL, error) {
 // 网络后端。
 const (
 	BackendEmbedded = "embedded" // 内嵌 tsnet 节点
-	BackendSystem   = "system"   // 使用系统自带的 tailscaled（OpenWrt 默认）
+	BackendSystem   = "system"   // 使用本机已安装的 Tailscale（OpenWrt 默认）
 )
-
-// DefaultSystemSocket 是系统 tailscaled 的 LocalAPI socket。
-const DefaultSystemSocket = "/var/run/tailscale/tailscaled.sock"
 
 // Tailscale 是 Tailscale 节点的参数。auth key 不落盘，不在此结构中。
 type Tailscale struct {
@@ -135,12 +134,12 @@ func (t Tailscale) EffectiveBackend() string {
 	return BackendEmbedded
 }
 
-// Socket 返回 system 后端使用的 socket 路径。
+// Socket 返回 system 后端使用的 LocalAPI 地址：Unix socket，Windows 上为命名管道。
 func (t Tailscale) Socket() string {
 	if t.SystemSocket != "" {
 		return t.SystemSocket
 	}
-	return DefaultSystemSocket
+	return paths.DefaultTailscaledSocket()
 }
 
 // DefaultWebPort 是 tailnet 侧管理界面的默认端口。OpenWrt 上 80 端口被 LuCI（uhttpd）占用，

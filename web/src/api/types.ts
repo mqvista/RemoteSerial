@@ -42,6 +42,14 @@ export interface SystemTailscale {
   needMB?: number
 }
 
+/** 本机已安装的 Tailscale 的概况。 */
+export interface LocalTailscale {
+  online: boolean
+  name?: string
+  ip?: string
+  version?: string
+}
+
 export type SystemAction = 'install' | 'start' | 'firewall' | 'service'
 
 export interface SystemJob {

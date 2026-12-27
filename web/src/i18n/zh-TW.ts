@@ -402,7 +402,7 @@ export const zhTW: Messages = {
   'deploy.installConfirm': '安裝服務後此處理程序的核心程式會停止，由服務接手。繼續？',
   'deploy.removeConfirm': '解除安裝服務後需要重新執行程式。繼續？',
   'deploy.firewall': '防火牆規則',
-  'deploy.firewallHint': '放行 UDP {p} 輸入，提高與本地裝置直連的成功率。不加也能透過中繼運作。',
+  'deploy.firewallHint': '放行 UDP {p} 輸入，供直接連線使用；使用本機的 Tailscale 時，另放行來自 Tailscale 網路的 TCP。',
   'deploy.readd': '重新新增',
   'deploy.webview2': 'WebView2 執行階段',
   'deploy.webview2Installed': '已安裝 {v}',

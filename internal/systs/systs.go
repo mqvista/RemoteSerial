@@ -1,7 +1,7 @@
-// Package systs 检测与管理系统自带的 tailscale（OpenWrt 的 tailscale 套件）：
-// 是否已安装、服务是否启用与运行、防火墙区域，以及一键安装、启动和配置防火墙。
+// Package systs 检测本机已安装的 Tailscale：是否安装、是否在运行。在 OpenWrt 上还管理它的 tailscale 套件：
+// 服务是否启用、防火墙区域，以及一键安装、启动和配置防火墙。
 //
-// 安装与启动只在 OpenWrt 上以 root 运行时提供；其他平台只做检测，界面给出手动命令。
+// 安装与启动只在 OpenWrt 上以 root 运行时提供；其他平台只做检测。
 package systs
 
 import (
@@ -25,7 +25,7 @@ type Info struct {
 	Binary         string `json:"binary,omitempty"`
 	ServiceScript  bool   `json:"serviceScript"`  // /etc/init.d/tailscale 存在
 	ServiceEnabled bool   `json:"serviceEnabled"` // 开机启动
-	DaemonRunning  bool   `json:"daemonRunning"`  // 有 tailscaled 进程
+	DaemonRunning  bool   `json:"daemonRunning"`  // 守护进程（Windows 上为服务）在运行
 	Socket         string `json:"socket"`
 	SocketOK       bool   `json:"socketOK"`               // LocalAPI 可连接，由 tsnode 填写
 	Version        string `json:"version,omitempty"`      // tailscaled 版本，连接后由 tsnode 填写
@@ -70,19 +70,8 @@ func output(ctx context.Context, name string, args ...string) (string, error) {
 // Detect 检测系统 tailscale。socket 是 LocalAPI 路径，只用于填写结果。
 func Detect(socket string) Info {
 	info := Info{Socket: socket}
-	for _, p := range []string{"/usr/sbin/tailscaled", "/usr/bin/tailscaled"} {
-		if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
-			info.Binary = p
-			break
-		}
-	}
-	if info.Binary == "" {
-		if p, err := exec.LookPath("tailscaled"); err == nil {
-			info.Binary = p
-		}
-	}
+	info.Binary, info.DaemonRunning = findDaemon()
 	info.Installed = info.Binary != ""
-	info.DaemonRunning = processRunning("tailscaled")
 	if !platform.OpenWrt() {
 		return info
 	}

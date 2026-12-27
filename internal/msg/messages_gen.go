@@ -472,9 +472,29 @@ func TailscaleKeyRequired() Msg {
 	return Msg{Code: "tailscale.keyRequired"}
 }
 
+// TailscaleLocalFound: Tailscale on this computer
+func TailscaleLocalFound() Msg {
+	return Msg{Code: "tailscale.localFound"}
+}
+
+// TailscaleLogoutElsewhere: Log out in Tailscale itself
+func TailscaleLogoutElsewhere() Msg {
+	return Msg{Code: "tailscale.logoutElsewhere"}
+}
+
+// TailscaleNetcheckElsewhere: Run “tailscale netcheck” on that computer
+func TailscaleNetcheckElsewhere() Msg {
+	return Msg{Code: "tailscale.netcheckElsewhere"}
+}
+
 // TailscaleNotReady: Tailscale is not ready
 func TailscaleNotReady() Msg {
 	return Msg{Code: "tailscale.notReady"}
+}
+
+// TailscaleUseLocal: Use it
+func TailscaleUseLocal() Msg {
+	return Msg{Code: "tailscale.useLocal"}
 }
 
 // UpdateBadUrl: The update address must be an http or https address: {value}

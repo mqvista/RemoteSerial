@@ -122,7 +122,11 @@
     "badRoute": "Invalid subnet: {value}",
     "badTag": "A tag must look like tag:name: {tag}",
     "keyRequired": "Enter an auth key",
-    "notReady": "Tailscale is not ready"
+    "localFound": "Tailscale on this computer",
+    "logoutElsewhere": "Log out in Tailscale itself",
+    "netcheckElsewhere": "Run “tailscale netcheck” on that computer",
+    "notReady": "Tailscale is not ready",
+    "useLocal": "Use it"
   },
   "update": {
     "badUrl": "The update address must be an http or https address: {value}",

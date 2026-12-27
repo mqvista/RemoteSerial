@@ -94,7 +94,11 @@ export interface MessageParams {
   'tailscale.badRoute': { value: string | number }
   'tailscale.badTag': { tag: string | number }
   'tailscale.keyRequired': undefined
+  'tailscale.localFound': undefined
+  'tailscale.logoutElsewhere': undefined
+  'tailscale.netcheckElsewhere': undefined
   'tailscale.notReady': undefined
+  'tailscale.useLocal': undefined
   'update.badUrl': { value: string | number }
   'update.downloading': undefined
   'update.inProgress': undefined

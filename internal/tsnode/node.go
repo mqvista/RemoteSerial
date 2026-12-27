@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"rsagent/internal/systs"
 	"strings"
 	"sync"
@@ -392,7 +393,7 @@ func (n *Node) Stop() error {
 // Logout 退出登录并删除持久化状态，回到 NotConfigured。
 func (n *Node) Logout(ctx context.Context) error {
 	if n.System() {
-		return i18n.New("系统 Tailscale 由路由器管理，rsagent 不会退出它的登录；如需退出请在路由器上执行 tailscale logout")
+		return msg.TailscaleLogoutElsewhere()
 	}
 	n.mu.Lock()
 	lc := n.lc
