@@ -6,7 +6,7 @@
 
 1. 沿用 sysmac-op 的文档分工：`README.md` 讲用法，`AGENTS.md` 放工作规则，`docs/architecture.md` 一页地图，`docs/plan.md` 一页计划，`docs/decisions/` 每条决定一个文件，`docs/` 下的专题页只记代码里读不出的事。
 2. 打包文件都在 `deploy/<平台>`。`deploy/install.sh` 的位置不能动：已发布的程序与说明里写着它的网址。
-3. 前端 `web/src` 按职责分目录：`api`（接口与数据结构）、`stores`（全局状态）、`i18n`（一种语言一个文件）、`layout`、`pages`、`components`、`utils`。导入一律用 `@/`，提交前过类型检查。
+3. 前端 `web/src` 按职责分目录：`api`（接口与数据结构）、`stores`（全局状态）、`i18n`、`layout`、`pages`（与路由一一对应）、`ui`（通用控件）、`utils`，以及按对象分的 `serial`、`tailscale`、`settings`。导入一律用 `@/`，提交前过类型检查。
 4. 直接在 `main` 上开发；用户要求时才提交、推送、发版。
 
 ## 转折

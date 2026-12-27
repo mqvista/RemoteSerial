@@ -54,7 +54,7 @@ flowchart LR
 | Tailcat | 临时接入、没有账号 | WireGuard 公钥 | 需要 |
 | 直连 | 无外网的局域网、已有端口映射 | 专属令牌，加证书指纹固定 | 需要 |
 
-各通道独立开关，可以同时开启。通道、授权与控制端目前经命令行与 API 使用，界面 ◇。Tailscale 有两种后端：程序内置的节点，或本机已安装的 Tailscale（R-002，各平台都可选）。
+各通道独立开关，可以同时开启。Tailscale 有两种后端：程序内置的节点，或本机已安装的 Tailscale（R-002，各平台都可选）。
 
 ## 组成
 
@@ -88,10 +88,10 @@ flowchart LR
 | `internal/photonicat` | Photonicat 2 小屏幕页 |
 | `locales/` | 全部界面文字的唯一来源，每种语言一个文件（R-009） |
 | `internal/msg` | 发给界面的消息：代码、参数、原始报错；构造函数由 `tools/i18n` 生成 |
-| `internal/i18n` | 旧的后端文字，随接口与界面重做逐步移到 `locales/` |
+| `internal/i18n` | 本机显示的语言：托盘、小屏幕与给 LuCI 的现成文字 |
 | `internal/buildinfo` | 程序与依赖的版本信息 |
 | `tools/` | 图标、发布清单、OpenWrt 套件、LuCI 翻译、依赖版本检查（R-006） |
-| `web/src` | Vue 3 前端：`api`、`stores`、`i18n`、`layout`、`pages`、`utils`（R-007） |
+| `web/src` | Vue 3 前端：`pages` 与路由一一对应，`serial`、`tailscale`、`settings` 是页面的组成部分，`ui` 是通用控件，另有 `api`、`stores`、`i18n`、`layout`、`utils`；`web/tests` 是布局检查与模拟后端 |
 | `deploy/` | 安装脚本、ACL 模板，以及 `linux`、`macos`、`windows`、`openwrt`（含 LuCI 页面）各平台的打包 |
 
 ## 数据位置
@@ -116,12 +116,13 @@ flowchart LR
 - **配置只有一处**：`config.json` 与 API 是唯一来源，LuCI 与命令行都经 API。改动走 `Config.Modify`，校验并落盘成功后才生效。
 - **密钥不外露**：不写入配置与日志，不放在命令行参数里；被控端只存令牌的哈希。
 - **拒绝用原因码**：两端按 `link.Code` 判断，不按文字匹配；第三方的报错原样显示。
-- **文字**：后端只返回代码与参数（`internal/msg`、`link.Code`），由显示的一端生成文字；日志用英文。旧代码仍经 `internal/i18n`，碰到时改掉。
+- **文字**：后端只返回代码与参数（`internal/msg`、`link.Code`），由显示的一端生成文字；日志与命令行用英文。LuCI 还不认代码，所以带代码的字段旁另有一份现成文字（`error`、`message` 等），只供它使用。
 
 ## 其他文档
 
 | 文档 | 内容 |
 |---|---|
+| [building.md](building.md) | 开发、打包与发布 |
 | [plan.md](plan.md) | 进行中、待做、待定、已知问题 |
 | [decisions/](decisions/README.md) | 决定及理由 |
 | [使用说明.md](使用说明.md) | 安装、接入与排错 |

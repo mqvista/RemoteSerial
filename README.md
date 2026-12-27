@@ -1,20 +1,74 @@
-# rsagent 远程串口桥接 Agent
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img src="docs/images/logo.svg" alt="" width="88">
+  </picture>
+</p>
+<h1 align="center">RemoteSerial</h1>
+<p align="center">把一台电脑或路由器上的串口，安全地送到另一地使用。</p>
+<p align="center">
+  <a href="../../releases/latest">下载</a>　<a href="docs/使用说明.md">使用说明</a>　<a href="docs/architecture.md">架构</a>　<a href="docs/plan.md">计划</a>
+</p>
 
-在异地 PC 上运行的单文件程序：内嵌 Tailscale 节点，把本机串口转成 tailnet 内可达的 TCP 服务，带 web 管理界面、托盘和 webview 窗口，可作为子网路由。
+![总览：本机设备、远端设备与通道](docs/images/overview.png)
 
-文档：[使用说明](docs/使用说明.md) · [架构](docs/architecture.md) · [计划](docs/plan.md) · [决定记录](docs/decisions/README.md)
+串口所在的电脑运行 `rsagent`，它是一个文件，不需要另装运行环境。使用的一侧可以只用浏览器或任何支持 TCP、RFC2217 的串口工具，也可以同样运行 `rsagent`，让远端的串口出现在自己电脑的本机端口上。
 
-## 使用
+## 功能
 
-1. 在 Tailscale 后台生成 auth key：reusable、pre-authorized、带 tag（如 `tag:serial-agent`）。带 tag 的节点不会因密钥过期掉线。
-2. 把 `rsagent-windows-amd64.exe` 复制到远端 PC，双击运行。托盘出现图标，窗口打开管理界面。
-3. 在"Tailscale"页输入 auth key 登录。登录状态会保存，重启后自动上线，auth key 本身不会保存。
-4. 在"串口桥接"页新增桥接：选串口、波特率、TCP 端口、模式（裸 TCP 或 RFC2217）。
-5. 本地任意 tailnet 设备访问 `http://<节点名>/` 管理，"终端"页直接在浏览器里看串口；或用 `rfc2217://<节点IP>:<端口>`、裸 TCP 连接。
+- **三种通道，可同时开启**
 
-ACL 需要允许你的账号访问 tag 节点的 80 端口和桥接端口，模板见 `deploy/acl.example.json`。若两个 tag 节点之间也要互通（例如用 tsprobe 联调），ACL 还要放行 tag 到 tag。
+  | 通道 | 适合 | 对方需要 |
+  |---|---|---|
+  | Tailscale | 已有 tailnet；内置节点或电脑上已装的 Tailscale 任选 | 在同一 tailnet 中 |
+  | Tailcat | 没有账号、没有公网地址；能打洞就直连，否则走中继 | rsagent |
+  | 直连 | 局域网或已有端口映射，不需要外网 | rsagent |
 
-## 命令
+- **远程改串口参数**：经 RFC2217 设置波特率、数据格式，控制 DTR/RTS，发送 break；也可以只传原始数据。
+- **在浏览器中收发**：监看两个方向、文字与 HEX、时间戳记、终端机、录制；可以旁观而不影响正在使用的人。
+- **逐个授权**：Tailscale 按账号、标签或节点放行，Tailcat 逐台核准，直连凭权杖；撤销后立即断开。
+- **无人值守**：登录后启动或系统服务，断线与拔插后自动恢复，按 USB 识别码认设备，可在界面中更新。
+- **子网共用**：把远端局域网的网段共用给 tailnet。
+- **OpenWrt**：提供套件与 LuCI 页面。
+
+![串口页：收发内容、控制线与访问地址](docs/images/serial.png)
+
+## 安装
+
+从[发布页](../../releases/latest)下载：
+
+| 系统 | 文件 |
+|---|---|
+| Windows | 安装包 `rsagent-setup-<版本>.exe`，或免安装的 `rsagent-windows-amd64.exe` |
+| macOS 13 及以上 | `rsagent-macos.dmg` |
+| Linux | `.deb`，或用下面的脚本 |
+| OpenWrt 24.10、25.x | `.ipk` / `.apk`，或用下面的脚本 |
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/mqvista/RemoteSerial/main/deploy/install.sh | sudo sh   # Linux
+wget -qO- https://raw.githubusercontent.com/mqvista/RemoteSerial/main/deploy/install.sh | sh          # OpenWrt
+```
+
+静默安装、批量部署与 OpenWrt 的细节见[使用说明](docs/使用说明.md)。
+
+## 开始使用
+
+**串口所在的一侧**
+
+1. 打开 rsagent。Linux 上用浏览器打开 `http://127.0.0.1:7890/`。
+2. 点“本机设备”旁的加号，选“串口”，选择端口与波特率。
+3. 在“网络”下开启一个通道：登录 Tailscale，或在 Tailcat、直连中开启“允许连入”并复制本机位址。
+
+**使用的一侧**
+
+- 在同一 tailnet 中：浏览器打开 `http://<节点名>/`，或让串口工具连接 `rfc2217://<节点名>:2217`。tailnet 的 ACL 要放行这些端口，模板见 [deploy/acl.example.json](deploy/acl.example.json)。
+- 经任一通道：也运行 rsagent，点“远端设备”旁的加号，填入对方给的位址。连上后启用要用的串口，串口工具连接显示的本机端口。
+
+![远端页：启用远端的串口并得到本机端口](docs/images/remote.png)
+
+目前串口工具需要支持 TCP 或 RFC2217；只认 COM 口的软件要配合 com0com 与 hub4com，直接提供虚拟串口在[计划](docs/plan.md)中。硬件流控（RTS/CTS）不支持。
+
+## 命令行
 
 ```
 rsagent              无参数等于 ui（仅 Windows）
@@ -33,91 +87,16 @@ rsagent quit         让本机运行中的托盘实例退出
 rsagent version
 ```
 
-每条命令加 `--help` 查看选项，`rsagent completion` 生成 shell 补全。通用选项：`--data-dir`、`--listen`（默认 127.0.0.1:7890）、`--log-level`；`run` 另有 `--console`。环境变量 `RSAGENT_AUTH_KEY` / `RSAGENT_TAGS` 在首次启动时自动入网。
-
-安装包 `rsagent-setup-<版本>.exe` 支持静默批量部署：`/VERYSILENT /AUTHKEY=tskey-client-… /TAGS=tag:serial-agent /HOSTNAME=rs-site1 /TASKS="autostart,firewall"`。Linux 用 `deploy/install.sh` 或 `.deb`。详见 `docs/使用说明.md` 第 9、10 节。
-
-OpenWrt（x86_64、aarch64，24.10 / 25.x）用同一个 Linux 程序，启动时识别 OpenWrt：默认使用系统自带的 tailscale 套件而不是内嵌节点，服务为 procd 的 `/etc/init.d/rsagent`，配置在 `/etc/rsagent`，日志在 `/tmp/rsagent`；LuCI 中有“服务 → RemoteSerial”页面（`deploy/openwrt/luci-app-rsagent`），可一键进入管理界面。安装与说明见 `docs/使用说明.md` 第 11 节。
-
-数据目录默认 Windows 为 `%ProgramData%\RemoteSerial`，Linux root 为 `/var/lib/rsagent`，内含 `config.json`、`tsstate\`（节点私钥，勿外泄）、`logs\`。
-
-## 开发环境
-
-- Go 1.27+
-- Node 20+（前端构建）
+每条命令加 `--help` 查看选项，`rsagent completion` 生成 shell 补全。通用选项：`--data-dir`、`--listen`（默认 127.0.0.1:7890）、`--log-level`。
 
 ## 构建
 
-```powershell
-# Windows
-.\build.ps1 -Version 0.4.0  # 前端 + windows/amd64（GUI 子系统）+ linux/arm64，输出到 dist/
-.\build.ps1 -SkipWeb        # 跳过前端
-.\build.ps1 -Version 0.4.0 -Installer -Manifest   # 另外生成安装包（需 Inno Setup 6）和 manifest.json
-```
+需要 Go 1.27 与 Node 20 以上。
 
 ```sh
-# Linux / macOS
-make all
-make deb VERSION=0.4.0 ARCH=arm64    # 需要 nfpm
-make manifest VERSION=0.4.0
-
-# 仅 macOS 主机（需要 Xcode 命令行工具，串口枚举与窗口依赖 CGO）
-make darwin                          # dist/rsagent-darwin-{arm64,amd64}
-make macapp VERSION=0.4.0            # 通用二进制的 dist/RemoteSerial Agent.app 及 rsagent-macos.zip，ad-hoc 签名
-make dmg VERSION=0.4.0               # 另外生成拖放安装用的 dist/rsagent-macos.dmg（zip 仍用于自更新）
-make openwrt VERSION=0.4.0           # OpenWrt 离线安装包 dist/rsagent-openwrt-{amd64,arm64}.tar.gz（含 LuCI 页面）与 dist/luci-app-rsagent.tar.gz
-make openwrt-pkg VERSION=0.4.0       # OpenWrt 套件 dist/rsagent_*.ipk、rsagent-*.apk，以及 luci-app-rsagent、rsagent-photonicat 的 .ipk/.apk（.apk 需要 docker）
-make luci-pot                        # 修改 LuCI 页面文字后重新生成翻译模板，再补 po/zh_Hant/rsagent.po
+.\build.ps1 -Version 0.7.0     # Windows：前端、windows/amd64 与 linux/arm64，输出到 dist/
+make all                       # Linux、macOS
+make check                     # 提交前的检查
 ```
 
-macOS 版双击 `.app` 进入菜单栏图标 + 窗口模式（窗口为系统 WebKit），数据目录为 `~/Library/Application Support/RemoteSerial`。需要 macOS 13 Ventura 或更新版本（Go 1.27 的最低要求；`make darwin` 用 `MACOS_MIN` 指定，不要依赖编译机的系统版本）。
-
-macOS 的系统服务注册为 launchd 守护进程（`/Library/LaunchDaemons/RemoteSerialAgent.plist`），开机即运行但以数据目录属主（安装者本人）身份执行，日志写到数据目录的 `logs/`。安装、启停、卸载需要管理员权限，部署页会弹出系统的管理员授权框；core 以服务运行时，这些操作需在本机的 RemoteSerial Agent 窗口中进行（服务进程本身弹不出授权框）。自更新下载 `rsagent-macos.zip` 并替换整个 `.app`，服务使用的程序副本一并替换后原地重启。
-
-界面语言支持 English 与正體中文，在网页右上角切换，保存在配置的 `language`（`en` / `zh-TW`，留空跟随系统）。网页、托盘/菜单栏与后端返回的提示都跟随这一设置；日志与命令行输出始终为英文。文字写在 `locales/`，改完运行 `go run ./tools/i18n`（R-009）；还没有换过去的旧后端文字在 `internal/i18n/catalog.go`。
-
-每次编译都会检查 Tailscale 与 Tailcat 有没有新版本并打印出来（`tools/deps`），日常编译只提示；发布时落后就停下（R-006）。编入的版本见 `rsagent version` 与“设置”页。
-
-发布：在 macOS 上本地编译并上传（Windows 安装包需在 Windows 上用 Inno Setup 打包，或从 Actions 产物取得）：
-
-```sh
-V=0.5.1
-git tag -a v$V -m v$V && git push origin v$V
-make deps-release                   # Tailscale 或 Tailcat 有新版本就停下；确定不升级时 KEEP="模块@新版本"
-rm -rf dist && make web windows linux-arm64 linux-amd64 VERSION=$V
-make deb VERSION=$V ARCH=arm64 && make deb VERSION=$V ARCH=amd64   # 需要 nfpm
-make dmg openwrt openwrt-pkg VERSION=$V   # openwrt-pkg 需要 docker（OrbStack 即可）
-rm -f dist/rsagent-darwin-*        # 裸程序不发布，macOS 自更新走 rsagent-macos.zip
-make manifest VERSION=$V
-gh release create v$V --verify-tag --generate-notes dist/rsagent-* dist/rsagent_* dist/luci-app-rsagent* dist/*.deb dist/manifest.json dist/SHA256SUMS
-```
-
-`.github/workflows/release.yml` 只能在 Actions 页面手动触发，作为备用。程序内自更新默认读取最新 Release 的 `manifest.json`，仓库需为公开，或在设置中把清单地址改为自建服务器。
-
-## 本地运行
-
-```powershell
-# 前端开发服务器（代理 /api 和 /ws 到 core）
-cd web; npm install; npm run dev
-
-# core，数据目录指到仓库外避免污染 ProgramData
-go run ./cmd/rsagent run --console --data-dir $env:TEMP\rsagent-dev
-```
-
-浏览器打开 `http://127.0.0.1:7890/`。未构建前端时显示提示页，API 仍可用。
-
-### 联调工具 tsprobe
-
-用一个临时 tsnet 节点从 tailnet 侧访问 agent，不依赖本机官方客户端：
-
-```powershell
-go build -o dist/tsprobe.exe ./cmd/tsprobe
-.\dist\tsprobe.exe -authkey <key> -get http://100.x.y.z/api/status
-.\dist\tsprobe.exe -authkey <key> -tcp 100.x.y.z:2217 -send "hello\r\n" -wait 5s
-```
-
-它会先做 disco 和 TSMP ping 并打印对端在 netmap 中的状态，便于区分"没有路径"和"ACL 拦截"。
-
-## 目录
-
-各目录的内容与数据位置见 [docs/architecture.md](docs/architecture.md)。提交前运行 `make check`。
+开发、各平台打包与发布见 [docs/building.md](docs/building.md)。
