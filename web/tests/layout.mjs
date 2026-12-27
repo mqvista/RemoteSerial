@@ -1,21 +1,26 @@
 // 布局检查（R-005 第 6 条）：每页在宽、中、窄窗口与各语言下不横向溢出、不裁剪、不重叠。
 // 先 `npm run build`。用本机的 Chrome 或 Edge；--shots <目录> 同时保存截图，--only <文字> 只看路径含该文字的页。
+// --readme 重取 README 的配图。
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { start } from './mock.mjs'
 
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : '')
-const shots = arg('--shots')
+const readme = process.argv.includes('--readme')
+const shots = readme ? fileURLToPath(new URL('../../docs/images', import.meta.url)) : arg('--shots')
 const only = arg('--only')
-const scale = Number(arg('--scale') || 1)
+const scale = readme ? 2 : Number(arg('--scale') || 1)
 
 const pages = ['/', '/serial/b1', '/serial/b3', '/serial/b4', '/serial/b1/recordings', '/serial/b1/settings', '/serial/new', '/subnets/192.0.2.0_24', '/subnets/new', '/remotes/r1', '/remotes/r2', '/remotes/r1/settings', '/remotes/new', '/tailscale', '/tailscale/peers', '/tailscale/settings', '/tailcat', '/direct', '/access', '/settings', '/logs', '/about']
 const freshPages = ['/', '/tailscale', '/tailcat', '/direct', '/access', '/logs']
-const widths = [1280, 900, 390]
-const locales = ['en', 'zh-TW']
+const readmeShots = { '/': 'overview', '/serial/b1': 'serial', '/remotes/r1': 'remote' }
+const scenes = readme ? [['demo', Object.keys(readmeShots)]] : [['full', pages], ['fresh', freshPages]]
+const widths = readme ? [1280] : [1280, 900, 390]
+const locales = readme ? ['zh-TW'] : ['en', 'zh-TW']
 const groups = Object.keys(JSON.parse(await readFile(new URL('../../locales/en.json', import.meta.url), 'utf8')))
 
 const candidates = [
@@ -117,7 +122,7 @@ listeners.add((m) => {
 let bad = 0
 let count = 0
 if (shots) await mkdir(shots, { recursive: true })
-for (const [scene, list] of [['full', pages], ['fresh', freshPages]]) {
+for (const [scene, list] of scenes) {
   mock.setScene(scene)
   for (const locale of locales) {
     await page('Page.navigate', { url: mock.url + '/favicon.svg' })
@@ -140,7 +145,7 @@ for (const [scene, list] of [['full', pages], ['fresh', freshPages]]) {
         }
         if (shots) {
           const { data } = await page('Page.captureScreenshot', { format: 'png' })
-          await writeFile(join(shots, label.replaceAll(/[ /]+/g, '-').replace(/-$/, '-home') + '.png'), Buffer.from(data, 'base64'))
+          await writeFile(join(shots, (readmeShots[path] && readme ? readmeShots[path] : label.replaceAll(/[ /]+/g, '-').replace(/-$/, '-home')) + '.png'), Buffer.from(data, 'base64'))
         }
       }
     }

@@ -88,12 +88,20 @@ fresh.tailscale = { state: 'NeedsLogin', hostname: 'line-a', controlURL: '', has
 Object.assign(fresh.access, { channels: { tailcat: { enabled: false }, direct: { enabled: false, port: 7891 } }, tailcat: { state: 'off' }, direct: { state: 'off' }, pending: [], grants: [], sessions: [] })
 const freshReplies = { 'status': fresh, 'access': fresh.access, 'bridges': { bridges: [] }, 'captures': { files: [] }, 'logs': { entries: [] }, 'tailscale/routes': { advertised: [], approved: [] }, 'settings': { ...config, access: { allowedLogins: [] }, bridges: [] } }
 
+/** README 配图用：去掉专为检查布局而设的极端内容。 */
+const demo = structuredClone(status)
+Object.assign(demo, { bridges: demo.bridges.filter((b) => b.id !== 'b4'), update: { available: false } })
+Object.assign(demo.access, { pending: demo.access.pending.slice(0, 1), sessions: [] })
+const scenes = { full: { status }, fresh: freshReplies, demo: { 'status': demo, 'access': demo.access, 'bridges': { bridges: bridges.filter((b) => b.config.id !== 'b4') } } }
+
 function frame(op, payload) {
   const head = payload.length < 126 ? Buffer.from([0x80 | op, payload.length]) : Buffer.from([0x80 | op, 126, payload.length >> 8, payload.length & 255])
   return Buffer.concat([head, payload])
 }
-function traffic() {
-  const rows = [[1, '01 03 00 00 00 0A C5 CD'], [0, '01 03 14 00 64 00 C8 01 2C 01 90 01 F4 02 58 02 BC 03 20 03 84 03 E8 A1 7C'], [1, '01 06 00 10 00 01 49 CF'], [0, '01 06 00 10 00 01 49 CF']]
+function traffic(text) {
+  const hex = (line) => Buffer.from(line + '\r\n').toString('hex')
+  const boot = [[0, hex('U-Boot 2024.01 (board rev C)')], [0, hex('DRAM:  512 MiB')], [0, hex('Loading kernel from eMMC ... done')], [0, hex('Starting application 3.2.1')], [0, hex('temp=41.8C  vin=24.1V  state=READY')], [1, hex('version')], [0, hex('app 3.2.1  build 1184  uptime 00:02:07')], [1, hex('get speed')], [0, hex('speed=1450 rpm')], [0, hex('temp=42.0C  vin=24.1V  state=RUN')]]
+  const rows = text ? boot : [[1, '01 03 00 00 00 0A C5 CD'], [0, '01 03 14 00 64 00 C8 01 2C 01 90 01 F4 02 58 02 BC 03 20 03 84 03 E8 A1 7C'], [1, '01 06 00 10 00 01 49 CF'], [0, '01 06 00 10 00 01 49 CF']]
   const start = Date.UTC(2026, 11, 27, 6, 2, 11, 204)
   return Buffer.concat(rows.flatMap(([dir, hex], i) => {
     const data = Buffer.from(hex.replaceAll(' ', ''), 'hex')
@@ -113,7 +121,7 @@ export function start(port = 0) {
     const path = new URL(req.url, 'http://x').pathname
     if (path.startsWith('/api/')) {
       const key = path.slice(5)
-      const body = (scene === 'fresh' && freshReplies[key]) || replies[key]
+      const body = scenes[scene][key] ?? replies[key]
       res.writeHead(body ? 200 : 404, { 'Content-Type': 'application/json' })
       return res.end(JSON.stringify(body ?? { error: 'not mocked: ' + path }))
     }
@@ -129,9 +137,9 @@ export function start(port = 0) {
     const accept = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')
     sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`)
     sock.on('error', () => {})
-    if (req.url.startsWith('/ws/events')) return sock.write(frame(1, Buffer.from(JSON.stringify({ type: 'status', status: scene === 'fresh' ? fresh : status }))))
+    if (req.url.startsWith('/ws/events')) return sock.write(frame(1, Buffer.from(JSON.stringify({ type: 'status', status: scenes[scene].status }))))
     sock.write(frame(1, Buffer.from(JSON.stringify({ type: 'status', deviceOpen: true, dtr: true, rts: true, client: 'service-laptop', viewers: 1 }))))
-    sock.write(frame(2, traffic()))
+    sock.write(frame(2, traffic(req.url.includes('b1'))))
   })
   return new Promise((ok) => server.listen(port, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${server.address().port}`, setScene: (s) => (scene = s), close: () => (server.closeAllConnections(), server.close()) })))
 }

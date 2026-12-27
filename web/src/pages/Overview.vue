@@ -94,8 +94,8 @@ const remote = computed<Row[]>(() =>
 const columns = computed<Column<Row>[]>(() => [
   { key: 'name', title: m('ui.name'), width: '20%', text: (r) => r.name },
   { key: 'place', title: m('ui.location'), width: '15%', text: (r) => r.place },
-  { key: 'params', title: m('serial.params'), width: '12%', wide: true, text: (r) => r.params },
-  { key: 'who', title: m('serial.user'), width: '16%', text: (r) => r.who },
+  { key: 'params', title: m('serial.params'), width: '11%', wide: true, text: (r) => r.params },
+  { key: 'who', title: m('serial.user'), width: '13%', text: (r) => r.who },
   { key: 'channel', title: m('channel.channel'), width: '12%', text: (r) => r.channel },
   { key: 'since', title: m('ui.duration'), wide: true, text: (r) => r.since },
   { key: 'rx', title: m('serial.rx'), width: '92px', kind: 'num', wide: true, label: m('serial.rx'), text: (r) => r.rx },
@@ -131,7 +131,7 @@ const channels = computed<ChannelRow[]>(() => {
 const channelColumns = computed<Column<ChannelRow>[]>(() => [
   { key: 'name', title: m('ui.name'), width: '20%', text: (r) => r.name },
   { key: 'state', title: m('ui.state'), width: '15%', text: (r) => r.state },
-  { key: 'path', title: m('channel.path'), width: '12%', wide: true, text: (r) => r.path },
+  { key: 'path', title: m('channel.path'), width: '11%', wide: true, text: (r) => r.path },
   { key: 'address', title: m('channel.localAddress'), text: (r) => r.address },
   { key: 'users', title: m('channel.users'), width: '92px', kind: 'num', wide: true, label: m('channel.users'), text: (r) => r.users || '' },
   { key: 'act', title: '', width: '56px', kind: 'act' },

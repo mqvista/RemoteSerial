@@ -68,7 +68,7 @@ const rows = computed<Row[]>(() => {
   const devices = r.info?.devices ?? []
   const list: Row[] = devices.map((d) => {
     const f = r.forwards.find((x) => x.target === 'serial' && x.device === d.id)
-    const code = d.code ? payloadText({ code: `link.${d.code}` }) : ''
+    const code = d.code === 'DEVICE_STOPPED' ? m('serial.stopped') : d.code ? payloadText({ code: `link.${d.code}` }) : ''
     return {
       id: d.id,
       name: d.name || d.id,
@@ -101,12 +101,12 @@ async function savePort(row: Row) {
   if (e && port && port !== row.forward.port) await setForward(row, { port })
 }
 const columns = computed<Column<Row>[]>(() => [
-  { key: 'name', title: m('ui.name'), width: '20%', text: (r) => r.name },
+  { key: 'name', title: m('ui.name'), width: '22%', text: (r) => r.name },
   { key: 'port', title: m('ui.location'), width: '10%', text: (r) => r.port },
-  { key: 'params', title: m('serial.params'), width: '13%', wide: true, text: (r) => r.params },
+  { key: 'params', title: m('serial.params'), width: '12%', wide: true, text: (r) => r.params },
   { key: 'state', title: m('ui.state'), text: (r) => r.state },
-  { key: 'form', title: m('serial.protocol'), width: '116px' },
-  { key: 'local', title: m('remote.localPort'), width: '128px' },
+  { key: 'form', title: m('serial.protocol'), width: '108px' },
+  { key: 'local', title: m('remote.localPort'), width: '122px' },
   { key: 'act', title: m('ui.enabled'), width: '72px', kind: 'act', corner: true },
 ])
 
