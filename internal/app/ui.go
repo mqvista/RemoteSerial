@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -42,13 +43,18 @@ func RunUI(ctx context.Context, o Options) error {
 	if o.Listen != "" {
 		listen = o.Listen
 	}
+	absent := false
 	if o.Background {
 		// 登录后启动：已有带壳的实例就什么也不做，不去唤起它的窗口
 		if coreResponds(listen) && hasShell(listen) {
 			return nil
 		}
-	} else if probeCore(listen) == coreWithShell {
-		return nil
+	} else {
+		state := probeCore(listen)
+		if state == coreWithShell {
+			return nil
+		}
+		absent = state == coreNone
 	}
 	update.CleanupApplied(paths.DataDir, buildinfo.Version)
 
@@ -57,7 +63,7 @@ func RunUI(ctx context.Context, o Options) error {
 
 	sh := shell.New(shell.Options{Listen: listen, DataDir: paths.DataDir, Background: o.Background})
 	sup := &supervisor{opts: o, listen: listen, dataDir: paths.DataDir, show: sh.Open, quit: sh.Quit}
-	go sup.loop(ctx)
+	go sup.loop(ctx, absent)
 
 	err = sh.Run(ctx)
 	cancel()
@@ -127,7 +133,8 @@ func (s *supervisor) followCoreVersion() {
 	s.restart()
 }
 
-func (s *supervisor) loop(ctx context.Context) {
+// loop 的 absent 表示刚确认过没有 core，第一轮不再探测。
+func (s *supervisor) loop(ctx context.Context, absent bool) {
 	missingSince := time.Time{}
 	const fallbackAfter = 8 * time.Second
 	first := true
@@ -137,7 +144,7 @@ func (s *supervisor) loop(ctx context.Context) {
 		}
 		s.reapCore()
 		if !s.coreRunning() {
-			if coreResponds(s.listen) {
+			if !(first && absent) && coreResponds(s.listen) {
 				missingSince = time.Time{}
 				s.followCoreVersion()
 			} else {
@@ -235,6 +242,14 @@ func (s *supervisor) wait(timeout time.Duration) {
 	}
 }
 
+// localClient 访问本机的 core。Windows 会反复重试被拒绝的连接，不限制的话没有 core 时要等约两秒。
+func localClient(timeout time.Duration) *http.Client {
+	return &http.Client{Timeout: timeout, Transport: &http.Transport{
+		DialContext:       (&net.Dialer{Timeout: 300 * time.Millisecond}).DialContext,
+		DisableKeepAlives: true,
+	}}
+}
+
 type coreState int
 
 const (
@@ -245,7 +260,7 @@ const (
 
 // hasShell 判断本机 core 是否已有带壳的实例（单进程模式下壳与 core 在同一进程）。
 func hasShell(listen string) bool {
-	client := &http.Client{Timeout: 2 * time.Second}
+	client := localClient(2 * time.Second)
 	resp, err := client.Get("http://" + listen + "/api/deploy/status")
 	if err != nil {
 		return false
@@ -259,7 +274,7 @@ func hasShell(listen string) bool {
 
 // probeCore 用 POST /api/ui/show 探测：200 表示已有壳并已唤起窗口，404 表示只有 core。
 func probeCore(listen string) coreState {
-	client := &http.Client{Timeout: 2 * time.Second}
+	client := localClient(2 * time.Second)
 	resp, err := client.Post("http://"+listen+"/api/ui/show", "application/json", nil)
 	if err != nil {
 		return coreNone
@@ -272,7 +287,7 @@ func probeCore(listen string) coreState {
 }
 
 func coreResponds(listen string) bool {
-	client := &http.Client{Timeout: 1500 * time.Millisecond}
+	client := localClient(1500 * time.Millisecond)
 	resp, err := client.Get("http://" + listen + "/api/version")
 	if err != nil {
 		return false
@@ -283,7 +298,7 @@ func coreResponds(listen string) bool {
 
 // coreVersion 读取本机 core 的版本号，失败返回空。
 func coreVersion(listen string) string {
-	client := &http.Client{Timeout: 1500 * time.Millisecond}
+	client := localClient(1500 * time.Millisecond)
 	resp, err := client.Get("http://" + listen + "/api/version")
 	if err != nil {
 		return ""

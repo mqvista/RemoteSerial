@@ -523,8 +523,8 @@
     "open": "Open rsagent",
     "quit": "Quit",
     "quitTip": "A system service keeps running",
-    "status": "Tailscale: {state}, serial ports in use: {used}/{total}",
-    "title": "rsagent remote serial"
+    "starting": "Starting",
+    "status": "Tailscale: {state}, serial ports in use: {used}/{total}"
   },
   "ui": {
     "add": "Add",

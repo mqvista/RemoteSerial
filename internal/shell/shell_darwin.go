@@ -236,7 +236,7 @@ func (s *Shell) applyTrayLabels() {
 	if it == nil {
 		return
 	}
-	systray.SetTooltip(i18n.T(msg.TrayTitle()))
+	systray.SetTooltip(appName)
 	it.open.SetTitle(i18n.T(msg.TrayOpen()))
 	it.open.SetTooltip(i18n.T(msg.TrayOpen()))
 	it.status.SetTitle(i18n.T(msg.TrayLoading()))
@@ -254,7 +254,7 @@ func (s *Shell) applyTrayLabels() {
 // setNativeLabels 把窗口标题与应用菜单的文字交给 Objective-C 侧，按顺序用 \x1f 分隔。
 func setNativeLabels() {
 	labels := []string{
-		i18n.T(msg.TrayTitle()),
+		appName,
 		i18n.T(msg.MenuHide()), i18n.T(msg.MenuQuit()),
 		i18n.T(msg.MenuEdit()), i18n.T(msg.MenuUndo()), i18n.T(msg.MenuRedo()), i18n.T(msg.MenuCut()), i18n.T(msg.MenuCopy()), i18n.T(msg.MenuPaste()), i18n.T(msg.MenuSelectAll()),
 		i18n.T(msg.MenuView()), i18n.T(msg.MenuReload()),

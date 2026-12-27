@@ -13,9 +13,11 @@ import (
 	"encoding/binary"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"sync"
 	"time"
@@ -23,6 +25,7 @@ import (
 
 	"fyne.io/systray"
 	webview2 "github.com/jchv/go-webview2"
+	"github.com/jchv/go-webview2/pkg/edge"
 	"golang.org/x/sys/windows"
 
 	"rsagent/internal/i18n"
@@ -111,12 +114,6 @@ func (s *Shell) Run(ctx context.Context) error {
 	baseURL := "http://" + s.o.Listen + "/"
 	i18n.OnChange(func(i18n.Lang) {
 		s.applyTrayLabels()
-		s.mu.Lock()
-		wv := s.wv
-		s.mu.Unlock()
-		if wv != nil {
-			wv.Dispatch(func() { wv.SetTitle(i18n.T(msg.TrayTitle())) })
-		}
 	})
 	go s.runTray(baseURL)
 	if !s.o.Background {
@@ -135,6 +132,38 @@ func (s *Shell) Run(ctx context.Context) error {
 			s.showWindow(baseURL)
 		}
 	}
+}
+
+// startingPage 在 core 开始监听之前显示。通常一闪而过，所以文字迟一点才出现。
+const startingPage = `<!doctype html><meta charset="utf-8"><style>
+body{margin:0;height:100vh;display:grid;place-items:center;background:#fff;color:#6b7280;font:14px "Segoe UI","Microsoft YaHei UI",sans-serif}
+p{animation:a 0s .6s both}@keyframes a{from{visibility:hidden}to{visibility:visible}}
+</style><p>%s</p>`
+
+// hideLinkAddress 关掉鼠标停在链接上时左下角弹出的网址。go-webview2 没有给出这个设置，只能从它的内部
+// 取出浏览器对象；库改了结构就取不到，那时网址照旧显示，不影响使用。
+func hideLinkAddress(wv webview2.WebView) {
+	v := reflect.ValueOf(wv)
+	if v.Kind() != reflect.Pointer || v.Elem().Kind() != reflect.Struct {
+		return
+	}
+	b := v.Elem().FieldByName("browser")
+	if !b.IsValid() || b.Kind() != reflect.Interface || b.Elem().Type() != reflect.TypeFor[*edge.Chromium]() {
+		return
+	}
+	if settings, err := (*edge.Chromium)(b.Elem().UnsafePointer()).GetSettings(); err == nil {
+		_ = settings.PutIsStatusBarEnabled(false)
+	}
+}
+
+// listening 查看本机端口有没有人监听。Windows 会反复重试被拒绝的连接，不设短的期限要等约两秒。
+func listening(addr string) bool {
+	c, err := net.DialTimeout("tcp", addr, 250*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	_ = c.Close()
+	return true
 }
 
 func (s *Shell) showWindow(url string) {
@@ -161,7 +190,7 @@ func (s *Shell) showWindow(url string) {
 			DataPath:  dataPath,
 			AutoFocus: true,
 			WindowOptions: webview2.WindowOptions{
-				Title: i18n.T(msg.TrayTitle()),
+				Title: appName,
 				// 声明 DPI 感知后尺寸按物理像素计，换算后与 100% 缩放下观感一致
 				Width:  scaled(1100),
 				Height: scaled(720),
@@ -187,8 +216,22 @@ func (s *Shell) showWindow(url string) {
 	}
 	s.mu.Unlock()
 	setWindowIcon(uintptr(wv.Window()))
-	wv.Navigate(url)
+	hideLinkAddress(wv)
+	// core 与窗口同时启动，端口还没有监听就打开页面，看到的是 WebView2 自带的错误页
+	wv.SetHtml(fmt.Sprintf(startingPage, i18n.T(msg.TrayStarting())))
+	closed := make(chan struct{})
+	go func() {
+		for !listening(s.o.Listen) {
+			select {
+			case <-closed:
+				return
+			case <-time.After(50 * time.Millisecond):
+			}
+		}
+		wv.Dispatch(func() { wv.Navigate(url) })
+	}()
 	wv.Run()
+	close(closed)
 	s.mu.Lock()
 	s.wv = nil
 	s.mu.Unlock()
@@ -246,7 +289,7 @@ func (s *Shell) applyTrayLabels() {
 	if it == nil {
 		return
 	}
-	systray.SetTooltip(i18n.T(msg.TrayTitle()))
+	systray.SetTooltip(appName)
 	it.open.SetTitle(i18n.T(msg.TrayOpen()))
 	it.open.SetTooltip(i18n.T(msg.TrayOpen()))
 	it.status.SetTitle(i18n.T(msg.TrayLoading()))

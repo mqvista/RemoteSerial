@@ -11,6 +11,9 @@ import (
 	"rsagent/internal/msg"
 )
 
+// appName 是窗口标题与托盘提示里的程序名，各语言相同。
+const appName = "rsagent"
+
 var statusClient = &http.Client{Timeout: 3 * time.Second}
 
 var tailscaleStates = map[string]msg.Msg{

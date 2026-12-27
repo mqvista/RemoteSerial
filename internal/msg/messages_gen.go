@@ -2357,14 +2357,14 @@ func TrayQuitTip() Msg {
 	return Msg{Code: "tray.quitTip"}
 }
 
+// TrayStarting: Starting
+func TrayStarting() Msg {
+	return Msg{Code: "tray.starting"}
+}
+
 // TrayStatus: Tailscale: {state}, serial ports in use: {used}/{total}
 func TrayStatus(state, used, total any) Msg {
 	return Msg{Code: "tray.status", Args: map[string]any{"state": state, "used": used, "total": total}}
-}
-
-// TrayTitle: rsagent remote serial
-func TrayTitle() Msg {
-	return Msg{Code: "tray.title"}
 }
 
 // UiAdd: Add

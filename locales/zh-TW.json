@@ -523,8 +523,8 @@
     "open": "開啟 rsagent",
     "quit": "結束",
     "quitTip": "系統服務會繼續執行",
-    "status": "Tailscale：{state}，使用中的序列埠：{used}/{total}",
-    "title": "rsagent 遠端序列埠"
+    "starting": "正在啟動",
+    "status": "Tailscale：{state}，使用中的序列埠：{used}/{total}"
   },
   "ui": {
     "add": "新增",

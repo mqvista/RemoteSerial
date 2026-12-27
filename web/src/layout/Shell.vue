@@ -71,10 +71,7 @@ provide(menuKey, { narrow, open, show })
 <template>
   <div class="app">
     <nav id="side" ref="side" class="side" :aria-label="m('nav.label')" :popover="narrow ? 'manual' : undefined" :role="narrow ? 'dialog' : undefined" :aria-modal="open || undefined">
-      <RouterLink to="/" class="brand">
-        <img src="/favicon.svg" alt="" width="24" height="24" />
-        <b class="clip" :title="status?.host">{{ status?.host || 'rsagent' }}</b>
-      </RouterLink>
+      <b class="host clip" :title="status?.host">{{ status?.host }}</b>
       <div class="tree">
         <TreeLink :to="{ name: 'overview' }" icon="home" :label="m('nav.overview')" />
 
@@ -164,16 +161,12 @@ main {
   flex-direction: column;
   min-height: 0;
 }
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+/* 只写电脑名：图标与程序名已在窗口标题栏或浏览器标签上 */
+.host {
   height: 48px;
+  line-height: 48px;
   padding: 0 16px;
   flex: none;
-  text-decoration: none;
-}
-.brand b {
   color: var(--ink);
   font-size: 14px;
   font-weight: 600;
