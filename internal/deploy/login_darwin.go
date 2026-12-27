@@ -5,10 +5,12 @@ package deploy
 import (
 	"bytes"
 	"encoding/xml"
+	"errors"
 	"os"
 	"path/filepath"
 
 	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"rsagent/internal/update"
 )
 
@@ -21,7 +23,7 @@ const loginLabel = "com.github.mqvista.rsagent.login"
 func loginPlistPath() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
-		return "", i18n.New("找不到用户主目录")
+		return "", errors.New("cannot find the user's home directory")
 	}
 	return filepath.Join(home, "Library", "LaunchAgents", loginLabel+".plist"), nil
 }
@@ -96,7 +98,7 @@ func loginStatus(o Options) LoginItem {
 	}
 	if st.Bundle == "" {
 		st.Supported = false
-		st.Detail = i18n.T("找不到 RemoteSerial Agent.app，请从 .app 运行本程序")
+		st.Detail = i18n.T(msg.DeployNoApp())
 	}
 	return st
 }
@@ -110,7 +112,7 @@ func xmlText(s string) string {
 func loginEnable(o Options) error {
 	bundle := loginBundle(o)
 	if bundle == "" {
-		return i18n.New("找不到 RemoteSerial Agent.app，请从 .app 运行本程序")
+		return msg.DeployNoApp()
 	}
 	p, err := loginPlistPath()
 	if err != nil {

@@ -2,16 +2,17 @@ package tsnode
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/netip"
-	"rsagent/internal/i18n"
-	"rsagent/internal/msg"
 	"sort"
 	"strings"
 	"time"
 
 	"tailscale.com/net/netcheck"
 	"tailscale.com/tailcfg"
+
+	"rsagent/internal/msg"
 )
 
 // PingResult 是一次 ping 的结果。Type 为 disco（打洞层）或 TSMP（WireGuard 隧道内）。
@@ -32,11 +33,11 @@ func (n *Node) Ping(ctx context.Context, ipStr string) ([]PingResult, error) {
 	lc := n.lc
 	n.mu.Unlock()
 	if lc == nil {
-		return nil, i18n.New("节点未启动")
+		return nil, msg.TailscaleNotReady()
 	}
 	ip, err := netip.ParseAddr(strings.TrimSpace(ipStr))
 	if err != nil {
-		return nil, i18n.Errorf("IP 非法: %w", err)
+		return nil, msg.RequestInvalid().With(err)
 	}
 	out := make([]PingResult, 0, 2)
 	for _, pt := range []tailcfg.PingType{tailcfg.PingDisco, tailcfg.PingTSMP} {
@@ -100,19 +101,19 @@ func (n *Node) Netcheck(ctx context.Context) (*NetcheckReport, error) {
 	lc := n.lc
 	n.mu.Unlock()
 	if srv == nil || lc == nil {
-		return nil, i18n.New("节点未启动")
+		return nil, msg.TailscaleNotReady()
 	}
 	dm, err := lc.CurrentDERPMap(ctx)
 	if err != nil {
-		return nil, i18n.Errorf("读取 DERP 列表: %w", err)
+		return nil, fmt.Errorf("read DERP map: %w", err)
 	}
 	sys := srv.Sys()
 	if sys == nil {
-		return nil, i18n.New("节点内部状态不可用")
+		return nil, errors.New("the node's internal state is unavailable")
 	}
 	ms := sys.MagicSock.Get()
 	if ms == nil {
-		return nil, i18n.New("magicsock 不可用")
+		return nil, errors.New("magicsock is unavailable")
 	}
 	start := time.Now()
 	var prev time.Time
@@ -138,7 +139,7 @@ func (n *Node) Netcheck(ctx context.Context) (*NetcheckReport, error) {
 	if rep == nil {
 		rep = ms.GetLastNetcheckReport(ctx)
 		if rep == nil {
-			return nil, i18n.New("暂无 netcheck 报告，请稍后再试")
+			return nil, msg.TailscaleNoReport()
 		}
 	}
 	out := &NetcheckReport{

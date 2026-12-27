@@ -29,7 +29,7 @@ import (
 	"tailscale.com/ipn"
 	"tailscale.com/paths"
 
-	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"rsagent/internal/systs"
 )
 
@@ -143,9 +143,9 @@ func (n *Node) waitLocalClient(ctx context.Context, d time.Duration) (*local.Cli
 		}
 		if time.Now().After(deadline) || ctx.Err() != nil {
 			if st == StateNotInstalled {
-				return nil, i18n.New("系统未安装 Tailscale")
+				return nil, msg.TailscaleLocalMissing()
 			}
-			return nil, i18n.New("无法连接系统 Tailscale（tailscaled 未运行？）")
+			return nil, msg.TailscaleLocalNotRunning()
 		}
 		select {
 		case <-ctx.Done():
@@ -163,7 +163,7 @@ func (n *Node) sysLogin(ctx context.Context, lc *local.Client, authKey string, t
 	}
 	cur, err := lc.GetPrefs(ctx)
 	if err != nil {
-		return i18n.Errorf("读取系统 Tailscale 设置: %w", err)
+		return msg.TailscaleLocalFailed().With(err)
 	}
 	p := cur.Clone()
 	p.WantRunning = true
@@ -174,7 +174,7 @@ func (n *Node) sysLogin(ctx context.Context, lc *local.Client, authKey string, t
 		p.ControlURL = u
 	}
 	if err := lc.Start(ctx, ipn.Options{AuthKey: key, UpdatePrefs: p}); err != nil {
-		return i18n.Errorf("系统 Tailscale 登录失败: %w", err)
+		return msg.TailscaleLoginFailed().With(err)
 	}
 	st, err := lc.StatusWithoutPeers(ctx)
 	if err != nil {
@@ -182,7 +182,7 @@ func (n *Node) sysLogin(ctx context.Context, lc *local.Client, authKey string, t
 	}
 	if !st.HaveNodeKey || st.BackendState == ipn.NeedsLogin.String() {
 		if err := lc.StartLoginInteractive(ctx); err != nil {
-			return i18n.Errorf("系统 Tailscale 登录失败: %w", err)
+			return msg.TailscaleLoginFailed().With(err)
 		}
 	}
 	n.log.Info("started system Tailscale login with auth key", "tags", tags)
@@ -202,7 +202,7 @@ func (n *Node) LoginInteractive(ctx context.Context) error {
 			// 内嵌节点还没启动：不带 auth key 启动，tsnet 会发起浏览器登录
 			return n.start(ctx, "", nil, true)
 		}
-		return i18n.New("节点未启动")
+		return msg.TailscaleNotReady()
 	}
 	if n.System() {
 		if _, err := lc.EditPrefs(ctx, &ipn.MaskedPrefs{Prefs: ipn.Prefs{WantRunning: true}, WantRunningSet: true}); err != nil {
@@ -309,12 +309,12 @@ func (n *Node) sysLoop(ctx context.Context, done chan struct{}) {
 			continue
 		}
 
-		s, msg := unavailable(info, err)
+		s, problem := unavailable(info, err)
 		n.mu.Lock()
 		changed := n.snap.State != s
 		n.sys = info
 		n.snap.IP, n.snap.IPv6, n.snap.AuthURL = "", "", ""
-		n.setStateLocked(s, msg)
+		n.setStateLocked(s, problem)
 		n.mu.Unlock()
 		if changed {
 			n.log.Warn("the system Tailscale is unavailable", "state", s, "socket", n.cfg.Socket)
@@ -330,18 +330,18 @@ func (n *Node) sysLoop(ctx context.Context, done chan struct{}) {
 }
 
 // unavailable 说明 LocalAPI 为什么连不上。
-func unavailable(info systs.Info, err error) (State, i18n.Text) {
+func unavailable(info systs.Info, err error) (State, error) {
 	missing := errors.Is(err, fs.ErrNotExist) // 没有 socket 或管道
 	switch {
 	case !info.Installed && missing:
-		return StateNotInstalled, i18n.M("系统未安装 Tailscale")
+		return StateNotInstalled, msg.TailscaleLocalMissing()
 	case info.Installed && info.ServicePackage != "" && !info.DaemonRunning:
-		return StateNotRunning, i18n.M("这个固件的 tailscale 套件没有服务脚本，需要另外安装 %s", info.ServicePackage)
+		return StateNotRunning, msg.TailscaleNoService(info.ServicePackage)
 	case missing || (!info.DaemonRunning && !local.IsAccessDeniedError(err)):
-		return StateNotRunning, i18n.M("系统 Tailscale 未运行")
+		return StateNotRunning, msg.TailscaleLocalNotRunning()
 	}
 	// 连上了但被拒绝，如 Windows 上正由另一个用户使用
-	return StateError, i18n.ErrText(i18n.Errorf("连接系统 Tailscale 失败: %w", err))
+	return StateError, msg.TailscaleLocalFailed().With(err)
 }
 
 // sysAttach 在节点 Running 且有 IP 时让 app 创建 tailnet 侧监听；IP 变了就先拆掉旧的。
@@ -394,7 +394,7 @@ func (n *Node) sysListen(network, addr string) (net.Listener, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if !n.attached {
-		return nil, i18n.New("节点未启动")
+		return nil, msg.TailscaleNotReady()
 	}
 	if host == "" {
 		host = n.attachedIP
@@ -471,7 +471,7 @@ func parsePrefixes(routes []string) ([]netip.Prefix, error) {
 	for _, r := range routes {
 		p, err := netip.ParsePrefix(strings.TrimSpace(r))
 		if err != nil {
-			return nil, i18n.Errorf("非法 CIDR %q: %w", r, err)
+			return nil, msg.TailscaleBadRoute(r)
 		}
 		out = append(out, p.Masked())
 	}
@@ -482,7 +482,7 @@ func parsePrefixes(routes []string) ([]netip.Prefix, error) {
 // 切到 embedded 时若没有内嵌节点的登录状态，停在“未登录”，等待输入 auth key。
 func (n *Node) SetBackend(ctx context.Context, backend string) error {
 	if backend != BackendSystem && backend != BackendEmbedded {
-		return i18n.Errorf("未知的网络后端 %q", backend)
+		return msg.TailscaleBadBackend(backend)
 	}
 	if backend == n.Backend() {
 		return nil
@@ -503,7 +503,7 @@ func (n *Node) SetBackend(ctx context.Context, backend string) error {
 	if backend == BackendSystem {
 		n.snap.Hostname = ""
 	}
-	n.msg = nil
+	n.problem = nil
 	n.sys = systs.Info{}
 	n.mu.Unlock()
 	n.log.Info("switched network backend", "backend", backend)

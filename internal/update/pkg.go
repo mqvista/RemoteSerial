@@ -11,6 +11,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,11 +19,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"rsagent/internal/i18n"
-	"rsagent/internal/platform"
 	"runtime"
 	"strings"
 	"time"
+
+	"rsagent/internal/msg"
+	"rsagent/internal/platform"
 )
 
 // PkgFile 是清单中的一个套件文件。
@@ -109,13 +111,13 @@ func latestPackages(m *Manifest, mgr string) ([]PkgFile, error) {
 		names = append(names, extraPackage(mgr, m.Version, "rsagent-photonicat")...)
 	}
 	if len(names) == 0 {
-		return nil, i18n.Errorf("版本号 %q 无法对应套件版本", m.Version)
+		return nil, msg.UpdateNoBuild(m.Version)
 	}
 	out := make([]PkgFile, 0, len(names))
 	for _, n := range names {
 		a, ok := m.Files[n]
 		if !ok || a.URL == "" {
-			return nil, i18n.Errorf("清单中没有套件 %s", n)
+			return nil, msg.UpdateNoBuild(n)
 		}
 		out = append(out, PkgFile{Name: n, URL: a.URL, SHA256: strings.ToLower(a.SHA256), Size: a.Size})
 	}
@@ -176,11 +178,11 @@ func (u *Updater) fetchTo(ctx context.Context, f PkgFile, dst string, base int64
 	req.Header.Set("User-Agent", "rsagent/"+u.st.Current)
 	resp, err := u.client.Do(req)
 	if err != nil {
-		return 0, i18n.Errorf("下载: %w", err)
+		return 0, msg.UpdateDownloadFailed().With(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return 0, i18n.Errorf("下载 %s: HTTP %d", f.Name, resp.StatusCode)
+		return 0, msg.UpdateDownloadFailed().With(fmt.Errorf("HTTP %d", resp.StatusCode))
 	}
 	tmp := dst + ".tmp"
 	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
@@ -200,13 +202,13 @@ func (u *Updater) fetchTo(ctx context.Context, f PkgFile, dst string, base int64
 	if err != nil {
 		_ = os.Remove(tmp)
 		if ctx.Err() != nil {
-			return 0, i18n.New("下载已取消")
+			return 0, msg.UpdateCanceled()
 		}
-		return 0, i18n.Errorf("下载中断: %w", err)
+		return 0, msg.UpdateDownloadFailed().With(err)
 	}
 	if sum := hex.EncodeToString(h.Sum(nil)); f.SHA256 != "" && sum != f.SHA256 {
 		_ = os.Remove(tmp)
-		return 0, i18n.Errorf("SHA-256 校验失败：清单 %s，实际 %s", f.SHA256, sum)
+		return 0, msg.UpdateBadFile()
 	}
 	if err := os.Rename(tmp, dst); err != nil {
 		_ = os.Remove(tmp)
@@ -243,18 +245,18 @@ func (u *Updater) ApplyPackages() error {
 	p, mgr := u.st.Downloaded, u.st.PackageManager
 	if u.st.Installing {
 		u.mu.Unlock()
-		return i18n.New("正在安装，请稍候")
+		return msg.UpdateInProgress()
 	}
 	u.mu.Unlock()
 	if mgr == "" {
-		return i18n.New("rsagent 不是用套件安装的")
+		return msg.UpdateNotPackage()
 	}
 	if p == nil || len(p.Packages) == 0 {
-		return i18n.New("没有已下载的更新，请先下载")
+		return msg.UpdateNotDownloaded()
 	}
 	for _, f := range p.Packages {
 		if _, err := os.Stat(f); err != nil {
-			return i18n.Errorf("已下载的套件不见了，请重新下载: %w", err)
+			return msg.UpdateNotDownloaded().With(err)
 		}
 	}
 	files := ""
@@ -286,11 +288,11 @@ func (u *Updater) ApplyPackages() error {
 	}
 	_ = os.Remove(logFile)
 	if err := SpawnDetached("/bin/sh", []string{script}, nil); err != nil {
-		return i18n.Errorf("启动安装失败: %w", err)
+		return msg.UpdateInstallFailed().With(err)
 	}
 	u.mu.Lock()
 	u.st.Installing = true
-	u.errTxt = nil
+	u.failed = nil
 	u.mu.Unlock()
 	u.emit()
 	u.log.Info("installing the update with the package manager", "version", p.Version, "manager", mgr)
@@ -310,7 +312,7 @@ func (u *Updater) watchApply(version string) {
 		u.mu.Lock()
 		u.st.Installing = false
 		if code != 0 {
-			u.errTxt = i18n.ErrText(i18n.Errorf("套件安装失败（退出码 %d）：%s", code, tail))
+			u.failed = msg.UpdateInstallFailed().With(fmt.Errorf("exit code %d: %s", code, tail))
 		}
 		u.mu.Unlock()
 		u.emit()
@@ -321,7 +323,7 @@ func (u *Updater) watchApply(version string) {
 	}
 	u.mu.Lock()
 	u.st.Installing = false
-	u.errTxt = i18n.ErrText(i18n.New("套件安装超时，请查看 /tmp/rsagent/update/pkg-apply.log"))
+	u.failed = msg.UpdateInstallFailed().With(errors.New("timed out; see /tmp/rsagent/update/pkg-apply.log"))
 	u.mu.Unlock()
 	u.emit()
 }
@@ -367,7 +369,7 @@ func (u *Updater) checkPackageApplied(dataDir string) {
 		return
 	}
 	if code, tail, done := readApplyLog(u.dir); done && code != 0 {
-		u.errTxt = i18n.ErrText(i18n.Errorf("套件安装失败（退出码 %d）：%s", code, tail))
+		u.failed = msg.UpdateInstallFailed().With(fmt.Errorf("exit code %d: %s", code, tail))
 	}
 }
 

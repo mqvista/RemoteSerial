@@ -2,7 +2,7 @@ package bridge
 
 import (
 	"errors"
-	"rsagent/internal/i18n"
+	"fmt"
 	"sort"
 	"strings"
 
@@ -10,11 +10,12 @@ import (
 	"go.bug.st/serial/enumerator"
 
 	"rsagent/internal/config"
+	"rsagent/internal/msg"
 	"rsagent/internal/rfc2217"
 )
 
 // ErrDeviceNotFound 表示按 USB 标识没有匹配到任何串口。
-var ErrDeviceNotFound = i18n.New("没有匹配的 USB 串口")
+var ErrDeviceNotFound = msg.SerialUsbNotFound()
 
 // PortInfo 是枚举到的一个串口。
 type PortInfo struct {
@@ -108,13 +109,13 @@ func trailingNumber(s string) int {
 func resolvePort(cfg config.Bridge, held func(string) bool) (string, error) {
 	if cfg.Match == nil {
 		if cfg.Port == "" {
-			return "", i18n.Errorf("未配置串口")
+			return "", msg.SerialChoosePort()
 		}
 		return cfg.Port, nil
 	}
 	ports, err := listPortsFn()
 	if err != nil {
-		return "", i18n.Errorf("枚举串口: %w", err)
+		return "", msg.SerialListFailed().With(err)
 	}
 	wantVID := strings.ToUpper(strings.TrimSpace(cfg.Match.VID))
 	wantPID := strings.ToUpper(strings.TrimSpace(cfg.Match.PID))
@@ -166,7 +167,7 @@ func resolvePort(cfg config.Bridge, held func(string) bool) (string, error) {
 // serialMode 把参数转换为串口库的 Mode。
 func serialMode(mode rfc2217.Mode) (*serial.Mode, error) {
 	if mode.Baud <= 0 {
-		return nil, i18n.Errorf("波特率非法: %d", mode.Baud)
+		return nil, fmt.Errorf("invalid baud rate: %d", mode.Baud)
 	}
 	m := &serial.Mode{BaudRate: mode.Baud, DataBits: mode.DataBits}
 	if m.DataBits == 0 {
@@ -184,7 +185,7 @@ func serialMode(mode rfc2217.Mode) (*serial.Mode, error) {
 	case 'S':
 		m.Parity = serial.SpaceParity
 	default:
-		return nil, i18n.Errorf("校验位非法: %q", string(mode.Parity))
+		return nil, fmt.Errorf("invalid parity: %q", string(mode.Parity))
 	}
 	switch mode.StopBits {
 	case 0, 1:
@@ -194,7 +195,7 @@ func serialMode(mode rfc2217.Mode) (*serial.Mode, error) {
 	case 2:
 		m.StopBits = serial.TwoStopBits
 	default:
-		return nil, i18n.Errorf("停止位非法: %v", mode.StopBits)
+		return nil, fmt.Errorf("invalid stop bits: %v", mode.StopBits)
 	}
 	return m, nil
 }

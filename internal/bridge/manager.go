@@ -3,11 +3,11 @@ package bridge
 import (
 	"log/slog"
 	"reflect"
-	"rsagent/internal/i18n"
 	"sync"
 	"time"
 
 	"rsagent/internal/config"
+	"rsagent/internal/msg"
 )
 
 // Manager 维护全部桥接实例，并根据网络状态启停它们：启用的桥接在 Tailscale 节点在线、
@@ -152,14 +152,14 @@ func (m *Manager) SetEnabled(id string, enabled bool) error {
 	defer m.opMu.Unlock()
 	b, ok := m.Get(id)
 	if !ok {
-		return i18n.Errorf("桥接 %q 不存在", id)
+		return msg.SerialNotFound()
 	}
 	b.mu.Lock()
 	b.cfg.Enabled = enabled
 	b.mu.Unlock()
 	m.sync(b)
 	if enabled && b.Status().State == StateWaitingNetwork {
-		return i18n.New("没有可用的网络通道，桥接将在 Tailscale 上线或开启其他接入方式后自动启动")
+		return msg.SerialStartsLater()
 	}
 	return nil
 }
@@ -170,10 +170,10 @@ func (m *Manager) Kick(id string) error {
 	b, ok := m.bridges[id]
 	m.mu.Unlock()
 	if !ok {
-		return i18n.Errorf("桥接 %q 不存在", id)
+		return msg.SerialNotFound()
 	}
 	if !b.kick() {
-		return i18n.New("当前没有客户端")
+		return msg.TrafficNoUser()
 	}
 	return nil
 }

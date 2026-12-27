@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"rsagent/internal/platform"
 )
 
@@ -125,10 +125,10 @@ func processRunning(name string) bool {
 
 func requireManage() error {
 	if !platform.OpenWrt() {
-		return i18n.New("只有 OpenWrt 上才能由 rsagent 安装系统 Tailscale，请用系统的套件管理器安装")
+		return msg.TailscaleInstallElsewhere()
 	}
 	if os.Geteuid() != 0 {
-		return i18n.New("需要以 root 运行 rsagent 才能安装系统 Tailscale")
+		return msg.RequestNeedsRoot()
 	}
 	return nil
 }
@@ -140,10 +140,10 @@ func Install(ctx context.Context, out io.Writer) error {
 	}
 	mgr := platform.PkgManager()
 	if mgr == "" {
-		return i18n.New("找不到套件管理器（opkg 或 apk）")
+		return msg.TailscaleNoPackageManager()
 	}
 	if free := freeMB(installRoot()); free > 0 && free < needMB {
-		return i18n.Errorf("剩余空间不足：%s 只剩 %d MB，安装 tailscale 约需 %d MB", installRoot(), free, needMB)
+		return msg.TailscaleNoSpace(installRoot(), free, needMB)
 	}
 	updateLists(ctx, out, mgr)
 	if err := installPackage(ctx, out, mgr, "tailscale"); err != nil {
@@ -164,7 +164,7 @@ func Install(ctx context.Context, out io.Writer) error {
 // updateLists 更新套件列表。部分套件源失败（如厂商源的签名不受信任、某些源不存在）时只给出警告：
 // 其余的源仍然可用，是否装得上由后面的安装决定。
 func updateLists(ctx context.Context, out io.Writer, mgr string) {
-	step(out, i18n.T("更新套件列表"))
+	step(out, "Updating package lists")
 	var err error
 	if mgr == "apk" {
 		err = Runner(ctx, out, "apk", "update")
@@ -172,15 +172,15 @@ func updateLists(ctx context.Context, out io.Writer, mgr string) {
 		err = Runner(ctx, out, "opkg", "update")
 	}
 	if err != nil {
-		step(out, i18n.T("部分套件源更新失败，继续安装（请确认路由器能连网）"))
+		step(out, "Some package feeds could not be updated; continuing (make sure the router is online)")
 	}
 }
 
 func installPackage(ctx context.Context, out io.Writer, mgr, name string) error {
-	step(out, i18n.Sprintf("安装 %s", name))
+	step(out, fmt.Sprintf("Installing %s", name))
 	if mgr != "apk" {
 		if err := Runner(ctx, out, "opkg", "install", name); err != nil {
-			return i18n.Errorf("安装 %s 失败: %w", name, err)
+			return msg.TailscaleInstallFailed(name).With(err)
 		}
 		return nil
 	}
@@ -188,11 +188,11 @@ func installPackage(ctx context.Context, out io.Writer, mgr, name string) error 
 	err := Runner(ctx, io.MultiWriter(out, &buf), "apk", "add", name)
 	// 部分厂商固件（如 Photonicat 一代）的套件源签名不受信任：与安装脚本一样改用 --allow-untrusted
 	if err != nil && strings.Contains(strings.ToUpper(buf.String()), "UNTRUSTED") {
-		step(out, i18n.T("套件源的签名不受信任（固件缺少厂商的签名密钥），改用 --allow-untrusted 安装"))
+		step(out, "The package feed signature is untrusted (the firmware lacks the vendor's signing key); installing with --allow-untrusted")
 		err = Runner(ctx, out, "apk", "add", "--allow-untrusted", name)
 	}
 	if err != nil {
-		return i18n.Errorf("安装 %s 失败: %w", name, err)
+		return msg.TailscaleInstallFailed(name).With(err)
 	}
 	return nil
 }
@@ -204,14 +204,14 @@ func InstallService(ctx context.Context, out io.Writer) error {
 	}
 	mgr := platform.PkgManager()
 	if mgr == "" {
-		return i18n.New("找不到套件管理器（opkg 或 apk）")
+		return msg.TailscaleNoPackageManager()
 	}
 	updateLists(ctx, out, mgr)
 	if err := installPackage(ctx, out, mgr, ServicePackage); err != nil {
 		return err
 	}
 	if _, err := os.Stat(initScript); err != nil {
-		return i18n.Errorf("已安装 %s，但仍然没有 %s", ServicePackage, initScript)
+		return fmt.Errorf("installed %s, but %s is still missing", ServicePackage, initScript)
 	}
 	if err := StartService(ctx, out); err != nil {
 		return err
@@ -226,27 +226,26 @@ func StartService(ctx context.Context, out io.Writer) error {
 	}
 	if _, err := os.Stat(initScript); err != nil {
 		if Detect("").Installed {
-			return i18n.Errorf("这个固件的 tailscale 套件没有服务脚本 %s，需要另外安装 %s（安装命令：%s）",
-				initScript, ServicePackage, platform.InstallCommand(platform.PkgManager(), ServicePackage))
+			return msg.TailscaleNoService(ServicePackage)
 		}
-		return i18n.Errorf("找不到 %s，tailscale 套件可能未安装完整", initScript)
+		return fmt.Errorf("%s not found; the tailscale package may be incompletely installed", initScript)
 	}
 	// luci-app-tailscale-community 用 tailscale.settings.service_enabled 控制服务，为 0 时它会把 tailscale 停掉
 	if v, err := output(ctx, "uci", "-q", "get", "tailscale.settings.service_enabled"); err == nil && strings.TrimSpace(v) == "0" {
-		step(out, i18n.T("在 Tailscale 设置中启用服务（tailscale.settings.service_enabled）"))
+		step(out, "Enabling the service in the Tailscale settings (tailscale.settings.service_enabled)")
 		if err := Runner(ctx, out, "uci", "set", "tailscale.settings.service_enabled=1"); err != nil {
-			return i18n.Errorf("启用 Tailscale 服务设置失败: %w", err)
+			return msg.TailscaleServiceFailed().With(err)
 		}
 		if err := Runner(ctx, out, "uci", "commit", "tailscale"); err != nil {
-			return i18n.Errorf("启用 Tailscale 服务设置失败: %w", err)
+			return msg.TailscaleServiceFailed().With(err)
 		}
 	}
-	step(out, i18n.T("设为开机启动并启动 tailscale"))
+	step(out, "Enabling tailscale at boot and starting it")
 	if err := Runner(ctx, out, initScript, "enable"); err != nil {
-		return i18n.Errorf("设置开机启动失败: %w", err)
+		return msg.TailscaleServiceFailed().With(err)
 	}
 	if err := Runner(ctx, out, initScript, "start"); err != nil {
-		return i18n.Errorf("启动 tailscale 失败: %w", err)
+		return msg.TailscaleServiceFailed().With(err)
 	}
 	// 有的固件的服务脚本还要看自己的设置，start 成功也不一定真的启动：确认 tailscaled 起来了
 	for i := 0; i < 10 && !processRunning("tailscaled"); i++ {
@@ -258,9 +257,9 @@ func StartService(ctx context.Context, out io.Writer) error {
 	}
 	if !processRunning("tailscaled") {
 		if platform.PackageInstalled(ServicePackage) != "" {
-			return i18n.New("tailscale 没有启动：请到 LuCI 的「VPN → Tailscale」页面勾选「Enable Tailscale Service」后保存，再回到这里")
+			return msg.TailscaleEnableInLuci()
 		}
-		return i18n.New("tailscale 没有启动，请用 logread -e tailscale 查看原因")
+		return msg.TailscaleSeeLog()
 	}
 	return nil
 }
@@ -309,15 +308,15 @@ func EnsureFirewall(ctx context.Context, out io.Writer) error {
 		return err
 	}
 	if HasFirewallZone(ctx) {
-		step(out, i18n.T("防火墙中已有 tailscale0 的区域，跳过"))
+		step(out, "tailscale0 is already in a firewall zone; skipping")
 		return nil
 	}
-	step(out, i18n.T("把 tailscale0 加入防火墙区域"))
+	step(out, "Adding tailscale0 to a firewall zone")
 	all, _ := output(ctx, "uci", "-q", "show", "firewall")
 	hasLan := strings.Contains(all, ".name='lan'")
 	for _, c := range FirewallCommands(hasLan) {
 		if err := Runner(ctx, out, c[0], c[1:]...); err != nil {
-			return i18n.Errorf("配置防火墙失败（%s）: %w", strings.Join(c, " "), err)
+			return msg.TailscaleFirewallFailed().With(err)
 		}
 	}
 	return nil
@@ -363,7 +362,7 @@ func SyncConsoleFirewall(ctx context.Context, port int, lan bool) error {
 	for _, c := range ConsoleFirewallCommands(port, lan) {
 		// 删除不存在的规则会失败，忽略
 		if err := Runner(ctx, io.Discard, c[0], c[1:]...); err != nil && c[1] != "-q" {
-			return i18n.Errorf("配置防火墙失败（%s）: %w", strings.Join(c, " "), err)
+			return msg.TailscaleFirewallFailed().With(err)
 		}
 	}
 	return nil

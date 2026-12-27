@@ -7,14 +7,15 @@ package deploy
 
 import (
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
-	"rsagent/internal/i18n"
 	"runtime"
 	"strings"
 	"time"
 
+	"rsagent/internal/msg"
 	"rsagent/internal/platform"
 	"rsagent/internal/update"
 )
@@ -94,10 +95,10 @@ type AutoLogon struct {
 
 // Result 是子进程写回的动作结果。
 type Result struct {
-	Action  string    `json:"action"`
-	OK      bool      `json:"ok"`
-	Message string    `json:"message"`
-	Time    time.Time `json:"time"`
+	Action  string       `json:"action"`
+	OK      bool         `json:"ok"`
+	Problem *msg.Payload `json:"problem,omitempty"` // 失败的原因
+	Time    time.Time    `json:"time"`
 }
 
 // 动作名。
@@ -183,7 +184,7 @@ func GetStatus(o Options) Status {
 // Run 直接执行动作，要求调用方已具备所需权限。
 func Run(o Options, action string) error {
 	if !ValidAction(action) {
-		return i18n.Errorf("未知动作 %q", action)
+		return msg.RequestUnknownAction()
 	}
 	return runAction(o, action)
 }
@@ -192,14 +193,14 @@ func Run(o Options, action string) error {
 func Execute(o Options, action string) Result {
 	res := Result{Action: action, Time: time.Now()}
 	if !ValidAction(action) {
-		res.Message = i18n.T("未知动作")
+		res.Problem = msg.ProblemOf(msg.RequestUnknownAction())
 		return res
 	}
 	if NeedsElevation(o, action) && !isElevated() {
 		if err := elevateAndWait(o, action); err != nil {
-			res.Message = err.Error()
-			if r, rerr := readResult(o.DataDir); rerr == nil && r.Action == action && !r.OK && r.Message != "" {
-				res.Message = r.Message
+			res.Problem = msg.ProblemOf(err)
+			if r, rerr := readResult(o.DataDir); rerr == nil && r.Action == action && !r.OK && r.Problem != nil {
+				res.Problem = r.Problem
 			}
 			return res
 		}
@@ -207,15 +208,13 @@ func Execute(o Options, action string) Result {
 			return r
 		}
 		res.OK = true
-		res.Message = i18n.T("完成")
 		return res
 	}
 	if err := runAction(o, action); err != nil {
-		res.Message = err.Error()
+		res.Problem = msg.ProblemOf(err)
 		return res
 	}
 	res.OK = true
-	res.Message = i18n.T("完成")
 	return res
 }
 
@@ -223,7 +222,7 @@ func Execute(o Options, action string) Result {
 // 发起请求的进程会被动作本身结束，所以不能同步等待。需要提权时弹 UAC。
 func ExecuteDetached(o Options, action string) error {
 	if !ValidAction(action) {
-		return i18n.Errorf("未知动作 %q", action)
+		return msg.RequestUnknownAction()
 	}
 	return spawnDetached(o, action, NeedsElevation(o, action) && !isElevated())
 }
@@ -259,7 +258,7 @@ func updateTargets(o Options) []updateTarget {
 func updateApply(o Options) (replaced []string, err error) {
 	p, bin, binSum, ok := update.PendingBinary(o.DataDir)
 	if !ok {
-		return nil, i18n.New("没有已下载的更新，请先下载")
+		return nil, msg.UpdateNotDownloaded()
 	}
 	for _, t := range updateTargets(o) {
 		if sum, err := update.FileSHA256(t.exe); err == nil && strings.EqualFold(sum, binSum) {
@@ -267,11 +266,11 @@ func updateApply(o Options) (replaced []string, err error) {
 		}
 		if t.bundle != "" {
 			if err := update.ReplaceBundle(t.bundle, p.File); err != nil {
-				return replaced, i18n.Errorf("替换 %s: %w", t.bundle, err)
+				return replaced, msg.UpdateReplaceFailed(t.bundle).With(err)
 			}
 		} else {
 			if err := update.ReplaceExecutable(t.exe, bin); err != nil {
-				return replaced, i18n.Errorf("替换 %s: %w", t.exe, err)
+				return replaced, msg.UpdateReplaceFailed(t.exe).With(err)
 			}
 			fixOwner(o.DataDir, t.exe)
 		}
@@ -318,7 +317,7 @@ func readResult(dataDir string) (Result, error) {
 		return r, err
 	}
 	if time.Since(r.Time) > 10*time.Minute {
-		return r, i18n.New("结果已过期")
+		return r, errors.New("the result has expired")
 	}
 	return r, nil
 }

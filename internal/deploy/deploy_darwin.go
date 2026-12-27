@@ -3,6 +3,7 @@
 package deploy
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"os/user"
@@ -14,6 +15,7 @@ import (
 	"github.com/kardianos/service"
 
 	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 )
 
 // launchd 系统守护进程的 plist。安装与启停需要 root，查询状态不需要。
@@ -42,9 +44,9 @@ func runAction(o Options, action string) error {
 	case ActionLoginDisable:
 		return loginDisable()
 	case ActionTaskInstall, ActionTaskRemove, ActionFirewallAdd, ActionFirewallRemove, ActionWebView2Install:
-		return i18n.Errorf("动作 %q 仅支持 Windows", action)
+		return msg.RequestUnknownAction()
 	}
-	return i18n.Errorf("未知动作 %q", action)
+	return msg.RequestUnknownAction()
 }
 
 // platformServiceConfig 让 launchd 以数据目录属主（通常就是当前用户）的身份运行 core：
@@ -89,12 +91,12 @@ func svcStart(Options, service.Service) error {
 	if _, err := launchctl("print", "system/"+ServiceName); err == nil {
 		out, err := launchctl("kickstart", "system/"+ServiceName)
 		if err != nil {
-			return i18n.Errorf("launchctl kickstart 失败: %s", out)
+			return fmt.Errorf("launchctl kickstart failed: %s", out)
 		}
 		return nil
 	}
 	if out, err := launchctl("bootstrap", "system", darwinPlist); err != nil {
-		return i18n.Errorf("launchctl bootstrap 失败: %s", out)
+		return fmt.Errorf("launchctl bootstrap failed: %s", out)
 	}
 	return nil
 }
@@ -104,7 +106,7 @@ func svcStop(Options, service.Service) error {
 		return nil // 没有加载
 	}
 	if out, err := launchctl("bootout", "system/"+ServiceName); err != nil {
-		return i18n.Errorf("launchctl bootout 失败: %s", out)
+		return fmt.Errorf("launchctl bootout failed: %s", out)
 	}
 	return nil
 }
@@ -143,19 +145,19 @@ func deployCommand(o Options, action string) string {
 // adminScript 生成弹出系统管理员授权框并以 root 执行命令的 AppleScript。
 func adminScript(cmd string) string {
 	return "do shell script " + appleScriptString(cmd) +
-		" with prompt " + appleScriptString(i18n.T("RemoteSerial Agent 需要管理员权限来管理系统服务或更新程序。")) +
+		" with prompt " + appleScriptString(i18n.T(msg.DeployAdminPrompt())) +
 		" with administrator privileges"
 }
 
 func adminError(out []byte, err error) error {
-	msg := strings.TrimSpace(string(out))
-	if strings.Contains(msg, "(-128)") {
-		return i18n.New("用户取消了管理员授权")
+	detail := strings.TrimSpace(string(out))
+	if strings.Contains(detail, "(-128)") {
+		return msg.DeployCanceled()
 	}
-	if msg == "" {
-		msg = err.Error()
+	if detail == "" {
+		detail = err.Error()
 	}
-	return i18n.Errorf("管理员授权执行失败: %s", msg)
+	return fmt.Errorf("running with administrator authorization failed: %s", detail)
 }
 
 // elevateAndWait 通过系统授权框以 root 运行 `rsagent deploy <action>` 并等待。

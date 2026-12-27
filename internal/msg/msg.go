@@ -69,6 +69,26 @@ type Payload struct {
 	Detail string `json:"detail,omitempty"`
 }
 
+// In 以指定语言生成文字，原始报错接在后面。
+func (p Payload) In(lang string) string {
+	switch {
+	case p.Code == "":
+		return p.Detail
+	case p.Detail == "":
+		return p.Msg.In(lang)
+	}
+	return p.Msg.In(lang) + ": " + p.Detail
+}
+
+// ProblemOf 用于状态里的可选字段：没有错误时为 nil。
+func ProblemOf(err error) *Payload {
+	if err == nil {
+		return nil
+	}
+	p := PayloadOf(err)
+	return &p
+}
+
 // PayloadOf 把任意错误转成发给界面的内容。
 func PayloadOf(err error) Payload {
 	var w *wrapped

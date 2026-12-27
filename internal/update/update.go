@@ -12,19 +12,22 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
-	"rsagent/internal/i18n"
-	"rsagent/internal/netproxy"
-	"rsagent/internal/platform"
 	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
+	"rsagent/internal/netproxy"
+	"rsagent/internal/platform"
 )
 
 // Manifest 是发布清单。
@@ -67,19 +70,20 @@ type Pending struct {
 
 // Status 是对界面暴露的更新状态。
 type Status struct {
-	Current     string     `json:"current"`
-	Platform    string     `json:"platform"`
-	URL         string     `json:"url"`
-	AutoCheck   bool       `json:"autoCheck"`
-	Checking    bool       `json:"checking"`
-	LastCheck   *time.Time `json:"lastCheck,omitempty"`
-	Available   bool       `json:"available"` // 最新版本比当前新
-	Latest      *Latest    `json:"latest,omitempty"`
-	Downloading bool       `json:"downloading"`
-	Received    int64      `json:"received"`
-	Total       int64      `json:"total"`
-	Downloaded  *Pending   `json:"downloaded,omitempty"` // 已下载、可应用的版本
-	Error       string     `json:"error,omitempty"`
+	Current     string       `json:"current"`
+	Platform    string       `json:"platform"`
+	URL         string       `json:"url"`
+	AutoCheck   bool         `json:"autoCheck"`
+	Checking    bool         `json:"checking"`
+	LastCheck   *time.Time   `json:"lastCheck,omitempty"`
+	Available   bool         `json:"available"` // 最新版本比当前新
+	Latest      *Latest      `json:"latest,omitempty"`
+	Downloading bool         `json:"downloading"`
+	Received    int64        `json:"received"`
+	Total       int64        `json:"total"`
+	Downloaded  *Pending     `json:"downloaded,omitempty"` // 已下载、可应用的版本
+	Problem     *msg.Payload `json:"problem,omitempty"`
+	Error       string       `json:"error,omitempty"` // 与 Problem 相同，现成的文字，供 LuCI 使用
 	// OpenWrt 上由套件管理器安装时，程序文件归套件管理器所有：下载新套件后交给套件管理器安装。
 	PackageManager string `json:"packageManager,omitempty"` // opkg | apk
 	UpgradeCommand string `json:"upgradeCommand,omitempty"` // 也可以在路由器上手动执行的命令
@@ -108,7 +112,7 @@ type Updater struct {
 	dl  context.CancelFunc
 	err error
 
-	errTxt i18n.Text // 最近一次错误，渲染状态时按当前语言翻译
+	failed error // 最近一次错误
 }
 
 // Platform 返回当前平台键。
@@ -159,7 +163,7 @@ func (u *Updater) Status() Status {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	s := u.st
-	s.Error = i18n.String(u.errTxt)
+	s.Error, s.Problem = i18n.Say(u.failed), msg.ProblemOf(u.failed)
 	if s.Latest != nil {
 		l := *s.Latest
 		s.Latest = &l
@@ -200,9 +204,9 @@ func (u *Updater) SetError(err error) {
 func (u *Updater) setError(err error) {
 	u.mu.Lock()
 	if err != nil {
-		u.errTxt = i18n.ErrText(err)
+		u.failed = err
 	} else {
-		u.errTxt = nil
+		u.failed = nil
 	}
 	u.mu.Unlock()
 }
@@ -212,11 +216,11 @@ func (u *Updater) Check(ctx context.Context) (Status, error) {
 	u.mu.Lock()
 	if u.st.Checking {
 		u.mu.Unlock()
-		return u.Status(), i18n.New("正在检查")
+		return u.Status(), msg.UpdateChecking()
 	}
 	url := u.st.URL
 	u.st.Checking = true
-	u.errTxt = nil
+	u.failed = nil
 	u.mu.Unlock()
 	u.emit()
 
@@ -226,7 +230,7 @@ func (u *Updater) Check(ctx context.Context) (Status, error) {
 	u.st.Checking = false
 	u.st.LastCheck = &now
 	if err != nil {
-		u.errTxt = i18n.ErrText(err)
+		u.failed = err
 		u.mu.Unlock()
 		u.emit()
 		return u.Status(), err
@@ -237,7 +241,7 @@ func (u *Updater) Check(ctx context.Context) (Status, error) {
 		u.st.Available = Newer(u.st.Current, m.Version)
 		if perr != nil {
 			if u.st.Available {
-				u.errTxt = i18n.ErrText(perr)
+				u.failed = perr
 			}
 			u.mu.Unlock()
 			u.emit()
@@ -256,8 +260,8 @@ func (u *Updater) Check(ctx context.Context) (Status, error) {
 	if !ok {
 		u.st.Latest = &Latest{Version: m.Version, Notes: m.Notes, PublishedAt: m.PublishedAt}
 		u.st.Available = false
-		perr := i18n.Errorf("清单中没有 %s 的程序", Platform())
-		u.errTxt = i18n.ErrText(perr)
+		perr := msg.UpdateNoBuild(Platform())
+		u.failed = perr
 		u.mu.Unlock()
 		u.emit()
 		return u.Status(), perr
@@ -271,7 +275,7 @@ func (u *Updater) Check(ctx context.Context) (Status, error) {
 
 func (u *Updater) fetchManifest(ctx context.Context, url string) (*Manifest, error) {
 	if url == "" {
-		return nil, i18n.New("未配置更新地址")
+		return nil, msg.UpdateNoAddress()
 	}
 	rctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -283,18 +287,18 @@ func (u *Updater) fetchManifest(ctx context.Context, url string) (*Manifest, err
 	req.Header.Set("Cache-Control", "no-cache")
 	resp, err := u.client.Do(req)
 	if err != nil {
-		return nil, i18n.Errorf("获取清单: %w", err)
+		return nil, msg.UpdateCheckFailed().With(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, i18n.Errorf("获取清单: HTTP %d", resp.StatusCode)
+		return nil, msg.UpdateCheckFailed().With(fmt.Errorf("HTTP %d", resp.StatusCode))
 	}
 	var m Manifest
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&m); err != nil {
-		return nil, i18n.Errorf("清单格式错误: %w", err)
+		return nil, msg.UpdateBadManifest().With(err)
 	}
 	if m.Version == "" {
-		return nil, i18n.New("清单缺少 version")
+		return nil, msg.UpdateBadManifest()
 	}
 	return &m, nil
 }
@@ -304,20 +308,20 @@ func (u *Updater) StartDownload(ctx context.Context) error {
 	u.mu.Lock()
 	if u.st.Downloading {
 		u.mu.Unlock()
-		return i18n.New("正在下载")
+		return msg.UpdateDownloading()
 	}
 	if u.st.Latest == nil || u.st.Latest.URL == "" {
 		u.mu.Unlock()
-		return i18n.New("请先检查更新")
+		return msg.UpdateCheckFirst()
 	}
 	if !u.st.Available {
 		u.mu.Unlock()
-		return i18n.New("当前已是最新版本")
+		return msg.UpdateUpToDate()
 	}
 	if u.st.Downloaded != nil && u.st.Downloaded.Version == u.st.Latest.Version {
 		if err := VerifyFile(u.st.Downloaded.File, u.st.Downloaded.SHA256); err == nil {
 			u.mu.Unlock()
-			return i18n.New("该版本已下载，可直接应用")
+			return msg.UpdateAlreadyDownloaded()
 		}
 	}
 	latest := *u.st.Latest
@@ -325,7 +329,7 @@ func (u *Updater) StartDownload(ctx context.Context) error {
 	u.dl = cancel
 	u.st.Downloading = true
 	u.st.Received, u.st.Total = 0, latest.Size
-	u.errTxt = nil
+	u.failed = nil
 	u.mu.Unlock()
 	u.emit()
 
@@ -341,7 +345,7 @@ func (u *Updater) StartDownload(ctx context.Context) error {
 		u.st.Downloading = false
 		u.dl = nil
 		if err != nil {
-			u.errTxt = i18n.ErrText(err)
+			u.failed = err
 			u.log.Warn("failed to download the update", "version", latest.Version, "err", err)
 		} else {
 			u.st.Downloaded = &p
@@ -374,11 +378,11 @@ func (u *Updater) download(ctx context.Context, l Latest) (Pending, error) {
 	req.Header.Set("User-Agent", "rsagent/"+u.st.Current)
 	resp, err := u.client.Do(req)
 	if err != nil {
-		return Pending{}, i18n.Errorf("下载: %w", err)
+		return Pending{}, msg.UpdateDownloadFailed().With(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return Pending{}, i18n.Errorf("下载: HTTP %d", resp.StatusCode)
+		return Pending{}, msg.UpdateDownloadFailed().With(fmt.Errorf("HTTP %d", resp.StatusCode))
 	}
 	if resp.ContentLength > 0 {
 		u.mu.Lock()
@@ -420,9 +424,9 @@ func (u *Updater) download(ctx context.Context, l Latest) (Pending, error) {
 			f.Close()
 			os.Remove(tmp)
 			if ctx.Err() != nil {
-				return Pending{}, i18n.New("下载已取消")
+				return Pending{}, msg.UpdateCanceled()
 			}
-			return Pending{}, i18n.Errorf("下载中断: %w", rerr)
+			return Pending{}, msg.UpdateDownloadFailed().With(rerr)
 		}
 	}
 	if err := f.Close(); err != nil {
@@ -436,11 +440,11 @@ func (u *Updater) download(ctx context.Context, l Latest) (Pending, error) {
 	sum := hex.EncodeToString(h.Sum(nil))
 	if l.SHA256 != "" && sum != l.SHA256 {
 		os.Remove(tmp)
-		return Pending{}, i18n.Errorf("SHA-256 校验失败：清单 %s，实际 %s", l.SHA256, sum)
+		return Pending{}, msg.UpdateBadFile()
 	}
 	if l.Size > 0 && n != l.Size {
 		os.Remove(tmp)
-		return Pending{}, i18n.Errorf("大小不符：清单 %d，实际 %d", l.Size, n)
+		return Pending{}, msg.UpdateBadFile()
 	}
 	dst := filepath.Join(u.dir, "rsagent-"+sanitize(l.Version)+downloadSuffix)
 	_ = os.Remove(dst)
@@ -565,7 +569,7 @@ func VerifyFile(path, sum string) error {
 	}
 	got := hex.EncodeToString(h.Sum(nil))
 	if !strings.EqualFold(got, sum) {
-		return i18n.Errorf("SHA-256 不符：期望 %s，实际 %s", sum, got)
+		return msg.UpdateBadFile()
 	}
 	return nil
 }
@@ -591,7 +595,7 @@ func ReplaceExecutable(target, src string) error {
 	_ = os.Remove(old)
 	if _, err := os.Stat(target); err == nil {
 		if err := os.Rename(target, old); err != nil {
-			return i18n.Errorf("改名旧程序: %w", err)
+			return fmt.Errorf("rename the old program: %w", err)
 		}
 	}
 	if err := copyFile(src, target); err != nil {
@@ -599,7 +603,7 @@ func ReplaceExecutable(target, src string) error {
 		if _, serr := os.Stat(old); serr == nil {
 			_ = os.Rename(old, target)
 		}
-		return i18n.Errorf("写入新程序: %w", err)
+		return fmt.Errorf("write the new program: %w", err)
 	}
 	return nil
 }

@@ -4,12 +4,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"rsagent/internal/i18n"
-	"rsagent/internal/msg"
 	"runtime"
 	"time"
 
 	"rsagent/internal/deploy"
+	"rsagent/internal/msg"
 )
 
 func (s *Server) deployOptions() deploy.Options {
@@ -78,16 +77,8 @@ func (s *Server) handleDeployAction(w http.ResponseWriter, r *http.Request) {
 				writeErr(w, http.StatusInternalServerError, err)
 				return
 			}
-			msg := i18n.T("服务将在几秒内停止。")
-			switch action {
-			case deploy.ActionServiceRemove:
-				msg = i18n.T("服务将在几秒内停止并卸载。")
-			case deploy.ActionServiceRestart:
-				msg = i18n.T("服务将在几秒内重启。")
-			}
-			msg += i18n.T("远端托盘程序会自动在本进程重新启动 core，界面稍后自动恢复。")
 			writeJSON(w, http.StatusAccepted, map[string]any{
-				"result": deploy.Result{Action: action, OK: true, Message: msg, Time: time.Now()},
+				"result": deploy.Result{Action: action, OK: true, Time: time.Now()},
 				"status": deploy.GetStatus(opts),
 			})
 			return
@@ -99,13 +90,12 @@ func (s *Server) handleDeployAction(w http.ResponseWriter, r *http.Request) {
 	if res.OK {
 		s.deps.Log.Info("deploy action finished", "action", action)
 	} else {
-		s.deps.Log.Warn("deploy action failed", "action", action, "msg", res.Message)
+		s.deps.Log.Warn("deploy action failed", "action", action, "err", res.Problem.In("en"))
 	}
 
 	// 服务起来后，本进程的 core 让位给服务；壳继续运行并自动连上服务。
 	if res.OK && (action == deploy.ActionServiceInstall || action == deploy.ActionServiceStart) &&
 		s.deps.Mode == "standalone" && s.deps.Handoff != nil {
-		res.Message = i18n.T("服务已启动。本进程的 core 将在 2 秒后停止，托盘与窗口会自动连接到服务。")
 		go func() {
 			time.Sleep(2 * time.Second)
 			s.deps.Handoff()

@@ -10,11 +10,11 @@ package rfc2217
 import (
 	"bufio"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net"
-	"rsagent/internal/i18n"
 	"sync"
 	"time"
 )
@@ -285,7 +285,7 @@ func (s *Server) feed(buf []byte) error {
 			}
 			s.sbBuf = append(s.sbBuf, c)
 			if len(s.sbBuf) > 1024 {
-				return i18n.New("rfc2217: 子协商过长")
+				return errors.New("rfc2217: subnegotiation too long")
 			}
 		}
 	}

@@ -5,16 +5,16 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"rsagent/internal/i18n"
-	"rsagent/internal/msg"
-	"rsagent/internal/netproxy"
 	"strconv"
 	"time"
 
 	"rsagent/internal/bridge"
 	"rsagent/internal/buildinfo"
+	"rsagent/internal/i18n"
 	"rsagent/internal/link"
 	"rsagent/internal/logging"
+	"rsagent/internal/msg"
+	"rsagent/internal/netproxy"
 	"rsagent/internal/platform"
 	"rsagent/internal/remote"
 	"rsagent/internal/tsnode"
@@ -120,7 +120,6 @@ type UpdateSummary struct {
 	Available  bool   `json:"available"`
 	Latest     string `json:"latest,omitempty"`
 	Downloaded string `json:"downloaded,omitempty"`
-	Error      string `json:"error,omitempty"`
 }
 
 func (s *Server) buildStatus(r *http.Request) StatusResponse {
@@ -157,7 +156,6 @@ func (s *Server) buildStatus(r *http.Request) StatusResponse {
 	if s.deps.Updater != nil {
 		st := s.deps.Updater.Status()
 		resp.Update.Available = st.Available
-		resp.Update.Error = st.Error
 		if st.Latest != nil {
 			resp.Update.Latest = st.Latest.Version
 		}

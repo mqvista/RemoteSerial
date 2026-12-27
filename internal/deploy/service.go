@@ -3,16 +3,18 @@ package deploy
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"rsagent/internal/i18n"
-	"rsagent/internal/platform"
 	"runtime"
 	"strings"
 	"time"
 
 	"github.com/kardianos/service"
+
+	"rsagent/internal/msg"
+	"rsagent/internal/platform"
 )
 
 // ServiceName 是系统服务的内部名。
@@ -89,7 +91,7 @@ func (p *Program) Stop(s service.Service) error {
 		case err := <-p.done:
 			return err
 		case <-time.After(20 * time.Second):
-			return i18n.New("core 停止超时")
+			return errors.New("timed out stopping core")
 		}
 	}
 	return nil
@@ -148,17 +150,17 @@ func serviceAction(o Options, action string) error {
 	case ActionServiceRemove:
 		_ = svcStop(o, svc)
 		if err := svc.Uninstall(); err != nil && !errors.Is(err, service.ErrNotInstalled) {
-			return i18n.Errorf("卸载服务: %w", err)
+			return fmt.Errorf("uninstall service: %w", err)
 		}
 		return nil
 	case ActionServiceStart:
 		if err := svcStart(o, svc); err != nil {
-			return i18n.Errorf("启动服务: %w", err)
+			return fmt.Errorf("start service: %w", err)
 		}
 		return nil
 	case ActionServiceStop:
 		if err := svcStop(o, svc); err != nil {
-			return i18n.Errorf("停止服务: %w", err)
+			return fmt.Errorf("stop service: %w", err)
 		}
 		return nil
 	case ActionServiceRestart:
@@ -171,11 +173,11 @@ func serviceAction(o Options, action string) error {
 			time.Sleep(500 * time.Millisecond)
 		}
 		if err := svcStart(o, svc); err != nil {
-			return i18n.Errorf("重启服务: %w", err)
+			return fmt.Errorf("restart service: %w", err)
 		}
 		return nil
 	}
-	return i18n.Errorf("未知服务动作 %q", action)
+	return msg.RequestUnknownAction()
 }
 
 func serviceInstall(o Options, svc service.Service) error {
@@ -184,20 +186,20 @@ func serviceInstall(o Options, svc service.Service) error {
 		_ = svcStop(o, svc)
 	}
 	if err := copyBinary(o.ExePath, ServiceBinary(o)); err != nil {
-		return i18n.Errorf("复制程序到 %s: %w", ServiceBinary(o), err)
+		return fmt.Errorf("copy the program to %s: %w", ServiceBinary(o), err)
 	}
 	fixOwner(o.DataDir, filepath.Dir(ServiceBinary(o)))
 	if installed {
 		if err := updateServiceBinPath(o); err != nil {
-			return i18n.Errorf("更新服务路径: %w", err)
+			return fmt.Errorf("update the service path: %w", err)
 		}
 	} else {
 		if err := svc.Install(); err != nil {
-			return i18n.Errorf("安装服务: %w", err)
+			return fmt.Errorf("install service: %w", err)
 		}
 	}
 	if err := svcStart(o, svc); err != nil {
-		return i18n.Errorf("服务已安装但启动失败: %w。可查看数据目录 logs\\rsagent.log", err)
+		return msg.DeployStartFailed().With(err)
 	}
 	return nil
 }

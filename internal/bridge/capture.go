@@ -4,9 +4,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"rsagent/internal/i18n"
 	"sync"
 	"time"
+
+	"rsagent/internal/msg"
 )
 
 // capture 把串口双向流量原样写入两个文件：<base>.rx.bin（设备 → 外）和 <base>.tx.bin（外 → 设备）。
@@ -33,7 +34,7 @@ func (b *Bridge) StartCapture(dir string) (string, error) {
 	b.mu.Lock()
 	if b.cap != nil {
 		b.mu.Unlock()
-		return "", i18n.New("已在录制")
+		return "", msg.CaptureRunning()
 	}
 	b.mu.Unlock()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -65,7 +66,7 @@ func (b *Bridge) StopCapture() error {
 	b.cap = nil
 	b.mu.Unlock()
 	if c == nil {
-		return i18n.New("未在录制")
+		return msg.CaptureNotRunning()
 	}
 	c.mu.Lock()
 	_ = c.rx.Close()

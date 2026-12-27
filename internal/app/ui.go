@@ -3,10 +3,10 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
-	"rsagent/internal/i18n"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -15,6 +15,7 @@ import (
 	"rsagent/internal/buildinfo"
 	"rsagent/internal/config"
 	"rsagent/internal/deploy"
+	"rsagent/internal/i18n"
 	"rsagent/internal/shell"
 	"rsagent/internal/update"
 )
@@ -29,7 +30,7 @@ import (
 func RunUI(ctx context.Context, o Options) error {
 	paths := config.ResolvePaths(o.DataDir)
 	if err := paths.Ensure(); err != nil {
-		return i18n.Errorf("创建数据目录 %s: %w", paths.DataDir, err)
+		return fmt.Errorf("create data directory %s: %w", paths.DataDir, err)
 	}
 	cfg, _, err := config.Load(paths.ConfigFile)
 	if err != nil {
@@ -64,7 +65,7 @@ func RunUI(ctx context.Context, o Options) error {
 	if sup.restartRequested.Load() {
 		// 端口和串口都已释放，再拉起新版本；新实例会等本进程退出。
 		if rerr := update.RestartSelf(); rerr != nil {
-			return i18n.Errorf("重启失败: %w", rerr)
+			return fmt.Errorf("restart failed: %w", rerr)
 		}
 	}
 	return err

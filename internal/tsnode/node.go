@@ -16,9 +16,6 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
-	"rsagent/internal/i18n"
-	"rsagent/internal/msg"
-	"rsagent/internal/systs"
 	"strings"
 	"sync"
 	"time"
@@ -28,6 +25,10 @@ import (
 	"tailscale.com/ipn"
 	"tailscale.com/ipn/ipnstate"
 	"tailscale.com/tsnet"
+
+	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
+	"rsagent/internal/systs"
 )
 
 // State 是对界面暴露的节点状态。
@@ -59,24 +60,25 @@ type Config struct {
 
 // Snapshot 是某一时刻的节点状态，可直接序列化给界面。
 type Snapshot struct {
-	State         State       `json:"state"`
-	Hostname      string      `json:"hostname"`
-	ControlURL    string      `json:"controlURL"`
-	HasState      bool        `json:"hasState"`
-	IP            string      `json:"ip,omitempty"`
-	IPv6          string      `json:"ipv6,omitempty"`
-	DNSName       string      `json:"dnsName,omitempty"`
-	Tailnet       string      `json:"tailnet,omitempty"`
-	LoginName     string      `json:"loginName,omitempty"`
-	Tags          []string    `json:"tags,omitempty"`
-	KeyExpiry     *time.Time  `json:"keyExpiry,omitempty"`
-	AdvertiseTags []string    `json:"advertiseTags,omitempty"` // 配置中申请的 tag
-	HomeRelay     string      `json:"homeRelay,omitempty"`     // 当前首选 DERP 区域代码
-	AuthURL       string      `json:"authURL,omitempty"`       // 控制服务器要求交互式认证时给出的链接
-	Message       string      `json:"message,omitempty"`       // 最近一次错误或提示
-	Since         time.Time   `json:"since"`                   // 进入当前状态的时间
-	Backend       string      `json:"backend"`                 // embedded | system
-	System        *systs.Info `json:"system,omitempty"`        // system 后端：系统 tailscale 的检测结果
+	State         State        `json:"state"`
+	Hostname      string       `json:"hostname"`
+	ControlURL    string       `json:"controlURL"`
+	HasState      bool         `json:"hasState"`
+	IP            string       `json:"ip,omitempty"`
+	IPv6          string       `json:"ipv6,omitempty"`
+	DNSName       string       `json:"dnsName,omitempty"`
+	Tailnet       string       `json:"tailnet,omitempty"`
+	LoginName     string       `json:"loginName,omitempty"`
+	Tags          []string     `json:"tags,omitempty"`
+	KeyExpiry     *time.Time   `json:"keyExpiry,omitempty"`
+	AdvertiseTags []string     `json:"advertiseTags,omitempty"` // 配置中申请的 tag
+	HomeRelay     string       `json:"homeRelay,omitempty"`     // 当前首选 DERP 区域代码
+	AuthURL       string       `json:"authURL,omitempty"`       // 控制服务器要求交互式认证时给出的链接
+	Problem       *msg.Payload `json:"problem,omitempty"`       // 最近一次错误，或需要用户做的事
+	Message       string       `json:"message,omitempty"`       // 与 Problem 相同，现成的文字，供 LuCI 使用
+	Since         time.Time    `json:"since"`                   // 进入当前状态的时间
+	Backend       string       `json:"backend"`                 // embedded | system
+	System        *systs.Info  `json:"system,omitempty"`        // system 后端：系统 tailscale 的检测结果
 }
 
 // Peer 是 tailnet 中一个对端的摘要，用于诊断直连还是中转。
@@ -119,7 +121,7 @@ type Node struct {
 	srv           *tsnet.Server
 	lc            *local.Client
 	snap          Snapshot
-	msg           i18n.Text // 最近一次错误或提示，渲染快照时按当前语言翻译
+	problem       error // 最近一次错误或需要用户做的事
 	routePrefixes []netip.Prefix
 	// interactive 表示正在用浏览器登录（没有 auth key），等待用户打开认证链接或扫码
 	interactive bool
@@ -178,7 +180,7 @@ func (n *Node) UpdateConfig(hostname, controlURL string) error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.srv != nil && !n.System() {
-		return i18n.New("节点运行中，先停止再修改")
+		return msg.TailscaleStopFirst()
 	}
 	if hostname != "" {
 		n.cfg.Hostname = hostname
@@ -194,7 +196,7 @@ func (n *Node) SetTags(tags []string) error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.srv != nil && !n.System() {
-		return i18n.New("节点运行中，tag 需在登录时指定")
+		return msg.TailscaleStopFirst()
 	}
 	n.cfg.Tags = append([]string(nil), tags...)
 	n.snap.AdvertiseTags = append([]string(nil), tags...)
@@ -232,7 +234,7 @@ func (n *Node) Snapshot() Snapshot {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	s := n.snap
-	s.Message = i18n.String(n.msg)
+	s.Message, s.Problem = i18n.Say(n.problem), msg.ProblemOf(n.problem)
 	s.HasState = n.HasState()
 	if n.System() {
 		info := n.sys
@@ -270,7 +272,7 @@ func (n *Node) start(ctx context.Context, authKey string, tags []string, interac
 		st := n.snap.State
 		n.mu.Unlock()
 		if authKey == "" || (st != StateNeedsLogin && st != StateNeedsMachineAuth && st != StateError) {
-			return i18n.New("节点已在运行")
+			return msg.TailscaleAlreadyRunning()
 		}
 		n.log.Info("the node needs a login; stopping it before logging in with the new key", "state", st)
 		_ = n.Stop()
@@ -278,7 +280,7 @@ func (n *Node) start(ctx context.Context, authKey string, tags []string, interac
 	}
 	if authKey == "" && !interactive && !n.HasState() {
 		n.mu.Unlock()
-		return i18n.New("尚未登录，需要 auth key")
+		return msg.TailscaleKeyRequired()
 	}
 	if len(tags) > 0 {
 		n.cfg.Tags = append([]string(nil), tags...)
@@ -288,7 +290,7 @@ func (n *Node) start(ctx context.Context, authKey string, tags []string, interac
 	}
 	if strings.HasPrefix(authKey, "tskey-client-") && len(tags) == 0 {
 		n.mu.Unlock()
-		return i18n.New("使用 OAuth client secret 登录必须指定 tag，例如 tag:serial-agent")
+		return msg.TailscaleTagRequired()
 	}
 	if strings.HasPrefix(authKey, "tskey-client-") && !strings.Contains(authKey, "?") {
 		// 不加 ephemeral=false 时 OAuth 换出的 key 默认建临时节点，断线即被删除。
@@ -296,7 +298,7 @@ func (n *Node) start(ctx context.Context, authKey string, tags []string, interac
 	}
 	if err := os.MkdirAll(n.cfg.StateDir, 0o700); err != nil {
 		n.mu.Unlock()
-		return i18n.Errorf("创建状态目录: %w", err)
+		return fmt.Errorf("create state directory: %w", err)
 	}
 
 	srv := &tsnet.Server{
@@ -319,13 +321,13 @@ func (n *Node) start(ctx context.Context, authKey string, tags []string, interac
 	n.emit()
 
 	if err := srv.Start(); err != nil {
-		n.failStart(srv, i18n.Errorf("tsnet 启动失败: %w", err))
+		n.failStart(srv, msg.TailscaleStartFailed().With(err))
 		return err
 	}
 	n.enableSubnetForwarding(srv)
 	lc, err := srv.LocalClient()
 	if err != nil {
-		n.failStart(srv, i18n.Errorf("获取本地客户端: %w", err))
+		n.failStart(srv, msg.TailscaleStartFailed().With(err))
 		return err
 	}
 
@@ -348,7 +350,7 @@ func (n *Node) failStart(srv *tsnet.Server, err error) {
 	n.mu.Lock()
 	n.srv = nil
 	n.lc = nil
-	n.setStateLocked(StateError, i18n.ErrText(err))
+	n.setStateLocked(StateError, err)
 	n.mu.Unlock()
 	n.emit()
 	n.log.Error("node failed to start", "err", err)
@@ -407,7 +409,7 @@ func (n *Node) Logout(ctx context.Context) error {
 	}
 	_ = n.Stop()
 	if err := os.RemoveAll(n.cfg.StateDir); err != nil {
-		return i18n.Errorf("删除状态目录: %w", err)
+		return fmt.Errorf("delete state directory: %w", err)
 	}
 	n.mu.Lock()
 	n.setStateLocked(StateNotConfigured, nil)
@@ -428,7 +430,7 @@ func (n *Node) Listen(network, addr string) (net.Listener, error) {
 	srv := n.srv
 	n.mu.Unlock()
 	if srv == nil {
-		return nil, i18n.New("节点未启动")
+		return nil, msg.TailscaleNotReady()
 	}
 	return srv.Listen(network, addr)
 }
@@ -439,7 +441,7 @@ func (n *Node) WhoIs(ctx context.Context, remoteAddr string) (*Identity, error) 
 	lc := n.lc
 	n.mu.Unlock()
 	if lc == nil {
-		return nil, i18n.New("节点未启动")
+		return nil, msg.TailscaleNotReady()
 	}
 	wctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
@@ -467,7 +469,7 @@ func (n *Node) Peers(ctx context.Context) ([]Peer, error) {
 	lc := n.lc
 	n.mu.Unlock()
 	if lc == nil {
-		return nil, i18n.New("节点未启动")
+		return nil, msg.TailscaleNotReady()
 	}
 	sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -511,12 +513,12 @@ func (n *Node) tsLogf(level slog.Level) func(string, ...any) {
 	}
 }
 
-func (n *Node) setStateLocked(s State, msg i18n.Text) {
+func (n *Node) setStateLocked(s State, problem error) {
 	if n.snap.State != s {
 		n.snap.Since = time.Now()
 	}
 	n.snap.State = s
-	n.msg = msg
+	n.problem = problem
 }
 
 func (n *Node) emit() {
@@ -561,20 +563,20 @@ func (n *Node) watchBus(ctx context.Context, lc *local.Client) error {
 		}
 		if nt.ErrMessage != nil && *nt.ErrMessage != "" {
 			n.mu.Lock()
-			n.msg = i18n.Raw(*nt.ErrMessage)
+			n.problem = errors.New(*nt.ErrMessage)
 			n.mu.Unlock()
 			n.log.Warn("the tailscale backend reported an error", "msg", *nt.ErrMessage)
 			n.emit()
 		}
 		if nt.BrowseToURL != nil && *nt.BrowseToURL != "" {
 			// 控制服务器要求交互式认证：密钥过期、被撤销、tag 变化，或用户发起了浏览器登录。
-			msg := i18n.M("控制服务器要求重新认证（密钥过期、被撤销或 tag 变化）：用 auth key 重新登录，或在浏览器打开认证链接")
+			problem := msg.TailscaleLoginAgain()
 			n.mu.Lock()
 			if n.System() || n.interactive {
-				msg = i18n.M("在浏览器打开认证链接（或扫描 QR 码）完成登录，也可以改用 auth key 登录")
+				problem = msg.TailscaleOpenLink()
 			}
 			n.snap.AuthURL = *nt.BrowseToURL
-			n.setStateLocked(StateNeedsLogin, msg)
+			n.setStateLocked(StateNeedsLogin, problem)
 			n.mu.Unlock()
 			n.log.Warn("control server requires re-authentication", "authURL", *nt.BrowseToURL)
 			n.emit()
@@ -588,24 +590,24 @@ func (n *Node) watchBus(ctx context.Context, lc *local.Client) error {
 
 func (n *Node) applyState(ctx context.Context, lc *local.Client, st ipn.State) {
 	var s State
-	var msg i18n.Text
+	var problem error
 	switch st {
 	case ipn.Running:
 		s = StateRunning
 	case ipn.NeedsLogin:
 		s = StateNeedsLogin
-		msg = i18n.M("控制服务器要求登录：auth key 无效、已过期或已被撤销")
+		problem = msg.TailscaleKeyInvalid()
 		if n.System() {
-			msg = i18n.M("系统 Tailscale 尚未登录：用 auth key 登录，或在浏览器中登录")
+			problem = msg.TailscaleNeedsLogin()
 		}
 	case ipn.NeedsMachineAuth:
 		s = StateNeedsMachineAuth
-		msg = i18n.M("等待管理员在 Tailscale 后台批准此设备")
+		problem = msg.TailscaleApproveInAdmin()
 	case ipn.Stopped:
 		s = StateStopped
 	case ipn.InUseOtherUser:
 		s = StateError
-		msg = i18n.M("节点被其他用户占用")
+		problem = msg.TailscaleOtherUser()
 	default:
 		s = StateStarting
 	}
@@ -615,7 +617,7 @@ func (n *Node) applyState(ctx context.Context, lc *local.Client, st ipn.State) {
 	// Starting 期间后端会短暂经过 NeedsLogin，auth key 正常时很快离开。
 	// 只在真正停留时才切换状态，避免界面闪烁：这里延迟判断交给 up() 的超时。
 	// system 后端没有 up() 的超时兜底，后端说需要登录就是真的需要。
-	if s == StateNeedsLogin && prev == StateStarting && n.msg == nil && !n.System() {
+	if s == StateNeedsLogin && prev == StateStarting && n.problem == nil && !n.System() {
 		n.mu.Unlock()
 		return
 	}
@@ -628,7 +630,7 @@ func (n *Node) applyState(ctx context.Context, lc *local.Client, st ipn.State) {
 		n.snap.AuthURL = ""
 		n.interactive = false
 	}
-	n.setStateLocked(s, msg)
+	n.setStateLocked(s, problem)
 	n.mu.Unlock()
 
 	if s == StateRunning {
@@ -677,20 +679,20 @@ func (n *Node) up(ctx context.Context, srv *tsnet.Server, lc *local.Client) {
 		n.mu.Unlock()
 		return
 	}
-	msg := i18n.ErrText(err)
+	problem := err
 	if errors.Is(err, context.DeadlineExceeded) {
 		switch n.snap.State {
 		case StateNeedsMachineAuth:
-			msg = i18n.M("等待管理员在 Tailscale 后台批准此设备")
+			problem = msg.TailscaleApproveInAdmin()
 		default:
-			msg = i18n.M("上线超时：auth key 可能无效或已过期，或无法连接控制服务器")
+			problem = msg.TailscaleTimeout()
 			if n.interactive {
-				msg = i18n.M("浏览器登录超时：请重新点「在浏览器中登录」取得新的认证链接")
+				problem = msg.TailscaleLinkExpired()
 			}
 			n.snap.State = StateNeedsLogin
 		}
 	}
-	n.msg = msg
+	n.problem = problem
 	n.mu.Unlock()
 	n.log.Warn("node did not finish coming online", "err", err)
 	n.emit()
@@ -739,7 +741,7 @@ func (n *Node) refreshSelf(ctx context.Context, lc *local.Client) {
 	if st.CurrentTailnet != nil {
 		n.snap.Tailnet = st.CurrentTailnet.Name
 	}
-	n.msg = nil
+	n.problem = nil
 }
 
 func applyRoutes(ctx context.Context, lc *local.Client, routes []string) error {
@@ -747,7 +749,7 @@ func applyRoutes(ctx context.Context, lc *local.Client, routes []string) error {
 	for _, r := range routes {
 		p, err := netip.ParsePrefix(strings.TrimSpace(r))
 		if err != nil {
-			return i18n.Errorf("非法 CIDR %q: %w", r, err)
+			return msg.TailscaleBadRoute(r)
 		}
 		prefixes = append(prefixes, p.Masked())
 	}

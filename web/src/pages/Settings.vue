@@ -20,7 +20,7 @@ import { api } from '@/api'
 import type { Config, ConsoleInfo, ProxyInfo } from '@/api'
 import { status } from '@/stores/status'
 import { chosenLocale, localeNames, type Locale } from '@/i18n'
-import { m } from '@/i18n/msg'
+import { m, payloadText } from '@/i18n/msg'
 
 const route = useRoute()
 const source = computed(() => status.value?.source)
@@ -101,7 +101,7 @@ async function save() {
     if (changed('port', 'lan')) {
       const old = con.value
       const r = await api.setConsole({ port: Number(f.port) || 0, lan: f.lan })
-      if (r.warning) toast.warn(r.warning)
+      if (r.problem) toast.warn(payloadText(r.problem))
       if (!r.live) restart.value = true
       const here = pagePort()
       if (r.live && r.port !== old.port && here === old.port) moved = r.port
@@ -123,14 +123,14 @@ async function save() {
 
 // 系统 tailscaled 的服务脚本在后台修改，期间轮询结果；它重启时经 Tailscale 来的连接会中断
 let proxyTimer: number | undefined
-const proxyPending = computed(() => !!prx.value?.system && !prx.value.systemError && (prx.value.tailscale && !!prx.value.url) !== prx.value.systemHooked)
+const proxyPending = computed(() => !!prx.value?.system && !prx.value.systemProblem && (prx.value.tailscale && !!prx.value.url) !== prx.value.systemHooked)
 function watchProxy(left: number) {
   window.clearTimeout(proxyTimer)
   if (left <= 0) return
   proxyTimer = window.setTimeout(async () => {
     try {
       const r = await api.proxy()
-      if (prx.value) prx.value = { ...prx.value, systemHooked: r.systemHooked, systemError: r.systemError }
+      if (prx.value) prx.value = { ...prx.value, systemHooked: r.systemHooked, systemProblem: r.systemProblem }
       if (!proxyPending.value) return
     } catch {
       // 继续等
@@ -142,7 +142,7 @@ onBeforeUnmount(() => window.clearTimeout(proxyTimer))
 const proxyState = computed(() => {
   const p = prx.value
   if (!p) return ''
-  if (p.systemError) return p.systemError
+  if (p.systemProblem) return payloadText(p.systemProblem)
   if (proxyPending.value) return m('proxy.applying')
   return p.systemHooked ? m('proxy.applied') : ''
 })
@@ -189,7 +189,7 @@ async function savePassword(clear: boolean) {
         <Field :label="m('proxy.forUpdate')"><SwitchBox v-model="form.proxyUpdate" /></Field>
         <Field :label="m('proxy.forTailscale')">
           <SwitchBox v-model="form.proxyTailscale" />
-          <span :class="{ err: prx?.systemError }">{{ proxyState }}</span>
+          <span :class="{ err: prx?.systemProblem }">{{ proxyState }}</span>
         </Field>
       </Group>
       <Update v-model:auto-check="form.autoCheck" v-model:url="form.updateURL" />

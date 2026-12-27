@@ -12,7 +12,6 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
-	"rsagent/internal/i18n"
 	"strings"
 	"syscall"
 	"time"
@@ -23,6 +22,8 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 	"golang.org/x/sys/windows/svc/mgr"
+
+	"rsagent/internal/msg"
 )
 
 const (
@@ -47,7 +48,7 @@ func fillStatus(st *Status, o Options) {
 func runAction(o Options, action string) error {
 	switch action {
 	case ActionLoginEnable, ActionLoginDisable:
-		return i18n.Errorf("动作 %q 仅支持 macOS", action)
+		return msg.RequestUnknownAction()
 	case ActionTaskInstall:
 		return taskInstall(o)
 	case ActionTaskRemove:
@@ -63,7 +64,7 @@ func runAction(o Options, action string) error {
 	case ActionUpdateApply:
 		return updateApplyAndRestartService(o)
 	}
-	return i18n.Errorf("未知动作 %q", action)
+	return msg.RequestUnknownAction()
 }
 
 // ---- 计划任务 ----
@@ -93,7 +94,7 @@ func taskStatus() TaskStatus {
 func taskInstall(o Options) error {
 	u, err := user.Current()
 	if err != nil {
-		return i18n.Errorf("获取当前用户: %w", err)
+		return fmt.Errorf("get current user: %w", err)
 	}
 	runLevel := "LeastPrivilege"
 	if isElevated() {
@@ -164,7 +165,7 @@ func taskInstall(o Options) error {
 	defer os.Remove(tmp)
 	out, err := runHidden("schtasks", "/Create", "/TN", taskName, "/XML", tmp, "/F")
 	if err != nil {
-		return i18n.Errorf("schtasks 创建失败: %s", strings.TrimSpace(decodeConsole(out)))
+		return fmt.Errorf("schtasks create failed: %s", strings.TrimSpace(decodeConsole(out)))
 	}
 	return nil
 }
@@ -175,7 +176,7 @@ func taskRemove() error {
 		if !taskStatus().Installed {
 			return nil
 		}
-		return i18n.Errorf("schtasks 删除失败: %s", strings.TrimSpace(decodeConsole(out)))
+		return fmt.Errorf("schtasks delete failed: %s", strings.TrimSpace(decodeConsole(out)))
 	}
 	return nil
 }
@@ -187,7 +188,7 @@ func taskRemove() error {
 func queryServiceStatus(Options) (installed, running bool, err error) {
 	m, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
 	if err != nil {
-		return false, false, i18n.Errorf("连接服务管理器: %w", err)
+		return false, false, fmt.Errorf("connect to the service manager: %w", err)
 	}
 	defer windows.CloseServiceHandle(m)
 	name, _ := windows.UTF16PtrFromString(ServiceName)
@@ -197,12 +198,12 @@ func queryServiceStatus(Options) (installed, running bool, err error) {
 		if errors.As(err, &errno) && errno == windows.ERROR_SERVICE_DOES_NOT_EXIST {
 			return false, false, nil
 		}
-		return false, false, i18n.Errorf("打开服务: %w", err)
+		return false, false, fmt.Errorf("open service: %w", err)
 	}
 	defer windows.CloseServiceHandle(h)
 	var st windows.SERVICE_STATUS
 	if err := windows.QueryServiceStatus(h, &st); err != nil {
-		return true, false, i18n.Errorf("查询服务状态: %w", err)
+		return true, false, fmt.Errorf("query service status: %w", err)
 	}
 	running = st.CurrentState == windows.SERVICE_RUNNING || st.CurrentState == windows.SERVICE_START_PENDING
 	return true, running, nil
@@ -259,7 +260,7 @@ func firewallAdd(o Options) error {
 			"remoteip=100.64.0.0/10,fd7a:115c:a1e0::/48", "program="+o.ExePath, "enable=yes", "profile=any")
 	}
 	if err != nil {
-		return i18n.Errorf("netsh 添加规则失败: %s", strings.TrimSpace(decodeConsole(out)))
+		return fmt.Errorf("netsh failed to add the rule: %s", strings.TrimSpace(decodeConsole(out)))
 	}
 	return nil
 }
@@ -267,7 +268,7 @@ func firewallAdd(o Options) error {
 func firewallRemove() error {
 	out, err := runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name="+firewallRule)
 	if err != nil {
-		return i18n.Errorf("netsh 删除规则失败: %s", strings.TrimSpace(decodeConsole(out)))
+		return fmt.Errorf("netsh failed to delete the rule: %s", strings.TrimSpace(decodeConsole(out)))
 	}
 	return nil
 }
@@ -304,11 +305,11 @@ func webview2Install() error {
 	client := &http.Client{Timeout: 3 * time.Minute}
 	resp, err := client.Get(webview2URL)
 	if err != nil {
-		return i18n.Errorf("下载 WebView2 引导程序失败: %w", err)
+		return fmt.Errorf("failed to download the WebView2 bootstrapper: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return i18n.Errorf("下载 WebView2 引导程序失败: HTTP %d", resp.StatusCode)
+		return fmt.Errorf("failed to download the WebView2 bootstrapper: HTTP %d", resp.StatusCode)
 	}
 	tmp := filepath.Join(os.TempDir(), "MicrosoftEdgeWebview2Setup.exe")
 	f, err := os.Create(tmp)
@@ -388,23 +389,23 @@ func elevateAndWait(o Options, action string) error {
 	if r == 0 {
 		var errno syscall.Errno
 		if errors.As(callErr, &errno) && errno == 1223 {
-			return i18n.New("用户取消了 UAC 提权")
+			return msg.DeployCanceled()
 		}
-		return i18n.Errorf("提权启动失败: %v", callErr)
+		return fmt.Errorf("failed to start elevated: %v", callErr)
 	}
 	if info.hProcess == 0 {
-		return i18n.New("提权进程句柄为空")
+		return errors.New("the elevated process handle is empty")
 	}
 	defer windows.CloseHandle(info.hProcess)
 	if _, err := windows.WaitForSingleObject(info.hProcess, uint32(5*time.Minute/time.Millisecond)); err != nil {
-		return i18n.Errorf("等待提权进程: %w", err)
+		return fmt.Errorf("wait for the elevated process: %w", err)
 	}
 	var code uint32
 	if err := windows.GetExitCodeProcess(info.hProcess, &code); err != nil {
 		return err
 	}
 	if code != 0 {
-		return i18n.Errorf("提权动作失败，退出码 %d", code)
+		return fmt.Errorf("the elevated action failed with exit code %d", code)
 	}
 	return nil
 }
@@ -432,9 +433,9 @@ func spawnDetached(o Options, action string, elevate bool) error {
 	if err := windows.ShellExecute(0, verb, file, parm, dir, windows.SW_HIDE); err != nil {
 		var errno syscall.Errno
 		if errors.As(err, &errno) && errno == 1223 {
-			return i18n.New("用户取消了 UAC 提权")
+			return msg.DeployCanceled()
 		}
-		return i18n.Errorf("提权启动失败: %w", err)
+		return fmt.Errorf("failed to start elevated: %w", err)
 	}
 	return nil
 }

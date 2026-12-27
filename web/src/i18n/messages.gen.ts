@@ -52,6 +52,8 @@ export interface MessageParams {
   'capture.deleteTitle': undefined
   'capture.file': undefined
   'capture.notFound': undefined
+  'capture.notRunning': undefined
+  'capture.running': undefined
   'capture.scope': undefined
   'capture.start': undefined
   'capture.stop': undefined
@@ -91,22 +93,26 @@ export interface MessageParams {
   'config.tooNew': { version: string | number; supported: string | number }
   'deploy.addAgain': undefined
   'deploy.added': undefined
+  'deploy.adminPrompt': undefined
   'deploy.asAdmin': undefined
   'deploy.atLogin': undefined
   'deploy.autoLogon': undefined
   'deploy.bootOff': undefined
   'deploy.bootOn': undefined
+  'deploy.canceled': undefined
   'deploy.components': undefined
   'deploy.firewall': undefined
   'deploy.installService': undefined
   'deploy.interrupts': undefined
   'deploy.needsSession': { action: string | number }
   'deploy.needsWindow': undefined
+  'deploy.noApp': undefined
   'deploy.notAdded': undefined
   'deploy.removeService': undefined
   'deploy.removeText': undefined
   'deploy.restarting': undefined
   'deploy.service': undefined
+  'deploy.startFailed': undefined
   'deploy.startup': undefined
   'deploy.stopRemoteText': undefined
   'deploy.stopService': undefined
@@ -129,6 +135,21 @@ export interface MessageParams {
   'log.message': undefined
   'log.pause': undefined
   'log.warn': undefined
+  'menu.close': undefined
+  'menu.copy': undefined
+  'menu.cut': undefined
+  'menu.edit': undefined
+  'menu.hide': undefined
+  'menu.minimize': undefined
+  'menu.ok': undefined
+  'menu.paste': undefined
+  'menu.quit': undefined
+  'menu.redo': undefined
+  'menu.reload': undefined
+  'menu.selectAll': undefined
+  'menu.undo': undefined
+  'menu.view': undefined
+  'menu.window': undefined
   'nav.about': undefined
   'nav.access': undefined
   'nav.addDevice': undefined
@@ -155,6 +176,7 @@ export interface MessageParams {
   'proxy.forUpdate': undefined
   'proxy.noHost': { value: string | number }
   'proxy.proxy': undefined
+  'proxy.scriptUnsupported': { file: string | number }
   'remote.addTitle': undefined
   'remote.address': undefined
   'remote.badForward': undefined
@@ -193,8 +215,22 @@ export interface MessageParams {
   'request.denied': undefined
   'request.invalid': undefined
   'request.localOnly': undefined
+  'request.needsRoot': undefined
   'request.unknownAction': undefined
   'request.unknownIdentity': undefined
+  'screen.approve': undefined
+  'screen.bridges': undefined
+  'screen.client': undefined
+  'screen.connecting': undefined
+  'screen.console': undefined
+  'screen.error': undefined
+  'screen.login': undefined
+  'screen.missing': undefined
+  'screen.offline': undefined
+  'screen.online': undefined
+  'screen.rx': undefined
+  'screen.state': undefined
+  'screen.tx': undefined
   'serial.absent': undefined
   'serial.access': undefined
   'serial.adapter': undefined
@@ -202,6 +238,8 @@ export interface MessageParams {
   'serial.badIdleTimeout': { name: string | number }
   'serial.badValue': { name: string | number; field: string | number; value: string | number }
   'serial.baud': undefined
+  'serial.busyElsewhere': undefined
+  'serial.busyShared': { port: string | number; name: string | number }
   'serial.byPort': undefined
   'serial.byUsb': undefined
   'serial.chip': undefined
@@ -211,6 +249,7 @@ export interface MessageParams {
   'serial.deleteText': { name: string | number }
   'serial.device': undefined
   'serial.disconnectUser': undefined
+  'serial.disconnected': undefined
   'serial.dropUser': undefined
   'serial.duplicateId': { id: string | number }
   'serial.error': undefined
@@ -228,15 +267,18 @@ export interface MessageParams {
   'serial.noChannel': undefined
   'serial.noPort': { name: string | number }
   'serial.notFound': undefined
+  'serial.notOpen': undefined
   'serial.openAlways': undefined
   'serial.openOnUse': undefined
   'serial.openWhen': undefined
+  'serial.openedOnUse': undefined
   'serial.params': undefined
   'serial.parity': undefined
   'serial.parityEven': undefined
   'serial.parityNone': undefined
   'serial.parityOdd': undefined
   'serial.portConflict': { name: string | number; other: string | number; port: string | number }
+  'serial.portMissing': undefined
   'serial.protocol': undefined
   'serial.rawTcp': undefined
   'serial.recordings': undefined
@@ -249,6 +291,7 @@ export interface MessageParams {
   'serial.serialNumber': undefined
   'serial.serialPort': undefined
   'serial.startSharing': undefined
+  'serial.startsLater': undefined
   'serial.stopBits': { count: string | number }
   'serial.stopBitsLabel': undefined
   'serial.stopSharing': undefined
@@ -259,6 +302,7 @@ export interface MessageParams {
   'serial.tx': undefined
   'serial.unavailable': undefined
   'serial.usbId': undefined
+  'serial.usbNotFound': undefined
   'serial.used': undefined
   'serial.usedBy': { name: string | number }
   'serial.user': undefined
@@ -305,6 +349,8 @@ export interface MessageParams {
   'tailcat.region': undefined
   'tailcat.reset': undefined
   'tailcat.resetText': { count: string | number }
+  'tailscale.alreadyRunning': undefined
+  'tailscale.approveInAdmin': undefined
   'tailscale.authKey': undefined
   'tailscale.badBackend': { value: string | number }
   'tailscale.badRoute': { value: string | number }
@@ -315,24 +361,38 @@ export interface MessageParams {
   'tailscale.controlServer': undefined
   'tailscale.diagnosis': undefined
   'tailscale.embedded': undefined
+  'tailscale.enableInLuci': undefined
   'tailscale.error': undefined
+  'tailscale.firewallFailed': undefined
   'tailscale.firewallMissing': undefined
   'tailscale.getLink': undefined
   'tailscale.hardNat': undefined
   'tailscale.install': undefined
+  'tailscale.installElsewhere': undefined
+  'tailscale.installFailed': { name: string | number }
   'tailscale.keyExpiry': undefined
+  'tailscale.keyInvalid': undefined
   'tailscale.keyLogin': undefined
   'tailscale.keyRequired': undefined
+  'tailscale.linkExpired': undefined
+  'tailscale.localFailed': undefined
   'tailscale.localFound': undefined
+  'tailscale.localMissing': undefined
+  'tailscale.localNotRunning': undefined
   'tailscale.localSetup': undefined
+  'tailscale.loginAgain': undefined
+  'tailscale.loginFailed': undefined
   'tailscale.loginLink': undefined
   'tailscale.logoutElsewhere': undefined
   'tailscale.managedElsewhere': undefined
   'tailscale.needsApproval': undefined
   'tailscale.needsLogin': undefined
   'tailscale.netcheckElsewhere': undefined
+  'tailscale.noPackageManager': undefined
   'tailscale.noReply': undefined
+  'tailscale.noReport': undefined
   'tailscale.noService': { name: string | number }
+  'tailscale.noSpace': { path: string | number; free: string | number; need: string | number }
   'tailscale.node': undefined
   'tailscale.nodeName': undefined
   'tailscale.notConfigured': undefined
@@ -341,6 +401,8 @@ export interface MessageParams {
   'tailscale.notRunning': undefined
   'tailscale.official': undefined
   'tailscale.offline': undefined
+  'tailscale.openLink': undefined
+  'tailscale.otherUser': undefined
   'tailscale.overview': undefined
   'tailscale.owner': undefined
   'tailscale.peers': undefined
@@ -352,8 +414,11 @@ export interface MessageParams {
   'tailscale.run': undefined
   'tailscale.runAgain': undefined
   'tailscale.running': undefined
+  'tailscale.seeLog': undefined
+  'tailscale.serviceFailed': undefined
   'tailscale.source': undefined
   'tailscale.space': { need: string | number; free: string | number }
+  'tailscale.startFailed': undefined
   'tailscale.starting': undefined
   'tailscale.stopFirst': undefined
   'tailscale.stopped': undefined
@@ -361,7 +426,9 @@ export interface MessageParams {
   'tailscale.switch': undefined
   'tailscale.switchText': undefined
   'tailscale.tag': undefined
+  'tailscale.tagRequired': undefined
   'tailscale.tags': undefined
+  'tailscale.timeout': undefined
   'tailscale.took': undefined
   'tailscale.udpPort': undefined
   'tailscale.useLocal': undefined
@@ -395,6 +462,16 @@ export interface MessageParams {
   'traffic.wrap': undefined
   'traffic.wrapAfter': { ms: string | number }
   'traffic.write': undefined
+  'tray.browser': undefined
+  'tray.dataDir': undefined
+  'tray.loading': undefined
+  'tray.noResponse': undefined
+  'tray.noWebView': undefined
+  'tray.open': undefined
+  'tray.quit': undefined
+  'tray.quitTip': undefined
+  'tray.status': { state: string | number; used: string | number; total: string | number }
+  'tray.title': undefined
   'ui.add': undefined
   'ui.address': undefined
   'ui.all': undefined
@@ -454,24 +531,36 @@ export interface MessageParams {
   'ui.version': undefined
   'ui.view': undefined
   'ui.yes': undefined
+  'update.alreadyDownloaded': undefined
   'update.auto': undefined
   'update.available': { version: string | number }
+  'update.badFile': undefined
+  'update.badManifest': undefined
   'update.badUrl': { value: string | number }
+  'update.canceled': undefined
   'update.check': undefined
+  'update.checkFailed': undefined
+  'update.checkFirst': undefined
+  'update.checking': undefined
   'update.command': undefined
   'update.current': undefined
   'update.discard': undefined
+  'update.downloadFailed': undefined
   'update.downloading': undefined
   'update.inProgress': undefined
   'update.install': { version: string | number }
   'update.installAction': undefined
+  'update.installFailed': undefined
   'update.lastCheck': undefined
   'update.latest': undefined
   'update.manifest': undefined
+  'update.noAddress': undefined
+  'update.noBuild': { platform: string | number }
   'update.notChecked': undefined
   'update.notDownloaded': undefined
   'update.notPackage': undefined
   'update.notes': undefined
+  'update.replaceFailed': { file: string | number }
   'update.restartFailed': undefined
   'update.unsupported': undefined
   'update.upToDate': undefined

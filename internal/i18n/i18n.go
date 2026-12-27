@@ -1,18 +1,14 @@
-// Package i18n 提供后端的双语（English / 正體中文）文字。
-//
-// 做法类似 gettext：代码里直接写简体中文原文，作为查表的键，catalog.go 给出英文与正體中文译文。
-// 原文本身不会显示给用户。i18n_test.go 会扫描全部调用点，缺译文时测试失败。
-//
-// 错误与状态提示用 Errorf / M 生成“惰性”文本：只记录原文和参数，到 Error() / String()
-// 时才按当前语言翻译，所以切换语言后已有的提示也会跟着变。日志在写入时翻译，之后不变。
+// Package i18n 决定本机自己显示的文字用哪种语言：托盘、小屏幕，以及给 LuCI 的现成文字。
+// 网页的语言由浏览器决定，命令行与日志用英文（R-009）。文字本身在 locales/，由 msg 包生成。
 package i18n
 
 import (
-	"fmt"
 	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"rsagent/internal/msg"
 )
 
 // Lang 是界面语言。
@@ -88,97 +84,13 @@ func OnChange(fn func(Lang)) {
 	listeners.Unlock()
 }
 
-// T 翻译原文；表里没有时原样返回。
-func T(src string) string {
-	e, ok := catalog[src]
-	if !ok {
-		return src
-	}
-	if Current() == TW {
-		return e[1]
-	}
-	return e[0]
-}
+// T 用当前语言生成一条文字。
+func T(m msg.Msg) string { return m.In(string(Current())) }
 
-// Sprintf 先翻译格式串再格式化。
-func Sprintf(src string, args ...any) string { return fmt.Sprintf(T(src), args...) }
-
-// Text 是到使用时才翻译的文字。
-type Text interface{ String() string }
-
-type msg struct {
-	src  string
-	args []any
-}
-
-func (m msg) String() string {
-	if len(m.args) == 0 {
-		return T(m.src)
-	}
-	return fmt.Sprintf(T(m.src), m.args...)
-}
-
-// M 生成惰性文字。
-func M(src string, args ...any) Text { return msg{src, args} }
-
-type raw string
-
-func (r raw) String() string { return string(r) }
-
-// Raw 包装不需要翻译的文字（如 Tailscale 后端返回的英文错误）。
-func Raw(s string) Text { return raw(s) }
-
-type errText struct{ err error }
-
-func (e errText) String() string { return e.err.Error() }
-
-// ErrText 把错误当作惰性文字使用；err 为 nil 时返回 nil。
-func ErrText(err error) Text {
+// Say 用当前语言说明一个错误，nil 为空串。
+func Say(err error) string {
 	if err == nil {
-		return nil
-	}
-	return errText{err}
-}
-
-// String 安全地取 Text 的内容，nil 为空串。
-func String(t Text) string {
-	if t == nil {
 		return ""
 	}
-	return t.String()
-}
-
-// Error 是惰性翻译的错误，支持 %w 包装。
-type Error struct {
-	src  string
-	args []any
-}
-
-// Errorf 相当于 fmt.Errorf，但格式串在 Error() 时才翻译。
-func Errorf(src string, args ...any) error { return &Error{src, args} }
-
-// New 相当于 errors.New，消息在 Error() 时才翻译。
-func New(src string) error { return &Error{src: src} }
-
-func (e *Error) Error() string {
-	if len(e.args) == 0 {
-		return T(e.src)
-	}
-	return fmt.Errorf(T(e.src), e.args...).Error()
-}
-
-func (e *Error) String() string { return e.Error() }
-
-// Unwrap 返回 %w 包装的错误，供 errors.Is / errors.As 使用。
-func (e *Error) Unwrap() []error {
-	if !strings.Contains(e.src, "%w") {
-		return nil
-	}
-	var out []error
-	for _, a := range e.args {
-		if err, ok := a.(error); ok {
-			out = append(out, err)
-		}
-	}
-	return out
+	return msg.PayloadOf(err).In(string(Current()))
 }

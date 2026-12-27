@@ -7,7 +7,8 @@ import (
 	"os/exec"
 
 	"github.com/kardianos/service"
-	"rsagent/internal/i18n"
+
+	"rsagent/internal/msg"
 )
 
 func isElevated() bool { return os.Geteuid() == 0 }
@@ -24,24 +25,24 @@ func fillStatus(st *Status, o Options) {
 func runAction(o Options, action string) error {
 	switch action {
 	case ActionLoginEnable, ActionLoginDisable:
-		return i18n.Errorf("动作 %q 仅支持 macOS", action)
+		return msg.RequestUnknownAction()
 	case ActionServiceInstall, ActionServiceRemove, ActionServiceStart, ActionServiceStop, ActionServiceRestart:
 		return serviceAction(o, action)
 	case ActionUpdateApply:
 		return updateApplyAndRestartService(o)
 	case ActionTaskInstall, ActionTaskRemove, ActionFirewallAdd, ActionFirewallRemove, ActionWebView2Install:
-		return i18n.Errorf("动作 %q 仅支持 Windows", action)
+		return msg.RequestUnknownAction()
 	}
-	return i18n.Errorf("未知动作 %q", action)
+	return msg.RequestUnknownAction()
 }
 
 func elevateAndWait(Options, string) error {
-	return i18n.New("需要 root 权限：请用 sudo 运行 rsagent deploy <action>")
+	return msg.RequestNeedsRoot()
 }
 
 func spawnDetached(o Options, action string, elevate bool) error {
 	if elevate {
-		return i18n.Errorf("需要 root 权限：请用 sudo 运行 rsagent deploy %s", action)
+		return msg.RequestNeedsRoot()
 	}
 	args := []string{"deploy", action, "--data-dir", o.DataDir}
 	if o.Listen != "" {

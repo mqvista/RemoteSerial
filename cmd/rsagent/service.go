@@ -15,7 +15,7 @@ import (
 	"rsagent/internal/app"
 	"rsagent/internal/config"
 	"rsagent/internal/deploy"
-	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"rsagent/internal/platform"
 	"rsagent/internal/update"
 )
@@ -116,16 +116,8 @@ func (c *cli) deploy(action string) error {
 	if action == "status" {
 		return printJSON(deploy.GetStatus(dopts))
 	}
-	// 结果会显示在界面上，按配置的语言写；命令行输出仍是英文。
-	i18n.SetLang(i18n.Resolve(config.PeekLanguage(config.ResolvePaths(c.o.DataDir).ConfigFile)))
-	res := deploy.Result{Action: action, OK: true, Message: i18n.T("完成"), Time: time.Now()}
 	runErr := deploy.Run(dopts, action)
-	if runErr != nil {
-		res.OK = false
-		res.Message = runErr.Error()
-	}
-	_ = deploy.WriteResult(dopts.DataDir, res)
-	i18n.SetLang(i18n.EN)
+	_ = deploy.WriteResult(dopts.DataDir, deploy.Result{Action: action, OK: runErr == nil, Problem: msg.ProblemOf(runErr), Time: time.Now()})
 	if runErr != nil {
 		return fmt.Errorf("%s: %v", action, runErr)
 	}

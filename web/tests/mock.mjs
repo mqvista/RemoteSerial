@@ -17,7 +17,7 @@ const serial = (id, name, port, params, more = {}) => ({
 const bridges = [
   serial('b1', 'Main board console', 'COM3', '115200 8N1', { tcpPort: 2217, localPort: 2217, state: 'Connected', client: 'service-laptop', clientKind: 'tailnet', clientSince: ago(7500), fromDevice: 4404019, toDevice: 317440, rateFromDevice: 11571, rateToDevice: 410, viewers: 1 }),
   serial('b2', 'Inverter', 'COM7', '9600 8E1', { tcpPort: 2219 }),
-  serial('b3', 'Barcode scanner', 'COM9', '9600 8N1', { tcpPort: 2220, state: 'WaitingDevice', deviceOpen: false, lastError: 'COM9: The system cannot find the file specified.' }),
+  serial('b3', 'Barcode scanner', 'COM9', '9600 8N1', { tcpPort: 2220, state: 'WaitingDevice', deviceOpen: false, problem: { code: 'serial.portMissing' } }),
   serial('b4', 'A very long device name that has to be cut off somewhere', '/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0', '1500000 8N1', { tcpPort: 2221, state: 'Connected', client: 'engineering-workstation-with-a-long-name', clientKind: 'remote', clientSince: ago(95), fromDevice: 1 << 20, toDevice: 2048, rateFromDevice: 130000, rateToDevice: 90 }),
 ]
 const device = (id, name, port, params, more) => ({ kind: 'serial', id, name, port, params, ...more })

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,7 +14,7 @@ import (
 
 	"golang.org/x/oauth2/clientcredentials"
 
-	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 )
 
 // resolveOAuthKey 把 OAuth client secret（tskey-client-…[?ephemeral=…&preauthorized=…&baseURL=…]）
@@ -26,7 +27,7 @@ func resolveOAuthKey(ctx context.Context, key string, tags []string) (string, er
 		return key, nil
 	}
 	if len(tags) == 0 {
-		return "", i18n.New("使用 OAuth client secret 登录必须指定 tag，例如 tag:serial-agent")
+		return "", msg.TailscaleTagRequired()
 	}
 	secret, named, _ := strings.Cut(key, "?")
 	attrs, err := url.ParseQuery(named)
@@ -68,18 +69,18 @@ func resolveOAuthKey(ctx context.Context, key string, tags []string) (string, er
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := cc.Client(ctx).Do(req)
 	if err != nil {
-		return "", i18n.Errorf("用 OAuth client secret 换取 auth key 失败: %w", err)
+		return "", msg.TailscaleLoginFailed().With(err)
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	if resp.StatusCode != http.StatusOK {
-		return "", i18n.Errorf("用 OAuth client secret 换取 auth key 失败: %w", fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(data))))
+		return "", msg.TailscaleLoginFailed().With(fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(data))))
 	}
 	var out struct {
 		Key string `json:"key"`
 	}
 	if err := json.Unmarshal(data, &out); err != nil || out.Key == "" {
-		return "", i18n.New("Tailscale API 没有返回 auth key")
+		return "", errors.New("the Tailscale API did not return an auth key")
 	}
 	return out.Key, nil
 }

@@ -10,7 +10,7 @@ import (
 )
 
 // errorBody 是接口的错误。显示的一端按 code 与 args 生成文字（R-009）；error 是同样内容的现成文字，
-// 供还没有换到 locales/ 的 LuCI 与旧页面使用。
+// 供还没有换到 locales/ 的 LuCI 使用。
 type errorBody struct {
 	Error string `json:"error"`
 	msg.Payload
@@ -19,15 +19,7 @@ type errorBody struct {
 
 // bodyOf 把错误转成接口的错误。没有对应消息的错误只有原始报错。
 func bodyOf(err error) errorBody {
-	p := msg.PayloadOf(err)
-	text := p.Detail
-	if p.Code != "" {
-		text = p.In(string(i18n.Current()))
-		if p.Detail != "" {
-			text += ": " + p.Detail
-		}
-	}
-	return errorBody{Error: text, Payload: p}
+	return errorBody{Error: i18n.Say(err), Payload: msg.PayloadOf(err)}
 }
 
 // httpError 是指定了状态码的错误。

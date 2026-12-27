@@ -14,7 +14,7 @@ import { api } from '@/api'
 import { refresh, status } from '@/stores/status'
 import { bridgeName, bridgePort, clientVia, serialUse, useText } from '@/stores/devices'
 import { formatRate, listText, sinceText } from '@/utils/format'
-import { m } from '@/i18n/msg'
+import { m, payloadText } from '@/i18n/msg'
 
 const props = defineProps<{ id: string; tab?: string }>()
 const router = useRouter()
@@ -41,7 +41,7 @@ const line = computed(() => {
     rates: use === 'used' ? [`${m('serial.rx')} ${formatRate(b.rateFromDevice)}`, `${m('serial.tx')} ${formatRate(b.rateToDevice)}`] : [],
     right: useText(b),
     rightSub: sinceText(b.clientSince),
-    problem: b.enabled ? b.lastError : '',
+    problem: b.enabled && b.problem ? payloadText(b.problem) : '',
   }
 })
 
@@ -53,7 +53,7 @@ async function act(action: 'start' | 'stop' | 'kick', label: string) {
   busy.value = true
   try {
     const r = await api.bridgeAction(b.id, action)
-    if (r.warning) toast.warn(r.warning)
+    if (r.problem) toast.warn(payloadText(r.problem))
     await refresh()
   } catch (e) {
     toast.fail(e)

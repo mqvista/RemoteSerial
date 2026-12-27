@@ -12,7 +12,7 @@ import type { UpdateStatus } from '@/api'
 import { status } from '@/stores/status'
 import { formatBytes, formatWhen, listText } from '@/utils/format'
 import { expectRestart } from './deploy'
-import { m } from '@/i18n/msg'
+import { m, payloadText } from '@/i18n/msg'
 
 const autoCheck = defineModel<boolean>('autoCheck')
 const url = defineModel<string>('url')
@@ -57,8 +57,9 @@ async function apply() {
   const v = ready.value?.version ?? ''
   if (!(await confirm(m('update.install', { version: v }), m('deploy.interrupts'), m('update.installAction'), false))) return
   await run(async () => {
-    await api.updateApply()
-    expectRestart(true, 90000)
+    const r = await api.updateApply()
+    if (r.restarting === false) toast.warn(m('settings.restartNeeded'))
+    else expectRestart(true, 90000)
   })
 }
 </script>
@@ -81,7 +82,7 @@ async function apply() {
       </template>
     </Field>
     <Field :label="m('update.lastCheck')">
-      <span v-if="upd?.error" class="err">{{ upd.error }}</span>
+      <span v-if="upd?.problem" class="err">{{ payloadText(upd.problem) }}</span>
       <span v-else>{{ formatWhen(upd?.lastCheck) || '–' }}</span>
     </Field>
     <Field v-if="upd?.available && upd.latest?.notes" :label="m('update.notes')"><pre tabindex="0">{{ upd.latest.notes }}</pre></Field>

@@ -3,13 +3,14 @@
 package update
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
 
-	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 )
 
 // macOS 发布的是整个 .app 的 zip：替换整个包才能保持包签名完整。
@@ -34,12 +35,12 @@ func extractApp(zip, parent string) (tmp, app string, err error) {
 	}
 	if out, err := exec.Command("ditto", "-x", "-k", zip, tmp).CombinedOutput(); err != nil {
 		os.RemoveAll(tmp)
-		return "", "", i18n.Errorf("解压更新包失败: %s", strings.TrimSpace(string(out)))
+		return "", "", fmt.Errorf("failed to extract the update package: %s", strings.TrimSpace(string(out)))
 	}
 	matches, _ := filepath.Glob(filepath.Join(tmp, "*.app"))
 	if len(matches) == 0 {
 		os.RemoveAll(tmp)
-		return "", "", i18n.New("更新包里没有 .app")
+		return "", "", msg.UpdateBadFile()
 	}
 	return tmp, matches[0], nil
 }
@@ -86,11 +87,11 @@ func ReplaceBundle(bundle, zip string) error {
 	old := bundle + ".old"
 	_ = os.RemoveAll(old)
 	if err := os.Rename(bundle, old); err != nil {
-		return i18n.Errorf("改名旧程序: %w", err)
+		return fmt.Errorf("rename the old program: %w", err)
 	}
 	if err := os.Rename(app, bundle); err != nil {
 		_ = os.Rename(old, bundle)
-		return i18n.Errorf("写入新程序: %w", err)
+		return fmt.Errorf("write the new program: %w", err)
 	}
 	return nil
 }

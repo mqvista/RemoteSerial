@@ -2,7 +2,9 @@
 
 package update
 
-import "rsagent/internal/i18n"
+import (
+	"errors"
+)
 
 var downloadSuffix = exeSuffix()
 
@@ -12,6 +14,8 @@ func BundleOf(string) string { return "" }
 func pendingBinary(_ string, p Pending) (string, error) { return p.File, nil }
 
 // ReplaceBundle 只在 macOS 上有意义。
-func ReplaceBundle(string, string) error { return i18n.New("仅 macOS 支持替换 .app") }
+func ReplaceBundle(string, string) error {
+	return errors.New("replacing an .app is only supported on macOS")
+}
 
 func cleanupOldBundle(string) {}

@@ -7,10 +7,10 @@ package secret
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 
 	"rsagent/internal/fsutil"
-	"rsagent/internal/i18n"
 )
 
 // Read 读出 Write 保存的内容；文件不存在时返回 os.ErrNotExist。
@@ -21,7 +21,7 @@ func Read(path string) ([]byte, error) {
 	}
 	plain, err := unprotect(data)
 	if err != nil {
-		return nil, i18n.Errorf("解密 %s: %w", path, err)
+		return nil, fmt.Errorf("decrypt %s: %w", path, err)
 	}
 	return plain, nil
 }
@@ -30,7 +30,7 @@ func Read(path string) ([]byte, error) {
 func Write(path string, plain []byte) error {
 	data, err := protect(plain)
 	if err != nil {
-		return i18n.Errorf("加密 %s: %w", path, err)
+		return fmt.Errorf("encrypt %s: %w", path, err)
 	}
 	return fsutil.WriteFile(path, data, 0o600, 0o700)
 }
@@ -45,7 +45,7 @@ func ReadJSON(path string, v any) error {
 		return err
 	}
 	if err := json.Unmarshal(data, v); err != nil {
-		return i18n.Errorf("解析 %s: %w", path, err)
+		return fmt.Errorf("parse %s: %w", path, err)
 	}
 	return nil
 }

@@ -17,6 +17,7 @@ import (
 	"rsagent/internal/buildinfo"
 	"rsagent/internal/config"
 	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"rsagent/internal/tsnode"
 )
 
@@ -46,19 +47,19 @@ type ScreenStatus struct {
 func screenState(s tsnode.State) string {
 	switch s {
 	case tsnode.StateRunning:
-		return i18n.T("在线")
+		return i18n.T(msg.ScreenOnline())
 	case tsnode.StateNeedsLogin, tsnode.StateNotConfigured:
-		return i18n.T("需登录")
+		return i18n.T(msg.ScreenLogin())
 	case tsnode.StateNeedsMachineAuth:
-		return i18n.T("待批准")
+		return i18n.T(msg.ScreenApprove())
 	case tsnode.StateStarting:
-		return i18n.T("连接中")
+		return i18n.T(msg.ScreenConnecting())
 	case tsnode.StateNotInstalled:
-		return i18n.T("未安装 TS")
+		return i18n.T(msg.ScreenMissing())
 	case tsnode.StateError:
-		return i18n.T("出错")
+		return i18n.T(msg.ScreenError())
 	}
-	return i18n.T("离线")
+	return i18n.T(msg.ScreenOffline())
 }
 
 // formatRate 换算成 B/s、KB/s、MB/s（1 KB = 1024 B）。到 1000 就换下一级单位，
@@ -112,12 +113,12 @@ func buildScreenStatus(cfg *config.Config, snap tsnode.Snapshot, bridges []bridg
 		Version: buildinfo.Version,
 		Updated: now.Format("15:04:05"),
 
-		LblState:   i18n.T("状态："),
-		LblBridges: i18n.T("桥接："),
-		LblClient:  i18n.T("客户端："),
-		LblRx:      i18n.T("接收："),
-		LblTx:      i18n.T("发送："),
-		LblConsole: i18n.T("管理端口："),
+		LblState:   i18n.T(msg.ScreenState()),
+		LblBridges: i18n.T(msg.ScreenBridges()),
+		LblClient:  i18n.T(msg.ScreenClient()),
+		LblRx:      i18n.T(msg.ScreenRx()),
+		LblTx:      i18n.T(msg.ScreenTx()),
+		LblConsole: i18n.T(msg.ScreenConsole()),
 	}
 }
 

@@ -23,7 +23,7 @@ type proxyCtl struct {
 
 	mu      sync.Mutex
 	want    *url.URL // 系统 tailscaled 应使用的代理，nil 表示不用
-	sysErr  string
+	sysErr  error
 	syncing sync.Mutex
 }
 
@@ -111,11 +111,7 @@ func (c *proxyCtl) syncSystem() error {
 	c.mu.Unlock()
 	changed, err := systs.SyncProxy(c.ctx, io.Discard, want)
 	c.mu.Lock()
-	if err != nil {
-		c.sysErr = err.Error()
-	} else {
-		c.sysErr = ""
-	}
+	c.sysErr = err
 	c.mu.Unlock()
 	if err != nil {
 		c.log.Warn("failed to set the proxy for the system tailscale", "err", err)
@@ -133,9 +129,9 @@ func (c *proxyCtl) syncSystem() error {
 }
 
 // SystemState 报告系统 tailscaled 的代理设置是否已写入服务脚本，以及最近一次的错误。
-func (c *proxyCtl) SystemState() (managed, hooked bool, errText string) {
+func (c *proxyCtl) SystemState() (managed, hooked bool, err error) {
 	if !c.manageSystem() {
-		return false, false, ""
+		return false, false, nil
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()

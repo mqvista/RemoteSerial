@@ -20,8 +20,8 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"log/slog"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,6 +34,7 @@ import (
 
 	"rsagent/internal/deploy"
 	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 )
 
 //go:embed icon_tray.png
@@ -125,7 +126,7 @@ func goShellDeploy(id C.int, action *C.char) {
 	go func() {
 		res := deploy.Result{Action: a, Time: time.Now()}
 		if s == nil || !nativeDeployActions[a] {
-			res.Message = i18n.T("未知动作")
+			res.Problem = msg.ProblemOf(msg.RequestUnknownAction())
 		} else {
 			exe, _ := os.Executable()
 			if p, err := filepath.EvalSymlinks(exe); err == nil {
@@ -153,7 +154,7 @@ func goShellQuit() {
 // Run 必须在主 goroutine 调用（systray 的 init 已把它锁在主线程），阻塞到退出。
 func (s *Shell) Run(ctx context.Context) error {
 	if C.pthread_main_np() == 0 {
-		return i18n.New("桌面壳必须在主线程运行")
+		return errors.New("the desktop shell must run on the main thread")
 	}
 	current.Lock()
 	current.s = s
@@ -235,15 +236,15 @@ func (s *Shell) applyTrayLabels() {
 	if it == nil {
 		return
 	}
-	systray.SetTooltip(i18n.T("rsagent 远程串口"))
-	it.open.SetTitle(i18n.T("打开控制台"))
-	it.open.SetTooltip(i18n.T("打开管理界面窗口"))
-	it.status.SetTitle(i18n.T("状态：读取中…"))
-	it.browser.SetTitle(i18n.T("在浏览器中打开"))
-	it.browser.SetTooltip(i18n.T("用系统浏览器打开管理界面"))
-	it.data.SetTitle(i18n.T("打开数据目录"))
-	it.quit.SetTitle(i18n.T("退出"))
-	it.quit.SetTooltip(i18n.T("退出菜单栏图标与窗口；以服务方式运行的 core 不受影响"))
+	systray.SetTooltip(i18n.T(msg.TrayTitle()))
+	it.open.SetTitle(i18n.T(msg.TrayOpen()))
+	it.open.SetTooltip(i18n.T(msg.TrayOpen()))
+	it.status.SetTitle(i18n.T(msg.TrayLoading()))
+	it.browser.SetTitle(i18n.T(msg.TrayBrowser()))
+	it.browser.SetTooltip(i18n.T(msg.TrayBrowser()))
+	it.data.SetTitle(i18n.T(msg.TrayDataDir()))
+	it.quit.SetTitle(i18n.T(msg.TrayQuit()))
+	it.quit.SetTooltip(i18n.T(msg.TrayQuitTip()))
 	select {
 	case s.poke <- struct{}{}:
 	default:
@@ -253,67 +254,23 @@ func (s *Shell) applyTrayLabels() {
 // setNativeLabels 把窗口标题与应用菜单的文字交给 Objective-C 侧，按顺序用 \x1f 分隔。
 func setNativeLabels() {
 	labels := []string{
-		i18n.T("rsagent 远程串口"),
-		i18n.T("隐藏 rsagent"), i18n.T("退出 rsagent"),
-		i18n.T("编辑"), i18n.T("撤销"), i18n.T("重做"), i18n.T("剪切"), i18n.T("拷贝"), i18n.T("粘贴"), i18n.T("全选"),
-		i18n.T("显示"), i18n.T("重新载入"),
-		i18n.T("窗口"), i18n.T("最小化"), i18n.T("关闭窗口"),
-		i18n.T("确定"), i18n.T("取消"),
+		i18n.T(msg.TrayTitle()),
+		i18n.T(msg.MenuHide()), i18n.T(msg.MenuQuit()),
+		i18n.T(msg.MenuEdit()), i18n.T(msg.MenuUndo()), i18n.T(msg.MenuRedo()), i18n.T(msg.MenuCut()), i18n.T(msg.MenuCopy()), i18n.T(msg.MenuPaste()), i18n.T(msg.MenuSelectAll()),
+		i18n.T(msg.MenuView()), i18n.T(msg.MenuReload()),
+		i18n.T(msg.MenuWindow()), i18n.T(msg.MenuMinimize()), i18n.T(msg.MenuClose()),
+		i18n.T(msg.MenuOk()), i18n.T(msg.UiCancel()),
 	}
 	cs := C.CString(strings.Join(labels, "\x1f"))
 	defer C.free(unsafe.Pointer(cs))
 	C.rsSetLabels(cs)
 }
 
-type statusLite struct {
-	Language  string `json:"language"`
-	Mode      string `json:"mode"`
-	Tailscale struct {
-		State string `json:"state"`
-		IP    string `json:"ip"`
-	} `json:"tailscale"`
-	Bridges []struct {
-		State string `json:"state"`
-	} `json:"bridges"`
-}
-
 func (s *Shell) statusLoop(item *systray.MenuItem) {
-	client := &http.Client{Timeout: 3 * time.Second}
 	tick := time.NewTicker(5 * time.Second)
 	defer tick.Stop()
 	for {
-		title := i18n.T("状态：core 未响应")
-		if resp, err := client.Get(s.baseURL + "api/status"); err == nil {
-			var st statusLite
-			if json.NewDecoder(resp.Body).Decode(&st) == nil {
-				// core 可能在另一个进程（服务模式），跟随它的语言
-				if l := i18n.Normalize(st.Language); l != "" && l != i18n.Current() {
-					i18n.SetLang(l)
-				}
-				connected := 0
-				for _, b := range st.Bridges {
-					if b.State == "Connected" {
-						connected++
-					}
-				}
-				ts := map[string]string{
-					"NotConfigured": i18n.T("未登录"), "Starting": i18n.T("连接中"), "NeedsLogin": i18n.T("需要登录"),
-					"NeedsMachineAuth": i18n.T("等待批准"), "Running": i18n.T("在线"), "Stopped": i18n.T("已停止"), "Error": i18n.T("错误"),
-				}[st.Tailscale.State]
-				if ts == "" {
-					ts = st.Tailscale.State
-				}
-				if st.Tailscale.IP != "" {
-					ts += " " + st.Tailscale.IP
-				}
-				mode := map[string]string{"standalone": i18n.T("单进程"), "service": i18n.T("服务")}[st.Mode]
-				if mode == "" {
-					mode = st.Mode
-				}
-				title = i18n.Sprintf("[%s] Tailscale %s · 桥接 %d/%d 已连接", mode, ts, connected, len(st.Bridges))
-			}
-			resp.Body.Close()
-		}
+		title := statusTitle(s.baseURL)
 		s.mu.Lock()
 		changed := title != s.statusTitle
 		s.statusTitle = title

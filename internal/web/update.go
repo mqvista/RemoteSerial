@@ -3,11 +3,11 @@ package web
 import (
 	"context"
 	"net/http"
-	"rsagent/internal/i18n"
-	"rsagent/internal/msg"
 	"time"
 
 	"rsagent/internal/deploy"
+	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 )
 
 // GET /api/update/status
@@ -86,8 +86,7 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 		}
 		s.deps.Log.Info("applying update", "version", st.Downloaded.Version, "manager", st.PackageManager, "by", requesterLabel(r))
 		writeJSON(w, http.StatusAccepted, map[string]any{
-			"result": deploy.Result{Action: deploy.ActionUpdateApply, OK: true, Time: time.Now(),
-				Message: i18n.Sprintf("正在用 %s 安装新版本，rsagent 会自动重新启动，界面稍后自动恢复。", st.PackageManager)},
+			"result": deploy.Result{Action: deploy.ActionUpdateApply, OK: true, Time: time.Now()},
 		})
 		return
 	}
@@ -121,28 +120,24 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusAccepted, map[string]any{
-			"result": deploy.Result{Action: deploy.ActionUpdateApply, OK: true, Time: time.Now(),
-				Message: i18n.T("程序已替换，服务将在几秒内重启到新版本。远端托盘程序会自动跟随更新并重启，界面稍后自动恢复。")},
+			"result": deploy.Result{Action: deploy.ActionUpdateApply, OK: true, Time: time.Now()},
 		})
 		return
 	}
 
 	res := deploy.Execute(opts, deploy.ActionUpdateApply)
 	if !res.OK {
-		s.deps.Log.Warn("applying the update failed", "msg", res.Message)
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": res.Message, "result": res})
+		s.deps.Log.Warn("applying the update failed", "err", res.Problem.In("en"))
+		writeJSON(w, http.StatusBadRequest, errorBody{Error: res.Problem.In(string(i18n.Current())), Payload: *res.Problem})
 		return
 	}
 	if s.deps.Restart != nil {
-		res.Message = i18n.T("程序已替换，2 秒后自动重启到新版本，界面稍后自动恢复。")
 		go func() {
 			time.Sleep(2 * time.Second)
 			s.deps.Restart()
 		}()
-	} else {
-		res.Message = i18n.T("程序已替换，请重新启动 rsagent。")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"result": res})
+	writeJSON(w, http.StatusOK, map[string]any{"result": res, "restarting": s.deps.Restart != nil})
 }
 
 // POST /api/ui/quit：退出本进程（托盘与本进程内的 core）。只接受本机来源，供安装程序和命令行使用。

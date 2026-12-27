@@ -16,7 +16,7 @@ export interface TailscaleSnapshot {
   advertiseTags?: string[]
   homeRelay?: string
   authURL?: string
-  message?: string
+  problem?: MsgPayload // 最近一次错误，或需要用户做的事
   since: string
   backend: 'embedded' | 'system'
   system?: SystemTailscale
@@ -64,7 +64,7 @@ export interface SystemJob {
   action?: SystemAction
   running: boolean
   ok: boolean
-  error?: string
+  problem?: MsgPayload
   log: string
   started?: string
   finished?: string
@@ -116,7 +116,7 @@ export interface BridgeStatus {
   toDevice: number
   rateFromDevice?: number // 最近一秒的速率（字节/秒）
   rateToDevice?: number
-  lastError?: string
+  problem?: MsgPayload
 }
 
 export interface PortMatch {
@@ -177,7 +177,7 @@ export interface Status {
   tailscale: TailscaleSnapshot
   webPort: number
   bridges: BridgeStatus[]
-  update: { available: boolean; latest?: string; downloaded?: string; error?: string }
+  update: { available: boolean; latest?: string; downloaded?: string }
   access?: AccessStatus // 不可用时没有
   remotes: RemoteStatus[]
 }
@@ -380,7 +380,7 @@ export interface UpdateStatus {
   received: number
   total: number
   downloaded?: UpdatePending
-  error?: string
+  problem?: MsgPayload
   packageManager?: string // OpenWrt 上由套件管理器安装时为 opkg | apk，不在程序内替换
   upgradeCommand?: string
   installing?: boolean
@@ -393,7 +393,7 @@ export interface ProxyInfo {
   backend: string
   system: boolean // Tailscale 代理写在系统 tailscaled 的服务脚本里（OpenWrt）
   systemHooked: boolean
-  systemError?: string
+  systemProblem?: MsgPayload
   packageHttpOnly: boolean
 }
 
@@ -437,7 +437,7 @@ export interface DeployStatus {
 export interface DeployResult {
   action: string
   ok: boolean
-  message: string
+  problem?: MsgPayload
   time: string
 }
 
@@ -463,5 +463,5 @@ export interface ConsoleInfo {
   webPort: number
   passwordSet: boolean
   live: boolean
-  warning?: string
+  problem?: MsgPayload // 已保存，但有一步没有做成
 }

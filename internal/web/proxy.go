@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"rsagent/internal/config"
+	"rsagent/internal/i18n"
 	"rsagent/internal/msg"
 	"rsagent/internal/netproxy"
 	"rsagent/internal/platform"
@@ -16,7 +17,7 @@ type ProxyControl interface {
 	// Apply 套用新设置（配置已保存）。需要重启或重新连线 Tailscale 时在背景进行。
 	Apply(old, p config.Proxy)
 	// SystemState 报告是否由 rsagent 管理系统 tailscaled 的代理、服务脚本是否已带上代理设置、最近的错误。
-	SystemState() (managed, hooked bool, errText string)
+	SystemState() (managed, hooked bool, err error)
 }
 
 type proxyInfo struct {
@@ -25,9 +26,10 @@ type proxyInfo struct {
 	Tailscale bool   `json:"tailscale"`
 	Backend   string `json:"backend"` // embedded | system
 	// System 为真表示 Tailscale 代理写在系统 tailscaled 的服务脚本里（OpenWrt）
-	System       bool   `json:"system"`
-	SystemHooked bool   `json:"systemHooked"`
-	SystemError  string `json:"systemError,omitempty"`
+	System        bool         `json:"system"`
+	SystemHooked  bool         `json:"systemHooked"`
+	SystemProblem *msg.Payload `json:"systemProblem,omitempty"`
+	SystemError   string       `json:"systemError,omitempty"` // 与 SystemProblem 相同，现成的文字，供 LuCI 使用
 	// PackageHTTPOnly 为真表示更新会用 SOCKS5 代理，但套件管理器（opkg、apk）只支持 HTTP 代理
 	PackageHTTPOnly bool `json:"packageHttpOnly"`
 }
@@ -39,7 +41,9 @@ func (s *Server) proxyInfo() proxyInfo {
 		info.Backend = config.BackendSystem
 	}
 	if s.deps.Proxy != nil {
-		info.System, info.SystemHooked, info.SystemError = s.deps.Proxy.SystemState()
+		var err error
+		info.System, info.SystemHooked, err = s.deps.Proxy.SystemState()
+		info.SystemError, info.SystemProblem = i18n.Say(err), msg.ProblemOf(err)
 	}
 	if p.Update && platform.OpenWrt() {
 		if u, err := config.ParseProxyURL(p.URL); err == nil && !netproxy.IsHTTP(u) {

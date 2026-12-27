@@ -3,11 +3,12 @@ package web
 import (
 	"encoding/json"
 	"net/http"
-	"rsagent/internal/msg"
 	"strings"
 
 	"rsagent/internal/bridge"
 	"rsagent/internal/config"
+	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 )
 
 // GET /api/serial/ports
@@ -138,7 +139,7 @@ func (s *Server) handleBridgeAction(w http.ResponseWriter, r *http.Request) {
 	}
 	resp := map[string]any{"bridges": s.bridgeViews()}
 	if err != nil {
-		resp["warning"] = err.Error()
+		resp["warning"], resp["problem"] = i18n.Say(err), msg.ProblemOf(err)
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

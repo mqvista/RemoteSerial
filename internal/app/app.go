@@ -3,16 +3,17 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"os"
-	"rsagent/internal/i18n"
-	"rsagent/internal/netproxy"
 	"time"
 
 	"rsagent/internal/bridge"
 	"rsagent/internal/buildinfo"
 	"rsagent/internal/config"
+	"rsagent/internal/i18n"
 	"rsagent/internal/logging"
+	"rsagent/internal/netproxy"
 	"rsagent/internal/platform"
 	"rsagent/internal/remote"
 	"rsagent/internal/tsnode"
@@ -55,7 +56,7 @@ func Run(ctx context.Context, o Options) error {
 	}
 	paths := config.ResolvePaths(o.DataDir)
 	if err := paths.Ensure(); err != nil {
-		return i18n.Errorf("创建数据目录 %s: %w", paths.DataDir, err)
+		return fmt.Errorf("create data directory %s: %w", paths.DataDir, err)
 	}
 
 	cfg, created, err := config.Load(paths.ConfigFile)
@@ -213,7 +214,7 @@ func Run(ctx context.Context, o Options) error {
 	if err != nil {
 		bridges.StopAll()
 		_ = node.Stop()
-		return i18n.Errorf("监听 %s: %w", bind, err)
+		return fmt.Errorf("listen on %s: %w", bind, err)
 	}
 	lg.Info("local admin UI listening", "url", "http://"+cfg.Listen+"/", "lan", cfg.Access.LAN)
 	con.startLocal(ln, bind)

@@ -102,7 +102,7 @@ func (c *cli) update(checkOnly, force bool, manifest string) error {
 	}
 	res := deploy.Execute(dopts, deploy.ActionUpdateApply)
 	if !res.OK {
-		return fmt.Errorf("applying the update failed: %s", res.Message)
+		return fmt.Errorf("applying the update failed: %s", res.Problem.In("en"))
 	}
 	listen := cfg.Listen
 	if c.o.Listen != "" {

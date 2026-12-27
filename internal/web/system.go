@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"rsagent/internal/config"
+	"rsagent/internal/i18n"
 	"rsagent/internal/link"
 	"rsagent/internal/msg"
 	"rsagent/internal/systs"
@@ -17,13 +18,14 @@ import (
 // sysJob 是一次在后台执行的系统 tailscale 操作（安装、启动、配置防火墙），输出供界面轮询显示。
 type sysJob struct {
 	mu       sync.Mutex
-	Action   string    `json:"action"`
-	Running  bool      `json:"running"`
-	OK       bool      `json:"ok"`
-	Error    string    `json:"error,omitempty"`
-	Log      string    `json:"log"`
-	Started  time.Time `json:"started,omitzero"`
-	Finished time.Time `json:"finished,omitzero"`
+	Action   string       `json:"action"`
+	Running  bool         `json:"running"`
+	OK       bool         `json:"ok"`
+	Problem  *msg.Payload `json:"problem,omitempty"`
+	Error    string       `json:"error,omitempty"` // 与 Problem 相同，现成的文字，供 LuCI 使用
+	Log      string       `json:"log"`
+	Started  time.Time    `json:"started,omitzero"`
+	Finished time.Time    `json:"finished,omitzero"`
 }
 
 const sysJobLogLimit = 64 << 10
@@ -42,7 +44,7 @@ func (j *sysJob) Write(p []byte) (int, error) {
 func (j *sysJob) snapshot() sysJob {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	return sysJob{Action: j.Action, Running: j.Running, OK: j.OK, Error: j.Error, Log: j.Log, Started: j.Started, Finished: j.Finished}
+	return sysJob{Action: j.Action, Running: j.Running, OK: j.OK, Error: j.Error, Problem: j.Problem, Log: j.Log, Started: j.Started, Finished: j.Finished}
 }
 
 var sysActions = map[string]func(context.Context, *sysJob) error{
@@ -86,7 +88,7 @@ func (s *Server) handleSystemAction(w http.ResponseWriter, r *http.Request) {
 		job.Finished = time.Now()
 		job.OK = err == nil
 		if err != nil {
-			job.Error = err.Error()
+			job.Error, job.Problem = i18n.Say(err), msg.ProblemOf(err)
 		}
 		job.mu.Unlock()
 		if err != nil {

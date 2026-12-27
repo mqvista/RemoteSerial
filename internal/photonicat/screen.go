@@ -19,8 +19,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"rsagent/internal/i18n"
 )
 
 const (
@@ -76,11 +74,11 @@ func fetchAPI(path string) (map[string]any, error) {
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return nil, i18n.Errorf("无法连接屏幕程序（%s 是否在运行？）: %w", InitScript, err)
+		return nil, fmt.Errorf("cannot reach the screen program (is %s running?): %w", InitScript, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, i18n.Errorf("屏幕程序返回 HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf("the screen program returned HTTP %d", resp.StatusCode)
 	}
 	var m map[string]any
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&m); err != nil {
@@ -102,7 +100,7 @@ func readUser() (map[string]any, error) {
 		return m, nil
 	}
 	if err := json.Unmarshal(data, &m); err != nil {
-		return nil, i18n.Errorf("屏幕用户配置不是有效的 JSON: %w", err)
+		return nil, fmt.Errorf("the screen user config is not valid JSON: %w", err)
 	}
 	return m, nil
 }
@@ -278,7 +276,7 @@ func notOurs(s map[string]any) bool { return s["name"] != SourceName }
 // Install 在屏幕上加入（或更新）RemoteSerial 页与数据来源，并重启屏幕程序。
 func Install(out io.Writer) error {
 	if !Available() {
-		return i18n.Errorf("这台设备没有 Photonicat 屏幕程序（%s）", InitScript)
+		return fmt.Errorf("this device has no Photonicat screen program (%s)", InitScript)
 	}
 	merged, err := fetch("go_get_config.json")
 	if err != nil {
@@ -297,7 +295,7 @@ func Install(out io.Writer) error {
 	mEl, uEl := pages(merged), userPages(user)
 	n := pageCount(mEl)
 	if idx := findOurPage(mEl); idx >= 0 {
-		fmt.Fprintf(out, "==> %s\n", i18n.Sprintf("更新屏幕第 %d 页（RemoteSerial）", idx+1))
+		fmt.Fprintf(out, "==> %s\n", fmt.Sprintf("Updating screen page %d (RemoteSerial)", idx+1))
 		uEl[pageKey(idx)] = Page()
 	} else {
 		at := n
@@ -308,16 +306,16 @@ func Install(out io.Writer) error {
 			uEl[pageKey(i+1)] = mEl[pageKey(i)]
 		}
 		uEl[pageKey(at)] = Page()
-		fmt.Fprintf(out, "==> %s\n", i18n.Sprintf("在屏幕第 %d 页加入 RemoteSerial", at+1))
+		fmt.Fprintf(out, "==> %s\n", fmt.Sprintf("Adding RemoteSerial as screen page %d", at+1))
 	}
 	prune(uEl, pages(def))
 	setSources(user, merged, notOurs, Source())
 	if err := writeUser(user); err != nil {
-		return i18n.Errorf("写入屏幕配置失败: %w", err)
+		return fmt.Errorf("failed to write the screen config: %w", err)
 	}
-	fmt.Fprintf(out, "==> %s\n", i18n.T("重启屏幕程序"))
+	fmt.Fprintf(out, "==> %s\n", "Restarting the screen program")
 	if err := restart(); err != nil {
-		return i18n.Errorf("重启屏幕程序失败: %w", err)
+		return fmt.Errorf("failed to restart the screen program: %w", err)
 	}
 	return nil
 }
@@ -347,7 +345,7 @@ func Remove(out io.Writer) error {
 			uEl[pageKey(i)] = mEl[pageKey(i+1)]
 		}
 		delete(uEl, pageKey(n-1))
-		fmt.Fprintf(out, "==> %s\n", i18n.Sprintf("从屏幕移除第 %d 页（RemoteSerial）", idx+1))
+		fmt.Fprintf(out, "==> %s\n", fmt.Sprintf("Removing screen page %d (RemoteSerial)", idx+1))
 		changed = true
 	}
 	prune(uEl, pages(def))
@@ -359,11 +357,11 @@ func Remove(out io.Writer) error {
 		return nil
 	}
 	if err := writeUser(user); err != nil {
-		return i18n.Errorf("写入屏幕配置失败: %w", err)
+		return fmt.Errorf("failed to write the screen config: %w", err)
 	}
-	fmt.Fprintf(out, "==> %s\n", i18n.T("重启屏幕程序"))
+	fmt.Fprintf(out, "==> %s\n", "Restarting the screen program")
 	if err := restart(); err != nil {
-		return i18n.Errorf("重启屏幕程序失败: %w", err)
+		return fmt.Errorf("failed to restart the screen program: %w", err)
 	}
 	return nil
 }

@@ -16,7 +16,7 @@ import { api } from '@/api'
 import { refresh, status } from '@/stores/status'
 import { tailscaleLight, tailscaleStateText } from '@/stores/devices'
 import { formatWhen } from '@/utils/format'
-import { m } from '@/i18n/msg'
+import { m, payloadText } from '@/i18n/msg'
 
 // 带二维码，只在需要登录时加载
 const LoginPanel = defineAsyncComponent(() => import('@/tailscale/LoginPanel.vue'))
@@ -37,6 +37,13 @@ const needsLogin = computed(() => {
 })
 const started = computed(() => ['Running', 'Starting', 'NeedsMachineAuth'].includes(snap.value?.state ?? ''))
 const light = computed(() => tailscaleLight(snap.value))
+
+// 状态与下方的步骤已经说明的，不再重复
+const said = ['tailscale.openLink', 'tailscale.needsLogin', 'tailscale.localMissing', 'tailscale.localNotRunning', 'tailscale.noService']
+const problem = computed(() => {
+  const p = snap.value?.problem
+  return p && !said.includes(p.code ?? '') ? payloadText(p) : ''
+})
 
 const busy = ref(false)
 async function act(fn: () => Promise<unknown>) {
@@ -65,7 +72,7 @@ const whyFixed = computed(() => (system.value ? m('tailscale.managedElsewhere') 
       <NodeSettings v-else-if="tab === 'settings'" :snap="snap" />
       <div v-else class="split">
         <div class="mainc">
-          <AlertBar v-if="snap.message" :kind="running ? 'info' : 'warn'">{{ snap.message }}</AlertBar>
+          <AlertBar v-if="problem" :kind="running ? 'info' : 'warn'">{{ problem }}</AlertBar>
           <SystemSetup v-if="system" :snap="snap" />
           <LoginPanel v-if="needsLogin" :snap="snap" />
           <Diagnosis v-else :disabled="!running || system" :why="system ? m('tailscale.netcheckElsewhere') : tailscaleStateText(snap)" />

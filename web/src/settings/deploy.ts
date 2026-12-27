@@ -4,7 +4,7 @@ import { api, hasNativeDeploy, nativeDeploy } from '@/api'
 import type { DeployAction, DeployStatus } from '@/api'
 import { connected, status } from '@/stores/status'
 import { toast } from '@/ui/feedback'
-import { m } from '@/i18n/msg'
+import { m, payloadText } from '@/i18n/msg'
 
 export const deploy = ref<DeployStatus | null>(null)
 export const running = ref<DeployAction | ''>('')
@@ -50,7 +50,7 @@ export async function runDeploy(action: DeployAction): Promise<boolean> {
     const native = st?.os === 'darwin' && st.mode === 'service' && action.startsWith('service-') && hasNativeDeploy()
     const r = native ? { result: await nativeDeploy(action), status: st } : await api.deployAction(action)
     if (!r.result.ok) {
-      toast.fail(r.result.message || m('ui.failed'))
+      toast.fail(r.result.problem ? payloadText(r.result.problem) : m('ui.failed'))
       return false
     }
     // 动作的回应里没有运行方式与是否带窗口，沿用原来的

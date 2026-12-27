@@ -6,25 +6,27 @@ import (
 	"errors"
 	"net"
 	"net/http"
-	"rsagent/internal/config"
-	"rsagent/internal/msg"
 	"strconv"
 	"time"
 
+	"rsagent/internal/config"
+	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"rsagent/internal/platform"
 	"rsagent/internal/systs"
 )
 
 // ConsoleInfo 是本机管理界面的端口与访问设置。
 type ConsoleInfo struct {
-	Port        int    `json:"port"`
-	LAN         bool   `json:"lan"`
-	Listen      string `json:"listen"`
-	Bind        string `json:"bind"`
-	WebPort     int    `json:"webPort"` // tailnet 侧端口
-	PasswordSet bool   `json:"passwordSet"`
-	Live        bool   `json:"live"` // 修改立即生效；false 表示需要重启
-	Warning     string `json:"warning,omitempty"`
+	Port        int          `json:"port"`
+	LAN         bool         `json:"lan"`
+	Listen      string       `json:"listen"`
+	Bind        string       `json:"bind"`
+	WebPort     int          `json:"webPort"` // tailnet 侧端口
+	PasswordSet bool         `json:"passwordSet"`
+	Live        bool         `json:"live"`              // 修改立即生效；false 表示需要重启
+	Problem     *msg.Payload `json:"problem,omitempty"` // 已保存，但有一步没有做成
+	Warning     string       `json:"warning,omitempty"` // 与 Problem 相同，现成的文字，供 LuCI 使用
 }
 
 func (s *Server) consoleInfo() ConsoleInfo {
@@ -138,7 +140,7 @@ func (s *Server) handleConsolePut(w http.ResponseWriter, r *http.Request) {
 	fctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
 	if err := systs.SyncConsoleFirewall(fctx, port, lan); err != nil {
 		s.deps.Log.Warn("failed to sync the admin UI firewall rule", "err", err)
-		info.Warning = err.Error()
+		info.Warning, info.Problem = i18n.Say(err), msg.ProblemOf(err)
 	}
 	cancel()
 	s.deps.Log.Info("changed admin UI port and LAN access", "port", port, "lan", lan, "live", info.Live, "by", requesterLabel(r))

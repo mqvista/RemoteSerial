@@ -4,9 +4,8 @@ package shell
 
 import (
 	"context"
+	"errors"
 	"log/slog"
-
-	"rsagent/internal/i18n"
 )
 
 // Options 是壳层参数。非 Windows 平台没有桌面壳。
@@ -31,5 +30,5 @@ func (*Shell) Quit() {}
 
 // Run 返回不支持错误。
 func (*Shell) Run(context.Context) error {
-	return i18n.New("桌面壳仅支持 Windows 与 macOS，Linux 站点请用 run 子命令并配合 systemd")
+	return errors.New("the desktop shell is only available on Windows and macOS; on Linux use the run command with systemd")
 }

@@ -262,6 +262,16 @@ func CaptureNotFound() Msg {
 	return Msg{Code: "capture.notFound"}
 }
 
+// CaptureNotRunning: Not recording
+func CaptureNotRunning() Msg {
+	return Msg{Code: "capture.notRunning"}
+}
+
+// CaptureRunning: Already recording
+func CaptureRunning() Msg {
+	return Msg{Code: "capture.running"}
+}
+
 // CaptureScope: Show
 func CaptureScope() Msg {
 	return Msg{Code: "capture.scope"}
@@ -457,6 +467,11 @@ func DeployAdded() Msg {
 	return Msg{Code: "deploy.added"}
 }
 
+// DeployAdminPrompt: RemoteSerial Agent needs administrator rights to manage the service or update itself.
+func DeployAdminPrompt() Msg {
+	return Msg{Code: "deploy.adminPrompt"}
+}
+
 // DeployAsAdmin: As administrator
 func DeployAsAdmin() Msg {
 	return Msg{Code: "deploy.asAdmin"}
@@ -480,6 +495,11 @@ func DeployBootOff() Msg {
 // DeployBootOn: starts at boot
 func DeployBootOn() Msg {
 	return Msg{Code: "deploy.bootOn"}
+}
+
+// DeployCanceled: Administrator approval was declined
+func DeployCanceled() Msg {
+	return Msg{Code: "deploy.canceled"}
 }
 
 // DeployComponents: System components
@@ -512,6 +532,11 @@ func DeployNeedsWindow() Msg {
 	return Msg{Code: "deploy.needsWindow"}
 }
 
+// DeployNoApp: RemoteSerial Agent.app was not found; run the program from the app
+func DeployNoApp() Msg {
+	return Msg{Code: "deploy.noApp"}
+}
+
 // DeployNotAdded: Not added
 func DeployNotAdded() Msg {
 	return Msg{Code: "deploy.notAdded"}
@@ -535,6 +560,11 @@ func DeployRestarting() Msg {
 // DeployService: System service
 func DeployService() Msg {
 	return Msg{Code: "deploy.service"}
+}
+
+// DeployStartFailed: The service is installed but did not start
+func DeployStartFailed() Msg {
+	return Msg{Code: "deploy.startFailed"}
 }
 
 // DeployStartup: Startup
@@ -645,6 +675,81 @@ func LogPause() Msg {
 // LogWarn: Warning
 func LogWarn() Msg {
 	return Msg{Code: "log.warn"}
+}
+
+// MenuClose: Close Window
+func MenuClose() Msg {
+	return Msg{Code: "menu.close"}
+}
+
+// MenuCopy: Copy
+func MenuCopy() Msg {
+	return Msg{Code: "menu.copy"}
+}
+
+// MenuCut: Cut
+func MenuCut() Msg {
+	return Msg{Code: "menu.cut"}
+}
+
+// MenuEdit: Edit
+func MenuEdit() Msg {
+	return Msg{Code: "menu.edit"}
+}
+
+// MenuHide: Hide rsagent
+func MenuHide() Msg {
+	return Msg{Code: "menu.hide"}
+}
+
+// MenuMinimize: Minimize
+func MenuMinimize() Msg {
+	return Msg{Code: "menu.minimize"}
+}
+
+// MenuOk: OK
+func MenuOk() Msg {
+	return Msg{Code: "menu.ok"}
+}
+
+// MenuPaste: Paste
+func MenuPaste() Msg {
+	return Msg{Code: "menu.paste"}
+}
+
+// MenuQuit: Quit rsagent
+func MenuQuit() Msg {
+	return Msg{Code: "menu.quit"}
+}
+
+// MenuRedo: Redo
+func MenuRedo() Msg {
+	return Msg{Code: "menu.redo"}
+}
+
+// MenuReload: Reload
+func MenuReload() Msg {
+	return Msg{Code: "menu.reload"}
+}
+
+// MenuSelectAll: Select All
+func MenuSelectAll() Msg {
+	return Msg{Code: "menu.selectAll"}
+}
+
+// MenuUndo: Undo
+func MenuUndo() Msg {
+	return Msg{Code: "menu.undo"}
+}
+
+// MenuView: View
+func MenuView() Msg {
+	return Msg{Code: "menu.view"}
+}
+
+// MenuWindow: Window
+func MenuWindow() Msg {
+	return Msg{Code: "menu.window"}
 }
 
 // NavAbout: About
@@ -775,6 +880,11 @@ func ProxyNoHost(value any) Msg {
 // ProxyProxy: Proxy
 func ProxyProxy() Msg {
 	return Msg{Code: "proxy.proxy"}
+}
+
+// ProxyScriptUnsupported: The proxy cannot be added to {file}
+func ProxyScriptUnsupported(file any) Msg {
+	return Msg{Code: "proxy.scriptUnsupported", Args: map[string]any{"file": file}}
 }
 
 // RemoteAddTitle: Connect to a remote device
@@ -967,6 +1077,11 @@ func RequestLocalOnly() Msg {
 	return Msg{Code: "request.localOnly"}
 }
 
+// RequestNeedsRoot: This needs root privileges
+func RequestNeedsRoot() Msg {
+	return Msg{Code: "request.needsRoot"}
+}
+
 // RequestUnknownAction: Unknown action
 func RequestUnknownAction() Msg {
 	return Msg{Code: "request.unknownAction"}
@@ -975,6 +1090,71 @@ func RequestUnknownAction() Msg {
 // RequestUnknownIdentity: The Tailscale identity of this connection cannot be verified
 func RequestUnknownIdentity() Msg {
 	return Msg{Code: "request.unknownIdentity"}
+}
+
+// ScreenApprove: Approve
+func ScreenApprove() Msg {
+	return Msg{Code: "screen.approve"}
+}
+
+// ScreenBridges: Bridges:
+func ScreenBridges() Msg {
+	return Msg{Code: "screen.bridges"}
+}
+
+// ScreenClient: Client:
+func ScreenClient() Msg {
+	return Msg{Code: "screen.client"}
+}
+
+// ScreenConnecting: Connecting
+func ScreenConnecting() Msg {
+	return Msg{Code: "screen.connecting"}
+}
+
+// ScreenConsole: Console:
+func ScreenConsole() Msg {
+	return Msg{Code: "screen.console"}
+}
+
+// ScreenError: Error
+func ScreenError() Msg {
+	return Msg{Code: "screen.error"}
+}
+
+// ScreenLogin: Login
+func ScreenLogin() Msg {
+	return Msg{Code: "screen.login"}
+}
+
+// ScreenMissing: No TS
+func ScreenMissing() Msg {
+	return Msg{Code: "screen.missing"}
+}
+
+// ScreenOffline: Offline
+func ScreenOffline() Msg {
+	return Msg{Code: "screen.offline"}
+}
+
+// ScreenOnline: Online
+func ScreenOnline() Msg {
+	return Msg{Code: "screen.online"}
+}
+
+// ScreenRx: RX:
+func ScreenRx() Msg {
+	return Msg{Code: "screen.rx"}
+}
+
+// ScreenState: TS:
+func ScreenState() Msg {
+	return Msg{Code: "screen.state"}
+}
+
+// ScreenTx: TX:
+func ScreenTx() Msg {
+	return Msg{Code: "screen.tx"}
 }
 
 // SerialAbsent: Not connected
@@ -1010,6 +1190,16 @@ func SerialBadValue(name, field, value any) Msg {
 // SerialBaud: Baud rate
 func SerialBaud() Msg {
 	return Msg{Code: "serial.baud"}
+}
+
+// SerialBusyElsewhere: In use by another program
+func SerialBusyElsewhere() Msg {
+	return Msg{Code: "serial.busyElsewhere"}
+}
+
+// SerialBusyShared: {port} is already used by {name}
+func SerialBusyShared(port, name any) Msg {
+	return Msg{Code: "serial.busyShared", Args: map[string]any{"port": port, "name": name}}
 }
 
 // SerialByPort: Port name
@@ -1055,6 +1245,11 @@ func SerialDevice() Msg {
 // SerialDisconnectUser: Disconnect user
 func SerialDisconnectUser() Msg {
 	return Msg{Code: "serial.disconnectUser"}
+}
+
+// SerialDisconnected: The serial port was disconnected
+func SerialDisconnected() Msg {
+	return Msg{Code: "serial.disconnected"}
 }
 
 // SerialDropUser: Disconnect
@@ -1142,6 +1337,11 @@ func SerialNotFound() Msg {
 	return Msg{Code: "serial.notFound"}
 }
 
+// SerialNotOpen: The serial port is not open
+func SerialNotOpen() Msg {
+	return Msg{Code: "serial.notOpen"}
+}
+
 // SerialOpenAlways: Always
 func SerialOpenAlways() Msg {
 	return Msg{Code: "serial.openAlways"}
@@ -1155,6 +1355,11 @@ func SerialOpenOnUse() Msg {
 // SerialOpenWhen: Open the port
 func SerialOpenWhen() Msg {
 	return Msg{Code: "serial.openWhen"}
+}
+
+// SerialOpenedOnUse: The serial port opens only while in use
+func SerialOpenedOnUse() Msg {
+	return Msg{Code: "serial.openedOnUse"}
 }
 
 // SerialParams: Parameters
@@ -1185,6 +1390,11 @@ func SerialParityOdd() Msg {
 // SerialPortConflict: {name} and {other} use the same port {port}
 func SerialPortConflict(name, other, port any) Msg {
 	return Msg{Code: "serial.portConflict", Args: map[string]any{"name": name, "other": other, "port": port}}
+}
+
+// SerialPortMissing: The serial port does not exist
+func SerialPortMissing() Msg {
+	return Msg{Code: "serial.portMissing"}
 }
 
 // SerialProtocol: Protocol
@@ -1247,6 +1457,11 @@ func SerialStartSharing() Msg {
 	return Msg{Code: "serial.startSharing"}
 }
 
+// SerialStartsLater: Shared once a channel is online
+func SerialStartsLater() Msg {
+	return Msg{Code: "serial.startsLater"}
+}
+
 // SerialStopBits: {count} stop
 func SerialStopBits(count any) Msg {
 	return Msg{Code: "serial.stopBits", Args: map[string]any{"count": count}}
@@ -1295,6 +1510,11 @@ func SerialUnavailable() Msg {
 // SerialUsbId: USB ID
 func SerialUsbId() Msg {
 	return Msg{Code: "serial.usbId"}
+}
+
+// SerialUsbNotFound: No matching USB device
+func SerialUsbNotFound() Msg {
+	return Msg{Code: "serial.usbNotFound"}
 }
 
 // SerialUsed: In use
@@ -1527,6 +1747,16 @@ func TailcatResetText(count any) Msg {
 	return Msg{Code: "tailcat.resetText", Args: map[string]any{"count": count}}
 }
 
+// TailscaleAlreadyRunning: The node is already running
+func TailscaleAlreadyRunning() Msg {
+	return Msg{Code: "tailscale.alreadyRunning"}
+}
+
+// TailscaleApproveInAdmin: Approve this device in the Tailscale admin console
+func TailscaleApproveInAdmin() Msg {
+	return Msg{Code: "tailscale.approveInAdmin"}
+}
+
 // TailscaleAuthKey: Auth key
 func TailscaleAuthKey() Msg {
 	return Msg{Code: "tailscale.authKey"}
@@ -1577,9 +1807,19 @@ func TailscaleEmbedded() Msg {
 	return Msg{Code: "tailscale.embedded"}
 }
 
+// TailscaleEnableInLuci: Turn on “Enable Tailscale Service” in LuCI under VPN, Tailscale
+func TailscaleEnableInLuci() Msg {
+	return Msg{Code: "tailscale.enableInLuci"}
+}
+
 // TailscaleError: Error
 func TailscaleError() Msg {
 	return Msg{Code: "tailscale.error"}
+}
+
+// TailscaleFirewallFailed: The firewall could not be configured
+func TailscaleFirewallFailed() Msg {
+	return Msg{Code: "tailscale.firewallFailed"}
 }
 
 // TailscaleFirewallMissing: No firewall zone
@@ -1602,9 +1842,24 @@ func TailscaleInstall() Msg {
 	return Msg{Code: "tailscale.install"}
 }
 
+// TailscaleInstallElsewhere: Install Tailscale with the package manager of this system
+func TailscaleInstallElsewhere() Msg {
+	return Msg{Code: "tailscale.installElsewhere"}
+}
+
+// TailscaleInstallFailed: {name} could not be installed
+func TailscaleInstallFailed(name any) Msg {
+	return Msg{Code: "tailscale.installFailed", Args: map[string]any{"name": name}}
+}
+
 // TailscaleKeyExpiry: Key expires
 func TailscaleKeyExpiry() Msg {
 	return Msg{Code: "tailscale.keyExpiry"}
+}
+
+// TailscaleKeyInvalid: The auth key is invalid, expired or revoked
+func TailscaleKeyInvalid() Msg {
+	return Msg{Code: "tailscale.keyInvalid"}
 }
 
 // TailscaleKeyLogin: Auth key login
@@ -1617,14 +1872,44 @@ func TailscaleKeyRequired() Msg {
 	return Msg{Code: "tailscale.keyRequired"}
 }
 
+// TailscaleLinkExpired: The login link has expired
+func TailscaleLinkExpired() Msg {
+	return Msg{Code: "tailscale.linkExpired"}
+}
+
+// TailscaleLocalFailed: Cannot use the Tailscale on this computer
+func TailscaleLocalFailed() Msg {
+	return Msg{Code: "tailscale.localFailed"}
+}
+
 // TailscaleLocalFound: Tailscale on this computer
 func TailscaleLocalFound() Msg {
 	return Msg{Code: "tailscale.localFound"}
 }
 
+// TailscaleLocalMissing: Tailscale is not installed on this computer
+func TailscaleLocalMissing() Msg {
+	return Msg{Code: "tailscale.localMissing"}
+}
+
+// TailscaleLocalNotRunning: The Tailscale on this computer is not running
+func TailscaleLocalNotRunning() Msg {
+	return Msg{Code: "tailscale.localNotRunning"}
+}
+
 // TailscaleLocalSetup: Tailscale on this computer
 func TailscaleLocalSetup() Msg {
 	return Msg{Code: "tailscale.localSetup"}
+}
+
+// TailscaleLoginAgain: The control server requires a new login
+func TailscaleLoginAgain() Msg {
+	return Msg{Code: "tailscale.loginAgain"}
+}
+
+// TailscaleLoginFailed: Login failed
+func TailscaleLoginFailed() Msg {
+	return Msg{Code: "tailscale.loginFailed"}
 }
 
 // TailscaleLoginLink: Login link
@@ -1657,14 +1942,29 @@ func TailscaleNetcheckElsewhere() Msg {
 	return Msg{Code: "tailscale.netcheckElsewhere"}
 }
 
+// TailscaleNoPackageManager: No package manager (opkg or apk)
+func TailscaleNoPackageManager() Msg {
+	return Msg{Code: "tailscale.noPackageManager"}
+}
+
 // TailscaleNoReply: No reply
 func TailscaleNoReply() Msg {
 	return Msg{Code: "tailscale.noReply"}
 }
 
+// TailscaleNoReport: No result yet; try again shortly
+func TailscaleNoReport() Msg {
+	return Msg{Code: "tailscale.noReport"}
+}
+
 // TailscaleNoService: The package {name} is missing
 func TailscaleNoService(name any) Msg {
 	return Msg{Code: "tailscale.noService", Args: map[string]any{"name": name}}
+}
+
+// TailscaleNoSpace: Not enough space on {path}: {free} MB free, {need} MB needed
+func TailscaleNoSpace(path, free, need any) Msg {
+	return Msg{Code: "tailscale.noSpace", Args: map[string]any{"path": path, "free": free, "need": need}}
 }
 
 // TailscaleNode: Node
@@ -1705,6 +2005,16 @@ func TailscaleOfficial() Msg {
 // TailscaleOffline: Tailscale is offline
 func TailscaleOffline() Msg {
 	return Msg{Code: "tailscale.offline"}
+}
+
+// TailscaleOpenLink: Open the login link in a browser
+func TailscaleOpenLink() Msg {
+	return Msg{Code: "tailscale.openLink"}
+}
+
+// TailscaleOtherUser: Tailscale is in use by another user
+func TailscaleOtherUser() Msg {
+	return Msg{Code: "tailscale.otherUser"}
 }
 
 // TailscaleOverview: Overview
@@ -1762,6 +2072,16 @@ func TailscaleRunning() Msg {
 	return Msg{Code: "tailscale.running"}
 }
 
+// TailscaleSeeLog: The Tailscale service did not start; see logread -e tailscale
+func TailscaleSeeLog() Msg {
+	return Msg{Code: "tailscale.seeLog"}
+}
+
+// TailscaleServiceFailed: The Tailscale service could not be started
+func TailscaleServiceFailed() Msg {
+	return Msg{Code: "tailscale.serviceFailed"}
+}
+
 // TailscaleSource: Source
 func TailscaleSource() Msg {
 	return Msg{Code: "tailscale.source"}
@@ -1770,6 +2090,11 @@ func TailscaleSource() Msg {
 // TailscaleSpace: {need} MB needed, {free} MB free
 func TailscaleSpace(need, free any) Msg {
 	return Msg{Code: "tailscale.space", Args: map[string]any{"need": need, "free": free}}
+}
+
+// TailscaleStartFailed: The node could not start
+func TailscaleStartFailed() Msg {
+	return Msg{Code: "tailscale.startFailed"}
 }
 
 // TailscaleStarting: Connecting
@@ -1807,9 +2132,19 @@ func TailscaleTag() Msg {
 	return Msg{Code: "tailscale.tag"}
 }
 
+// TailscaleTagRequired: An OAuth client secret needs a tag, such as tag:serial-agent
+func TailscaleTagRequired() Msg {
+	return Msg{Code: "tailscale.tagRequired"}
+}
+
 // TailscaleTags: Tags
 func TailscaleTags() Msg {
 	return Msg{Code: "tailscale.tags"}
+}
+
+// TailscaleTimeout: Not connected in time; the auth key may be invalid or the control server unreachable
+func TailscaleTimeout() Msg {
+	return Msg{Code: "tailscale.timeout"}
 }
 
 // TailscaleTook: Duration
@@ -1975,6 +2310,56 @@ func TrafficWrapAfter(ms any) Msg {
 // TrafficWrite: Write
 func TrafficWrite() Msg {
 	return Msg{Code: "traffic.write"}
+}
+
+// TrayBrowser: Open in browser
+func TrayBrowser() Msg {
+	return Msg{Code: "tray.browser"}
+}
+
+// TrayDataDir: Open data folder
+func TrayDataDir() Msg {
+	return Msg{Code: "tray.dataDir"}
+}
+
+// TrayLoading: Reading status
+func TrayLoading() Msg {
+	return Msg{Code: "tray.loading"}
+}
+
+// TrayNoResponse: rsagent is not responding
+func TrayNoResponse() Msg {
+	return Msg{Code: "tray.noResponse"}
+}
+
+// TrayNoWebView: WebView2 is not installed; the admin page opens in the browser instead.
+func TrayNoWebView() Msg {
+	return Msg{Code: "tray.noWebView"}
+}
+
+// TrayOpen: Open rsagent
+func TrayOpen() Msg {
+	return Msg{Code: "tray.open"}
+}
+
+// TrayQuit: Quit
+func TrayQuit() Msg {
+	return Msg{Code: "tray.quit"}
+}
+
+// TrayQuitTip: A system service keeps running
+func TrayQuitTip() Msg {
+	return Msg{Code: "tray.quitTip"}
+}
+
+// TrayStatus: Tailscale: {state}, serial ports in use: {used}/{total}
+func TrayStatus(state, used, total any) Msg {
+	return Msg{Code: "tray.status", Args: map[string]any{"state": state, "used": used, "total": total}}
+}
+
+// TrayTitle: rsagent remote serial
+func TrayTitle() Msg {
+	return Msg{Code: "tray.title"}
 }
 
 // UiAdd: Add
@@ -2272,6 +2657,11 @@ func UiYes() Msg {
 	return Msg{Code: "ui.yes"}
 }
 
+// UpdateAlreadyDownloaded: This version is already downloaded
+func UpdateAlreadyDownloaded() Msg {
+	return Msg{Code: "update.alreadyDownloaded"}
+}
+
 // UpdateAuto: Check automatically
 func UpdateAuto() Msg {
 	return Msg{Code: "update.auto"}
@@ -2282,14 +2672,44 @@ func UpdateAvailable(version any) Msg {
 	return Msg{Code: "update.available", Args: map[string]any{"version": version}}
 }
 
+// UpdateBadFile: The downloaded file does not match the manifest
+func UpdateBadFile() Msg {
+	return Msg{Code: "update.badFile"}
+}
+
+// UpdateBadManifest: The update manifest is not valid
+func UpdateBadManifest() Msg {
+	return Msg{Code: "update.badManifest"}
+}
+
 // UpdateBadUrl: The update address must be an http or https address: {value}
 func UpdateBadUrl(value any) Msg {
 	return Msg{Code: "update.badUrl", Args: map[string]any{"value": value}}
 }
 
+// UpdateCanceled: Download canceled
+func UpdateCanceled() Msg {
+	return Msg{Code: "update.canceled"}
+}
+
 // UpdateCheck: Check for updates
 func UpdateCheck() Msg {
 	return Msg{Code: "update.check"}
+}
+
+// UpdateCheckFailed: The update check failed
+func UpdateCheckFailed() Msg {
+	return Msg{Code: "update.checkFailed"}
+}
+
+// UpdateCheckFirst: Check for updates first
+func UpdateCheckFirst() Msg {
+	return Msg{Code: "update.checkFirst"}
+}
+
+// UpdateChecking: Already checking
+func UpdateChecking() Msg {
+	return Msg{Code: "update.checking"}
 }
 
 // UpdateCommand: Command
@@ -2305,6 +2725,11 @@ func UpdateCurrent() Msg {
 // UpdateDiscard: Delete download
 func UpdateDiscard() Msg {
 	return Msg{Code: "update.discard"}
+}
+
+// UpdateDownloadFailed: The download failed
+func UpdateDownloadFailed() Msg {
+	return Msg{Code: "update.downloadFailed"}
 }
 
 // UpdateDownloading: The download is still running
@@ -2327,6 +2752,11 @@ func UpdateInstallAction() Msg {
 	return Msg{Code: "update.installAction"}
 }
 
+// UpdateInstallFailed: The installation failed
+func UpdateInstallFailed() Msg {
+	return Msg{Code: "update.installFailed"}
+}
+
 // UpdateLastCheck: Last check
 func UpdateLastCheck() Msg {
 	return Msg{Code: "update.lastCheck"}
@@ -2340,6 +2770,16 @@ func UpdateLatest() Msg {
 // UpdateManifest: Manifest address
 func UpdateManifest() Msg {
 	return Msg{Code: "update.manifest"}
+}
+
+// UpdateNoAddress: No update address is set
+func UpdateNoAddress() Msg {
+	return Msg{Code: "update.noAddress"}
+}
+
+// UpdateNoBuild: No build for {platform}
+func UpdateNoBuild(platform any) Msg {
+	return Msg{Code: "update.noBuild", Args: map[string]any{"platform": platform}}
 }
 
 // UpdateNotChecked: Not checked yet
@@ -2360,6 +2800,11 @@ func UpdateNotPackage() Msg {
 // UpdateNotes: Changes
 func UpdateNotes() Msg {
 	return Msg{Code: "update.notes"}
+}
+
+// UpdateReplaceFailed: {file} could not be replaced
+func UpdateReplaceFailed(file any) Msg {
+	return Msg{Code: "update.replaceFailed", Args: map[string]any{"file": file}}
 }
 
 // UpdateRestartFailed: The program was replaced, but the service could not be restarted

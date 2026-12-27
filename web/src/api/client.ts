@@ -105,7 +105,8 @@ export const api = {
   updateDownload: () => request<UpdateStatus>('/api/update/download', { method: 'POST' }),
   updateCancel: () => request<UpdateStatus>('/api/update/cancel', { method: 'POST' }),
   updateClear: () => request<UpdateStatus>('/api/update/downloaded', { method: 'DELETE' }),
-  updateApply: () => request<{ result: DeployResult }>('/api/update/apply', { method: 'POST' }),
+  /** restarting 为假时要用户自己重新打开程序。 */
+  updateApply: () => request<{ result: DeployResult; restarting?: boolean }>('/api/update/apply', { method: 'POST' }),
   routes: () => request<RouteStatus>('/api/tailscale/routes'),
   setRoutes: (routes: string[]) => request<RouteStatus>('/api/tailscale/routes', json('PUT', { routes })),
 
@@ -131,5 +132,5 @@ export const api = {
   bridges: () => request<{ bridges: BridgeView[] }>('/api/bridges'),
   saveBridges: (bridges: BridgeConfig[]) => request<{ bridges: BridgeView[] }>('/api/bridges', json('PUT', { bridges })),
   bridgeAction: (id: string, action: 'start' | 'stop' | 'kick') =>
-    request<{ bridges: BridgeView[]; warning?: string }>(`/api/bridges/${encodeURIComponent(id)}/${action}`, { method: 'POST' }),
+    request<{ bridges: BridgeView[]; problem?: MsgPayload }>(`/api/bridges/${encodeURIComponent(id)}/${action}`, { method: 'POST' }),
 }

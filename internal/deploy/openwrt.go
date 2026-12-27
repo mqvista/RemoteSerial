@@ -8,12 +8,13 @@ package deploy
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
 	"time"
 
-	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"rsagent/internal/platform"
 )
 
@@ -121,11 +122,11 @@ func parseProcdRunning(out string) bool {
 
 func openwrtServiceAction(o Options, action string) error {
 	if !isElevated() {
-		return i18n.New("需要 root 权限")
+		return msg.RequestNeedsRoot()
 	}
 	script := func(op string) error {
 		if out, err := procdRun(ProcdInitScript, op); err != nil {
-			return i18n.Errorf("%s %s 失败: %w", ProcdInitScript, op, withOutput(err, out))
+			return fmt.Errorf("%s %s failed: %w", ProcdInitScript, op, withOutput(err, out))
 		}
 		return nil
 	}
@@ -133,13 +134,13 @@ func openwrtServiceAction(o Options, action string) error {
 	case ActionServiceInstall:
 		if !sameFile(o.ExePath, OpenWrtBinary) {
 			if err := copyBinary(o.ExePath, OpenWrtBinary); err != nil {
-				return i18n.Errorf("复制程序到 %s: %w", OpenWrtBinary, err)
+				return fmt.Errorf("copy the program to %s: %w", OpenWrtBinary, err)
 			}
 		}
 		want := ProcdScript(o)
 		if cur, err := os.ReadFile(ProcdInitScript); err != nil || string(cur) != want {
 			if err := os.WriteFile(ProcdInitScript, []byte(want), 0o755); err != nil {
-				return i18n.Errorf("写入 %s: %w", ProcdInitScript, err)
+				return fmt.Errorf("write %s: %w", ProcdInitScript, err)
 			}
 		}
 		if err := script("enable"); err != nil {
@@ -155,7 +156,7 @@ func openwrtServiceAction(o Options, action string) error {
 		// 套件安装的脚本留给套件管理器卸载
 		if platform.PackageInstalled(procdName) == "" {
 			if err := os.Remove(ProcdInitScript); err != nil && !os.IsNotExist(err) {
-				return i18n.Errorf("删除 %s: %w", ProcdInitScript, err)
+				return fmt.Errorf("delete %s: %w", ProcdInitScript, err)
 			}
 		}
 		return nil
@@ -166,7 +167,7 @@ func openwrtServiceAction(o Options, action string) error {
 	case ActionServiceRestart:
 		return script("restart")
 	}
-	return i18n.Errorf("未知服务动作 %q", action)
+	return msg.RequestUnknownAction()
 }
 
 type outputError struct {

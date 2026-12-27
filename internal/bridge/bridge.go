@@ -13,7 +13,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
-	"rsagent/internal/i18n"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -21,6 +21,8 @@ import (
 	"go.bug.st/serial"
 
 	"rsagent/internal/config"
+	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"rsagent/internal/rfc2217"
 )
 
@@ -63,7 +65,8 @@ type Status struct {
 	RateToDevice   int64         `json:"rateToDevice"`
 	Viewers        int           `json:"viewers"` // 网页终端订阅数
 	Capture        CaptureStatus `json:"capture"`
-	LastError      string        `json:"lastError,omitempty"`
+	Problem        *msg.Payload  `json:"problem,omitempty"`
+	LastError      string        `json:"lastError,omitempty"` // 与 Problem 相同，现成的文字，供 LuCI 使用
 }
 
 // ListenFunc 创建 TCP 监听，由 tsnet 节点提供。
@@ -100,7 +103,7 @@ type Bridge struct {
 	writeMu      sync.Mutex // 串行化对 serial.Port 的写入（TCP 客户端与网页终端可能同时写）
 	state        State
 	resolved     string
-	lastErr      i18n.Text // 渲染状态时按当前语言翻译
+	lastErr      error
 	port         serial.Port
 	active       rfc2217.Mode
 	paramsBy     string
@@ -222,7 +225,8 @@ func (b *Bridge) Status() Status {
 		RateFromDevice: rateFrom,
 		RateToDevice:   rateTo,
 		Viewers:        viewers,
-		LastError:      i18n.String(b.lastErr),
+		LastError:      i18n.Say(b.lastErr),
+		Problem:        msg.ProblemOf(b.lastErr),
 	}
 }
 
@@ -251,9 +255,9 @@ func (b *Bridge) WriteDevice(p []byte) error {
 	b.mu.Unlock()
 	if port == nil {
 		if b.cfg.OpenOnConnect {
-			return i18n.New("串口只在有客户端连接时打开")
+			return msg.SerialOpenedOnUse()
 		}
-		return i18n.New("串口未打开")
+		return msg.SerialNotOpen()
 	}
 	n, err := b.writePort(port, p)
 	b.toDevice.Add(int64(n))
@@ -271,14 +275,14 @@ func (b *Bridge) WriteClient(p []byte) error {
 	c := b.client
 	b.mu.Unlock()
 	if c == nil {
-		return i18n.New("没有已连接的 TCP 客户端")
+		return msg.TrafficNoUser()
 	}
 	n, err := c.Write(p)
 	if n > 0 {
 		b.tap.publish(DirRXWeb, p[:n])
 	}
 	if err != nil {
-		b.dropClient(i18n.Sprintf("写入客户端失败: %v", err))
+		b.dropClient(fmt.Sprintf("writing to the client failed: %v", err))
 	}
 	return err
 }
@@ -333,7 +337,7 @@ func (b *Bridge) setTailnet(listen ListenFunc) {
 		cancel()
 	}
 	if tailnetClient {
-		b.dropClient(i18n.T("Tailscale 节点已离线"))
+		b.dropClient("Tailscale node went offline")
 	}
 }
 
@@ -384,7 +388,7 @@ func (b *Bridge) stop(next State) {
 	b.mu.Unlock()
 	if cancel != nil {
 		cancel()
-		b.dropClient(i18n.T("桥接停止"))
+		b.dropClient("bridge stopped")
 		b.closePort()
 		b.wg.Wait()
 		_ = b.StopCapture()
@@ -397,13 +401,13 @@ func (b *Bridge) stop(next State) {
 
 // kick 断开当前客户端。
 func (b *Bridge) kick() bool {
-	return b.dropClient(i18n.T("被管理员断开"))
+	return b.dropClient("disconnected by an administrator")
 }
 
-func (b *Bridge) setStateLocked(s State, errMsg i18n.Text) {
+func (b *Bridge) setStateLocked(s State, problem error) {
 	b.state = s
-	if errMsg != nil {
-		b.lastErr = errMsg
+	if problem != nil {
+		b.lastErr = problem
 	}
 }
 
@@ -436,27 +440,27 @@ func (b *Bridge) deviceLoop(ctx context.Context) {
 			continue
 		}
 		if err := b.openPort(); err != nil {
-			msg := i18n.ErrText(err)
+			problem := err
 			if isNotFound(err) {
-				msg = i18n.M("串口不存在，等待设备接入")
+				problem = msg.SerialPortMissing()
 			} else if isBusy(err) {
-				msg = i18n.M("串口被其他程序占用")
+				problem = msg.SerialBusyElsewhere()
 				if b.holder != nil {
 					if other := b.holder(b.resolvedName(), b.cfg.ID); other != "" {
-						msg = i18n.M("串口 %s 已被桥接 %s 使用（检查两个桥接的串口与 USB 比对设置）", b.resolvedName(), other)
+						problem = msg.SerialBusyShared(b.resolvedName(), other)
 					}
 				}
 			}
 			b.mu.Lock()
-			changed := b.state != StateWaitingDevice || i18n.String(b.lastErr) != msg.String()
-			b.setStateLocked(StateWaitingDevice, msg)
+			changed := b.state != StateWaitingDevice || i18n.Say(b.lastErr) != i18n.Say(problem)
+			b.setStateLocked(StateWaitingDevice, problem)
 			b.mu.Unlock()
 			if changed {
 				b.log.Warn("failed to open the serial port", "err", err)
 				b.notify()
 			}
 			if b.cfg.DisconnectOnUnplug {
-				b.dropClient(i18n.T("串口无法打开"))
+				b.dropClient("Cannot open the serial port")
 			}
 			if !b.sleep(ctx) {
 				return
@@ -489,12 +493,12 @@ func (b *Bridge) deviceLoop(ctx context.Context) {
 			continue
 		}
 		b.mu.Lock()
-		b.setStateLocked(StateWaitingDevice, i18n.M("串口断开，等待重连"))
+		b.setStateLocked(StateWaitingDevice, msg.SerialDisconnected())
 		b.mu.Unlock()
 		b.log.Warn("serial port disconnected, waiting to reconnect")
 		b.notify()
 		if b.cfg.DisconnectOnUnplug {
-			b.dropClient(i18n.T("串口已拔出"))
+			b.dropClient("Serial device unplugged")
 		}
 		if !b.sleep(ctx) {
 			return
@@ -592,7 +596,7 @@ func (b *Bridge) readPort(ctx context.Context) {
 			b.mu.Unlock()
 			if c != nil {
 				if _, werr := c.Write(data); werr != nil {
-					b.dropClient(i18n.Sprintf("写入客户端失败: %v", werr))
+					b.dropClient(fmt.Sprintf("writing to the client failed: %v", werr))
 				}
 			}
 		}
@@ -657,7 +661,7 @@ func (b *Bridge) SetDTR(on bool) error {
 	b.dtr = on
 	b.mu.Unlock()
 	if p == nil {
-		return i18n.New("串口未打开")
+		return msg.SerialNotOpen()
 	}
 	return p.SetDTR(on)
 }
@@ -669,7 +673,7 @@ func (b *Bridge) SetRTS(on bool) error {
 	b.rts = on
 	b.mu.Unlock()
 	if p == nil {
-		return i18n.New("串口未打开")
+		return msg.SerialNotOpen()
 	}
 	return p.SetRTS(on)
 }
@@ -694,7 +698,7 @@ func (b *Bridge) Break(d time.Duration) error {
 	p := b.port
 	b.mu.Unlock()
 	if p == nil {
-		return i18n.New("串口未打开")
+		return msg.SerialNotOpen()
 	}
 	return p.Break(d)
 }
@@ -705,7 +709,7 @@ func (b *Bridge) Purge(rx, tx bool) error {
 	p := b.port
 	b.mu.Unlock()
 	if p == nil {
-		return i18n.New("串口未打开")
+		return msg.SerialNotOpen()
 	}
 	var err error
 	if rx {
@@ -725,7 +729,7 @@ func (b *Bridge) ModemStatus() (rfc2217.ModemStatus, error) {
 	p := b.port
 	b.mu.Unlock()
 	if p == nil {
-		return rfc2217.ModemStatus{}, i18n.New("串口未打开")
+		return rfc2217.ModemStatus{}, msg.SerialNotOpen()
 	}
 	bits, err := p.GetModemStatusBits()
 	if err != nil {
@@ -775,7 +779,7 @@ func (b *Bridge) listenLoop(ctx context.Context, listen ListenFunc, addr, kind s
 		ln, err := listen("tcp", addr)
 		if err != nil {
 			b.mu.Lock()
-			b.setStateLocked(StateError, i18n.M("%s 监听失败: %v", kind, err))
+			b.setStateLocked(StateError, msg.ConfigListenFailed(strings.TrimPrefix(addr[strings.LastIndex(addr, ":"):], ":")).With(err))
 			b.mu.Unlock()
 			b.log.Error("TCP listen failed", "kind", kind, "addr", addr, "err", err)
 			b.notify()
@@ -832,11 +836,11 @@ func (b *Bridge) listenOK() {
 	}
 }
 
-// labelOf 给出客户端的可读名称：本机连接标明来源，tailnet 连接查询身份。
+// labelOf 给出客户端的可读名称：tailnet 连接查询身份，其余为来源地址。
 func (b *Bridge) labelOf(ctx context.Context, c net.Conn, kind string) string {
 	remote := c.RemoteAddr().String()
 	if kind == kindLocal {
-		return i18n.Sprintf("本机 %s", remote)
+		return remote
 	}
 	if b.whois != nil {
 		wctx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -872,7 +876,7 @@ func (b *Bridge) acceptClient(ctx context.Context, c net.Conn, kind, label strin
 			return
 		}
 		b.mu.Unlock()
-		b.dropClient(i18n.T("被新连接替换"))
+		b.dropClient("replaced by a new connection")
 		b.mu.Lock()
 	}
 	tuneConn(c)
@@ -908,7 +912,7 @@ func (b *Bridge) acceptClient(ctx context.Context, c net.Conn, kind, label strin
 		}
 		prev := b.client
 		b.mu.Unlock()
-		b.dropClientConn(prev, i18n.T("被新连接替换"))
+		b.dropClientConn(prev, "replaced by a new connection")
 		b.mu.Lock()
 		if ctx.Err() != nil {
 			b.mu.Unlock()
@@ -971,12 +975,12 @@ func (b *Bridge) serveClient(ctx context.Context, client io.ReadWriteCloser, nc 
 			if ctx.Err() != nil {
 				return
 			}
-			reason := i18n.T("客户端断开")
+			reason := "client disconnected"
 			var ne net.Error
 			if errors.As(err, &ne) && ne.Timeout() {
-				reason = i18n.T("空闲超时")
+				reason = "idle timeout"
 			} else if !errors.Is(err, io.EOF) {
-				reason = i18n.Sprintf("读取客户端失败: %v", err)
+				reason = fmt.Sprintf("reading from the client failed: %v", err)
 			}
 			b.dropClientConn(client, reason)
 			return

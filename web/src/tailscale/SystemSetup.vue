@@ -66,7 +66,7 @@ onBeforeUnmount(() => window.clearTimeout(timer))
     <Field v-if="space" :label="m('tailscale.storage')">{{ space }}</Field>
     <Field v-if="command" :label="m('tailscale.command')"><code class="mono">{{ command }}</code><CopyButton :text="command" /></Field>
     <Field v-if="job?.action" :label="m('ui.result')">
-      <span :class="{ err: !job.running && !job.ok }">{{ job.running ? m('ui.running') : job.ok ? m('ui.done') : m('ui.failed') + (job.error ? ': ' + payloadText({ detail: job.error }) : '') }}</span>
+      <span :class="{ err: !job.running && !job.ok }">{{ job.running ? m('ui.running') : job.ok ? m('ui.done') : job.problem ? payloadText(job.problem) : m('ui.failed') }}</span>
     </Field>
     <pre v-if="job?.log" class="mono" tabindex="0">{{ job.log }}</pre>
   </Group>

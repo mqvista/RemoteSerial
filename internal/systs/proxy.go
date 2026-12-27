@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 )
 
 // 系统 tailscaled 的代理：OpenWrt 的服务脚本没有代理选项，所以在 /etc/init.d/tailscale 的
@@ -91,7 +91,7 @@ func SyncProxy(ctx context.Context, out io.Writer, u *url.URL) (bool, error) {
 		if !hooked {
 			patched, ok := addHook(script)
 			if !ok {
-				return changed, i18n.Errorf("无法在 %s 中加入代理设置（找不到 procd_close_instance）", initScript)
+				return changed, msg.ProxyScriptUnsupported(initScript)
 			}
 			if err := writeAtomic(initScript, patched, 0o755); err != nil {
 				return changed, err
@@ -105,9 +105,9 @@ func SyncProxy(ctx context.Context, out io.Writer, u *url.URL) (bool, error) {
 	if !processRunning("tailscaled") {
 		return true, nil
 	}
-	step(out, i18n.T("重新启动 tailscale 以套用代理设置"))
+	step(out, "Restarting tailscale to apply the proxy settings")
 	if err := Runner(ctx, out, initScript, "restart"); err != nil {
-		return true, i18n.Errorf("重新启动 tailscale 失败: %w", err)
+		return true, msg.TailscaleServiceFailed().With(err)
 	}
 	return true, nil
 }
