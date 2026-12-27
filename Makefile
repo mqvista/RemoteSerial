@@ -25,12 +25,14 @@ BASE_URL ?= https://github.com/mqvista/RemoteSerial/releases/download/v$(VERSION
 # LuCI 页面（luci-app-rsagent）的文件树，按安装后的路径排好，与架构无关：
 # htdocs → /www，root → /，翻译编译成 /usr/lib/lua/luci/i18n/rsagent.<lang>.lmo。
 LUCI := deploy/openwrt/luci-app-rsagent
+# 包内文件归 root：Linux 的 GNU tar 与 macOS 的 bsdtar 参数不同
+TAR_ROOT = $(if $(findstring GNU,$(shell tar --version)),--owner=root:0 --group=root:0,--uid 0 --gid 0 --uname root --gname root)
 luci:
 	rm -rf build/luci && mkdir -p build/luci/www build/luci/usr/lib/lua/luci/i18n
 	cp -R $(LUCI)/htdocs/. build/luci/www/
 	cp -R $(LUCI)/root/. build/luci/
 	go run ./tools/luci-i18n lmo $(LUCI)/po/zh_Hant/rsagent.po build/luci/usr/lib/lua/luci/i18n/rsagent.zh-tw.lmo
-	COPYFILE_DISABLE=1 tar --uid 0 --gid 0 --uname root --gname root -C build -czf dist/luci-app-rsagent.tar.gz luci
+	COPYFILE_DISABLE=1 tar $(TAR_ROOT) -C build -czf dist/luci-app-rsagent.tar.gz luci
 	@echo dist/luci-app-rsagent.tar.gz
 
 # 修改页面文字后重新生成翻译模板，再把新条目补进 po/zh_Hant/rsagent.po
@@ -46,7 +48,7 @@ openwrt: linux-amd64 linux-arm64 luci
 		cp deploy/install.sh build/openwrt-$$a/rsagent-openwrt/install.sh && \
 		cp -R build/luci build/openwrt-$$a/rsagent-openwrt/luci && \
 		chmod 755 build/openwrt-$$a/rsagent-openwrt/rsagent build/openwrt-$$a/rsagent-openwrt/install.sh && \
-		COPYFILE_DISABLE=1 tar --uid 0 --gid 0 --uname root --gname root -C build/openwrt-$$a -czf dist/rsagent-openwrt-$$a.tar.gz rsagent-openwrt && \
+		COPYFILE_DISABLE=1 tar $(TAR_ROOT) -C build/openwrt-$$a -czf dist/rsagent-openwrt-$$a.tar.gz rsagent-openwrt && \
 		rm -rf build/openwrt-$$a && echo "dist/rsagent-openwrt-$$a.tar.gz"; \
 	done
 
