@@ -37,8 +37,7 @@ async function setLocale(v: Locale | '' | undefined) {
   chosenLocale.value = v ?? ''
   if (source.value !== 'local') return
   try {
-    if (v) await api.saveSettings({ language: v })
-    else await api.followLanguage()
+    await api.saveSettings({ language: v ?? '' }) // 空为跟随系统
   } catch (e) {
     toast.fail(e)
   }

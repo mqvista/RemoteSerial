@@ -7,6 +7,22 @@ import (
 	"rsagent/internal/i18n"
 )
 
+// 设置页的“跟随系统”：清掉选过的语言。
+func TestLanguageBackToSystem(t *testing.T) {
+	defer i18n.SetLang(i18n.Current())
+	s := testServer(t)
+	t.Setenv("RSAGENT_LANG", "zh-TW")
+	for _, c := range []struct {
+		lang string
+		want i18n.Lang
+	}{{"en", i18n.EN}, {"", i18n.TW}} {
+		w := do(s, "PUT", "/api/settings", "127.0.0.1:1", `{"language":"`+c.lang+`"}`, nil)
+		if w.Code != http.StatusOK || s.deps.Config.Snapshot().Language != c.lang || i18n.Current() != c.want {
+			t.Errorf("%q: %d %s, lang %s", c.lang, w.Code, w.Body, i18n.Current())
+		}
+	}
+}
+
 func TestLanguageFollow(t *testing.T) {
 	defer i18n.SetLang(i18n.Current())
 	s := testServer(t)

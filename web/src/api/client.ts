@@ -70,8 +70,6 @@ export const api = {
   logs: (n = 500, level = 'debug') => request<{ entries: LogEntry[] }>(`/api/logs?n=${n}&level=${encodeURIComponent(level)}`),
   settings: () => request<Config>('/api/settings'),
   saveSettings: (u: SettingsUpdate) => request<SettingsResponse>('/api/settings', json('PUT', u)),
-  /** 托盘与命令行的语言改回跟随系统。 */
-  followLanguage: () => request<unknown>('/api/language/follow', { method: 'POST' }),
   interfaces: () => request<{ interfaces: InterfaceInfo[] }>('/api/network/interfaces'),
   probe: (target: string, timeoutMs = 3000) => request<ProbeResult>('/api/network/probe', json('POST', { target, timeoutMs })),
   deployStatus: () => request<DeployStatus>('/api/deploy/status'),
