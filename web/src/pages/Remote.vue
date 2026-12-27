@@ -58,7 +58,7 @@ async function run(fn: () => Promise<unknown>, lock = true): Promise<boolean> {
 
 // ---- 设备 ----
 interface Row {
-  id: string
+  id: string // 种类/编号
   name: string
   port: string
   params: string
@@ -68,6 +68,7 @@ interface Row {
   forward: RemoteForwardConfig
   listening: boolean
   com: string
+  gone?: boolean // 远端已经没有，本机还留着端口
 }
 const rows = computed<Row[]>(() => {
   const r = remote.value
@@ -78,7 +79,7 @@ const rows = computed<Row[]>(() => {
     const problem = f?.problem ?? f?.virtualProblem
     const code = d.code === 'DEVICE_STOPPED' ? m('serial.stopped') : d.code ? payloadText({ code: `link.${d.code}` }) : ''
     return {
-      id: d.id,
+      id: 'serial/' + d.id,
       name: d.name || portName(d.port) || d.id,
       port: portName(d.port),
       params: d.params ?? '',
@@ -90,10 +91,27 @@ const rows = computed<Row[]>(() => {
       com: f?.virtualPort ?? '',
     }
   })
+  const targets = r.info?.forwards ?? []
+  for (const d of targets) {
+    const f = r.forwards.find((x) => x.target === 'forward' && x.device === d.id)
+    const code = d.code ? payloadText({ code: `link.${d.code}` }) : ''
+    const used = f?.clients ? m('forward.connections', { count: f.clients }) : ''
+    list.push({
+      id: 'forward/' + d.id,
+      name: d.name || d.target,
+      port: d.target,
+      params: '',
+      state: r.state !== 'online' ? '' : f?.problem ? payloadText(f.problem) : used || code || m('serial.idle'),
+      bad: !!f?.problem,
+      forward: f ?? { target: 'forward', device: d.id, name: d.name, port: 0, form: d.protocol, enabled: false },
+      listening: !!f?.listening,
+      com: '',
+    })
+  }
   // 远端已经没有、但本机还留着端口的
   for (const f of r.forwards) {
-    if (f.target !== 'serial' || devices.some((d) => d.id === f.device)) continue
-    list.push({ id: f.device ?? '', name: f.name || f.device || '', port: '', params: '', state: r.info ? payloadText({ code: 'link.DEVICE_NOT_FOUND' }) : m('remote.offline'), bad: false, forward: f, listening: f.listening, com: f.virtualPort ?? '' })
+    if (f.target === 'web' || (f.target === 'serial' ? devices : targets).some((d) => d.id === f.device)) continue
+    list.push({ gone: true, id: f.target + '/' + f.device, name: f.name || f.device || '', port: '', params: '', state: r.info ? payloadText({ code: 'link.DEVICE_NOT_FOUND' }) : m('remote.offline'), bad: false, forward: f, listening: f.listening, com: f.virtualPort ?? '' })
   }
   return list
 })
@@ -101,7 +119,9 @@ const forwardOf = (row: Row, change: Partial<RemoteForwardConfig>): RemoteForwar
   const { target, device, port, form, enabled, virtual } = row.forward
   return { target, device, port, form, enabled, virtual, name: row.name, ...change }
 }
-const setForward = (row: Row, change: Partial<RemoteForwardConfig>) => run(() => api.setForward(props.id, forwardOf(row, change)), false)
+// 转发的编号不会重用，远端已删除的关掉后不必留着
+const setForward = (row: Row, change: Partial<RemoteForwardConfig>) =>
+  run(() => (row.gone && row.forward.target === 'forward' && change.enabled === false ? api.deleteForward(props.id, 'forward', row.forward.device) : api.setForward(props.id, forwardOf(row, change))), false)
 
 // 没有驱动时先问要不要装
 const driver = computed(() => status.value?.virtualSerial)
@@ -121,8 +141,8 @@ async function savePort(row: Row) {
   if (e && port && port !== row.forward.port) await setForward(row, { port })
 }
 const columns = computed<Column<Row>[]>(() => [
-  { key: 'name', title: m('ui.name'), width: '27%', text: (r) => r.name },
-  { key: 'port', title: m('ui.location'), width: '10%', wide: 'xl', text: (r) => r.port },
+  { key: 'name', title: m('ui.name'), width: '24%', text: (r) => r.name },
+  { key: 'port', title: m('ui.location'), width: '15%', wide: 'xl', text: (r) => r.port },
   { key: 'params', title: m('serial.params'), width: '12%', wide: 'xl', text: (r) => r.params },
   { key: 'state', title: m('ui.state'), text: (r) => r.why || r.state },
   { key: 'form', title: m('serial.protocol'), width: '104px' },
@@ -177,10 +197,12 @@ async function remove() {
       <div class="split">
         <div class="mainc">
           <DataGrid :label="m('remote.devices')" :columns="columns" :rows="rows" :row-key="(r) => r.id" :off="() => !online" :empty="m('ui.none')">
-            <template #lead><Icon name="serial" /></template>
+            <template #lead="{ row }"><Icon :name="row.forward.target === 'forward' ? 'forward' : 'serial'" /></template>
             <template #state="{ row }"><span :class="{ err: row.bad }">{{ row.state }}</span></template>
             <template #form="{ row }">
+              <template v-if="row.forward.target === 'forward'">{{ row.forward.form?.toUpperCase() }}</template>
               <SelectBox
+                v-else
                 :model-value="row.forward.form ?? 'control'"
                 :label="m('serial.protocol')"
                 :width="96"
@@ -204,7 +226,8 @@ async function remove() {
               </span>
             </template>
             <template #virtual="{ row }">
-              <span class="set">
+              <span v-if="row.forward.target === 'forward'">–</span>
+              <span v-else class="set">
                 <SwitchBox :key="undo" :model-value="!!row.forward.virtual" :label="m('virtual.serial') + ' ' + row.name" @update:model-value="setVirtual(row, !!$event)" />
                 <span class="clip">{{ row.com || (row.forward.virtual && !row.bad ? m('virtual.creating') : '') }}</span>
               </span>

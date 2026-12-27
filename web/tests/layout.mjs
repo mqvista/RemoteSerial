@@ -15,7 +15,7 @@ const shots = readme ? fileURLToPath(new URL('../../docs/images', import.meta.ur
 const only = arg('--only')
 const scale = readme ? 2 : Number(arg('--scale') || 1)
 
-const pages = ['/', '/serial/b1', '/serial/b3', '/serial/b4', '/serial/b1/recordings', '/serial/b1/settings', '/serial/new', '/subnets/192.0.2.0_24', '/subnets/new', '/remotes/r1', '/remotes/r2', '/remotes/r1/settings', '/remotes/r2/settings', '/remotes/new', '/tailscale', '/tailscale/peers', '/tailscale/settings', '/tailcat', '/direct', '/access', '/settings', '/logs', '/about']
+const pages = ['/', '/serial/b1', '/serial/b3', '/serial/b4', '/serial/b1/recordings', '/serial/b1/settings', '/serial/new', '/forwards/f1a2', '/forwards/f3b4', '/forwards/new', '/subnets/192.0.2.0_24', '/subnets/new', '/remotes/r1', '/remotes/r2', '/remotes/r1/settings', '/remotes/r2/settings', '/remotes/new', '/tailscale', '/tailscale/peers', '/tailscale/settings', '/tailcat', '/direct', '/access', '/settings', '/logs', '/about']
 const freshPages = ['/', '/tailscale', '/tailcat', '/direct', '/access', '/logs']
 const readmeShots = { '/': 'overview', '/serial/b1': 'serial', '/remotes/r1': 'remote' }
 const scenes = readme ? [['demo', Object.keys(readmeShots)]] : [['full', pages], ['fresh', freshPages]]
@@ -65,7 +65,11 @@ function inspect(groups) {
     else if (!cut && !el.querySelector(':scope > *')) out.push('text spills out: ' + name(el))
   }
   // 可点的东西不能互相盖住，也不能跑到窗口外
-  const hits = [...document.querySelectorAll('main :is(a,button,input,select), nav :is(a,button)')].filter((el) => visible(el) && !el.closest('.xterm') && !el.closest('.save'))
+  const scrolledOut = (el) => {
+    const box = el.closest('nav .tree')?.getBoundingClientRect(), r = el.getBoundingClientRect()
+    return !!box && (r.bottom > box.bottom || r.top < box.top)
+  }
+  const hits = [...document.querySelectorAll('main :is(a,button,input,select), nav :is(a,button)')].filter((el) => visible(el) && !el.closest('.xterm') && !el.closest('.save') && !scrolledOut(el))
   const boxes = hits.map((el) => ({ el, r: el.getBoundingClientRect() }))
   for (const [i, a] of boxes.entries()) {
     if (a.el.closest('main') && (a.r.right > innerWidth + 1 || a.r.left < -1)) out.push('outside the window: ' + name(a.el))

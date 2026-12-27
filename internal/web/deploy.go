@@ -5,8 +5,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"time"
 
+	"rsagent/internal/config"
 	"rsagent/internal/deploy"
 	"rsagent/internal/msg"
 )
@@ -29,6 +31,7 @@ func (s *Server) deployOptions() deploy.Options {
 	if cfg.Channels.Direct.Enabled {
 		o.DirectPort = cfg.Channels.Direct.Port
 	}
+	o.TailnetUDP = cfg.Tailscale.EffectiveBackend() == config.BackendSystem && slices.ContainsFunc(cfg.Forwards, func(f config.Forward) bool { return f.Enabled && f.Protocol == "udp" })
 	return o
 }
 
@@ -41,8 +44,8 @@ func (s *Server) firewallBlocks(system bool) bool {
 	}
 	s.firewall.Lock()
 	defer s.firewall.Unlock()
-	if now := time.Now(); now.Sub(s.firewall.at) > 3*time.Second || s.firewall.port != o.DirectPort {
-		s.firewall.at, s.firewall.port, s.firewall.blocks = now, o.DirectPort, !deploy.FirewallOK(o)
+	if now := time.Now(); now.Sub(s.firewall.at) > 3*time.Second || s.firewall.port != o.DirectPort || s.firewall.udp != o.TailnetUDP {
+		s.firewall.at, s.firewall.port, s.firewall.udp, s.firewall.blocks = now, o.DirectPort, o.TailnetUDP, !deploy.FirewallOK(o)
 	}
 	return s.firewall.blocks
 }

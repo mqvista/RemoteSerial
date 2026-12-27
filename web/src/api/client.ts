@@ -33,6 +33,7 @@ import type {
   Channel,
   RemoteStatus,
   RemoteForwardConfig,
+  ForwardConfig,
 } from './types'
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -124,6 +125,10 @@ export const api = {
   setForward: (id: string, f: RemoteForwardConfig) => request<{ port: number }>(`/api/remotes/${encodeURIComponent(id)}/forwards`, json('PUT', f)),
   deleteForward: (id: string, target: string, device = '') =>
     request<{ remotes: RemoteStatus[] }>(`/api/remotes/${encodeURIComponent(id)}/forwards?${new URLSearchParams({ target, device })}`, { method: 'DELETE' }),
+
+  addForward: (f: Omit<ForwardConfig, 'id' | 'enabled'>) => request<{ id: string }>('/api/forwards', json('POST', f)),
+  updateForward: (id: string, f: Partial<Omit<ForwardConfig, 'id' | 'protocol'>>) => request<{ id: string }>(`/api/forwards/${encodeURIComponent(id)}`, json('PATCH', f)),
+  removeForward: (id: string) => request<{ id: string }>(`/api/forwards/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   serialPorts: () => request<{ ports: SerialPort[] }>('/api/serial/ports'),
   bridges: () => request<{ bridges: BridgeView[] }>('/api/bridges'),

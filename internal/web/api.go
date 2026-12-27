@@ -10,6 +10,7 @@ import (
 
 	"rsagent/internal/bridge"
 	"rsagent/internal/buildinfo"
+	"rsagent/internal/forward"
 	"rsagent/internal/i18n"
 	"rsagent/internal/link"
 	"rsagent/internal/logging"
@@ -84,6 +85,7 @@ func (s *Server) routes() {
 	api.HandleFunc("PUT /api/console", s.handleConsolePut)
 
 	s.accessRoutes(api)
+	s.forwardRoutes(api)
 	s.remoteRoutes(api)
 	api.HandleFunc("GET "+link.UpgradePath, s.handleLink)
 	api.HandleFunc("GET /ws/events", s.handleEvents)
@@ -112,6 +114,7 @@ type StatusResponse struct {
 	Tailscale      tsnode.Snapshot  `json:"tailscale"`
 	WebPort        int              `json:"webPort"`
 	Bridges        []bridge.Status  `json:"bridges"`
+	Forwards       []forward.Status `json:"forwards"`
 	Update         UpdateSummary    `json:"update"`
 	Access         *AccessView      `json:"access,omitempty"` // 通道与接入；空表示不可用
 	Remotes        []remote.Status  `json:"remotes"`
@@ -152,6 +155,7 @@ func (s *Server) buildStatus(r *http.Request) StatusResponse {
 		LanguageAuto:  cfg.Language == "",
 		WebPort:       cfg.Tailscale.WebPort,
 		Bridges:       []bridge.Status{},
+		Forwards:      s.forwardList(),
 		Access:        s.accessView(),
 		Remotes:       s.remoteList(),
 		VirtualSerial: VirtualSerial{Supported: vserial.Supported(), Installed: vserial.Installed()},

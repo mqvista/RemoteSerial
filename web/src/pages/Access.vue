@@ -17,7 +17,7 @@ import { confirm, toast } from '@/ui/feedback'
 import { api } from '@/api'
 import type { AccessGrant, AccessSession } from '@/api'
 import { refresh, status } from '@/stores/status'
-import { bridgeName, channelNames, pathText } from '@/stores/devices'
+import { bridgeName, channelNames, forwardName, pathText } from '@/stores/devices'
 import { formatWhen, listText, sinceText } from '@/utils/format'
 import { m } from '@/i18n/msg'
 
@@ -66,7 +66,7 @@ interface Live {
   path: string
   since: string
 }
-// 同一台设备可以有几条连接（清单、串口、管理界面），合成一行
+// 同一台设备可以有几条连接（清单、串口、转发、管理界面），合成一行
 const live = computed<Live[]>(() => {
   const by = new Map<string, AccessSession[]>()
   for (const s of access.value?.sessions ?? []) by.set(s.id, [...(by.get(s.id) ?? []), s])
@@ -81,6 +81,11 @@ const live = computed<Live[]>(() => {
 })
 function target(s: AccessSession): string {
   if (s.target === 'web') return m('settings.console')
+  if (s.target === 'forward') {
+    const f = status.value?.forwards.find((x) => x.id === s.device)
+    const name = f ? forwardName(f) : (s.device ?? '')
+    return (s.count ?? 1) > 1 ? `${name} (${s.count})` : name
+  }
   if (s.target !== 'serial') return ''
   const b = status.value?.bridges.find((x) => x.id === s.device)
   return b ? bridgeName(b) : (s.device ?? '')

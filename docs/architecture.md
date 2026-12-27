@@ -4,7 +4,7 @@
 
 ## 这是什么
 
-rsagent 是单文件程序，把一台电脑或路由器上的串口送到异地使用。同一个程序既是**被控端**（串口所在的一侧），也可以是**控制端**（连接远端、在本机给出端口的一侧）。
+rsagent 是单文件程序，把一台电脑或路由器上的串口，以及它能访问的网络端口，送到异地使用。同一个程序既是**被控端**（串口所在的一侧），也可以是**控制端**（连接远端、在本机给出端口的一侧）。
 
 ```mermaid
 flowchart LR
@@ -22,16 +22,19 @@ flowchart LR
     gate[身份与授权]
     web[管理界面与 API]
     bridge[串口桥接]
+    fwd[端口转发]
   end
   dev[(串口设备)]
+  lan[(内网设备)]
   tool --> ts
   browser --> ts
   tool --> ctl
   browser --> ctl
   ctl --> ts & tc & di
   ts & tc & di --> gate
-  gate --> web & bridge
+  gate --> web & bridge & fwd
   bridge --> dev
+  fwd --> lan
 ```
 
 ## 设备、使用方式、通道
@@ -41,6 +44,7 @@ flowchart LR
 | 设备 | 网络端口 | 本机端口 | 虚拟串口 | 虚拟 USB |
 |---|---|---|---|---|
 | 串口 | 裸 TCP、RFC2217 | ✓ | ✓ | — |
+| 端口转发 | TCP、UDP（R-014） | ✓ | — | — |
 | 局域网段 | 子网路由（只走 Tailscale） | — | — | — |
 | USB 设备（规划中） | — | — | — | ✓ |
 
@@ -71,10 +75,11 @@ flowchart LR
 | `cmd/tsprobe` | 联调用的临时 tailnet 节点 |
 | `internal/app` | 装配：core 的启动与退出、管理界面的监听、代理、状态文件、桌面模式 |
 | `internal/bridge` | 串口桥接；`Manager` 按配置与网络状态启停各桥接 |
+| `internal/forward` | 端口转发：连到目标、限制条数、随配置与网络启停（R-014） |
 | `internal/rfc2217` | RFC2217 的服务端与客户端 |
 | `internal/tsnode` | Tailscale 节点：内置 tsnet，或经 LocalAPI 使用本机的 tailscaled |
 | `internal/systs` | 本机 Tailscale 的检测（各平台）；OpenWrt 上的安装、启动与防火墙 |
-| `internal/link` | 三个通道共用的握手协议、设备清单的推送、远端地址的写法 |
+| `internal/link` | 三个通道共用的握手协议、设备清单的推送、远端地址的写法；TCP 与 UDP 的双向转发 |
 | `internal/secret` | 密钥与令牌的加密保存 |
 | `internal/access` | 被控端：Tailcat 与直连的监听；三个通道共用的授权（信任名单、待授权、单次授权、令牌）与全部连接的登记 |
 | `internal/fsutil` | 小文件的原子保存 |

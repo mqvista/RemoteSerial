@@ -6,15 +6,20 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"net/netip"
 	"os"
 	"runtime"
+	"slices"
 	"sync"
 	"time"
+
+	"tailscale.com/net/tsaddr"
 
 	"rsagent/internal/access"
 	"rsagent/internal/bridge"
 	"rsagent/internal/buildinfo"
 	"rsagent/internal/config"
+	"rsagent/internal/forward"
 	"rsagent/internal/link"
 	"rsagent/internal/tsnode"
 	"rsagent/internal/web"
@@ -27,7 +32,7 @@ func hostName() string {
 }
 
 // newAccess 把 Tailcat 与直连通道接到管理界面和串口桥接上。
-func newAccess(paths config.Paths, log *slog.Logger, srv *web.Server, bridges *bridge.Manager, updateWay string, onTailnet func(bool), onChange func()) (*access.Host, error) {
+func newAccess(paths config.Paths, log *slog.Logger, srv *web.Server, bridges *bridge.Manager, forwards *forward.Manager, updateWay string, onTailnet func(bool), onChange func()) (*access.Host, error) {
 	return access.New(access.Options{
 		Dir: paths.RemoteDir,
 		Log: log,
@@ -40,12 +45,17 @@ func newAccess(paths config.Paths, log *slog.Logger, srv *web.Server, bridges *b
 			b, ok := bridges.Get(id)
 			return serialDevice{b}, ok
 		},
+		Forward: func(id string) (access.Forward, bool) { return forwards.Get(id) },
 		Info: func() link.Info {
 			info := hostInfo(bridges)
+			info.Forwards = forwards.Info()
 			info.Update = updateWay
 			return info
 		},
-		OnActive:  bridges.SetHosted,
+		OnActive: func(on bool) {
+			bridges.SetHosted(on)
+			forwards.SetHosted(on)
+		},
 		OnTailnet: onTailnet,
 		OnChange:  onChange,
 	})
@@ -67,15 +77,16 @@ func hostInfo(bridges *bridge.Manager) link.Info {
 	return info
 }
 
-// admitSerial 认证直接连到串口端口的 tailnet 连接。host 为空时（启动中，或信任名单读不出来）只按设置判断。
-func admitSerial(node *tsnode.Node, host func() *access.Host, cfg *config.Config, log *slog.Logger) bridge.AdmitFunc {
-	return func(ctx context.Context, c net.Conn, serial string) (net.Conn, string, bool) {
+// admitTailnet 认证直接连到串口端口或转发端口的 tailnet 连接，target 是两者之一（link.TargetSerial 等）。
+// host 为空时（启动中，或信任名单读不出来）只按设置判断。
+func admitTailnet(node *tsnode.Node, host func() *access.Host, cfg *config.Config, log *slog.Logger, target string) func(context.Context, net.Conn, string) (net.Conn, string, bool) {
+	return func(ctx context.Context, c net.Conn, device string) (net.Conn, string, bool) {
 		remote := c.RemoteAddr().String()
 		wctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
 		id, err := node.WhoIs(wctx, remote)
 		if err != nil {
-			log.Warn("WhoIs failed, connection refused", "serial", serial, "remote", remote, "err", err)
+			log.Warn("WhoIs failed, connection refused", target, device, "remote", remote, "err", err)
 			_ = c.Close()
 			return nil, "", false
 		}
@@ -89,7 +100,7 @@ func admitSerial(node *tsnode.Node, host func() *access.Host, cfg *config.Config
 			if !access.TailnetOpen(cfg.Snapshot().Channels) {
 				code = link.CodeRejected
 			}
-		} else if s, why := h.Raw(c, id, serial); why == "" {
+		} else if s, why := h.Raw(c, id, target, device); why == "" {
 			c = s
 		} else {
 			code = why
@@ -97,14 +108,35 @@ func admitSerial(node *tsnode.Node, host func() *access.Host, cfg *config.Config
 		if code == "" {
 			return c, label, true
 		}
-		log.Warn("connection refused", "channel", link.ChannelTailscale, "serial", serial, "remote", label, "code", code)
-		reason := "access denied"
-		if code == link.CodePairingRequired {
-			reason = "waiting for approval"
+		log.Warn("connection refused", "channel", link.ChannelTailscale, target, device, "remote", label, "code", code)
+		if target == link.TargetSerial { // 其他协议的程序会把这行字当成数据
+			reason := "access denied"
+			if code == link.CodePairingRequired {
+				reason = "waiting for approval"
+			}
+			_, _ = c.Write([]byte("rsagent: " + reason + "\r\n"))
 		}
-		_, _ = c.Write([]byte("rsagent: " + reason + "\r\n"))
 		_ = c.Close()
 		return nil, "", false
+	}
+}
+
+// ownAdmin 判断一个地址是不是本程序的管理端口，端口转发不能通到那里（R-014）。
+func ownAdmin(cfg *config.Config) func(netip.AddrPort) bool {
+	return func(a netip.AddrPort) bool {
+		c, ip := cfg.Snapshot(), a.Addr().Unmap().WithZone("")
+		// tailnet 侧的端口只监听在 tailnet 地址上，本机其他地址的同一端口是别的程序
+		if port := int(a.Port()); port != c.ConsolePort() && (port != c.Tailscale.WebPort || !tsaddr.IsTailscaleIP(ip)) {
+			return false
+		}
+		if ip.IsLoopback() || ip.IsUnspecified() {
+			return true
+		}
+		addrs, _ := net.InterfaceAddrs()
+		return slices.ContainsFunc(addrs, func(x net.Addr) bool {
+			p, err := netip.ParsePrefix(x.String())
+			return err == nil && p.Addr().Unmap().WithZone("") == ip
+		})
 	}
 }
 

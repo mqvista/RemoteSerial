@@ -237,6 +237,7 @@ func (l *peerLink) open(ctx context.Context, h link.Hello) (*conn, error) {
 		}
 		return nil, msg.RemoteUnreachable().With(err)
 	}
+	link.SetKeepAlive(raw)
 	c := &conn{Conn: raw, l: l}
 	l.mu.Lock()
 	l.conns[c] = struct{}{}
@@ -276,10 +277,5 @@ func (c *conn) Close() error {
 	return c.Conn.Close()
 }
 
-// CloseWrite 让 link.Relay 能只结束一个方向。
-func (c *conn) CloseWrite() error {
-	if w, ok := c.Conn.(interface{ CloseWrite() error }); ok {
-		return w.CloseWrite()
-	}
-	return c.Close()
-}
+// CloseWrite 让转发时能只结束一个方向。
+func (c *conn) CloseWrite() error { return link.CloseWrite(c.Conn) }

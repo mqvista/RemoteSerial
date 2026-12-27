@@ -17,7 +17,9 @@ type Info struct {
 	Version string   `json:"version"`
 	OS      string   `json:"os,omitempty"`
 	Devices []Device `json:"devices"`
-	Update  string   `json:"update,omitempty"` // 能不能远程升级，见 UpdateRemote 等；空表示版本太旧，没有这个功能
+	// 端口转发另列：0.7.0 的控制端把 Devices 里的都当作串口显示
+	Forwards []Forward `json:"forwards,omitempty"`
+	Update   string    `json:"update,omitempty"` // 能不能远程升级，见 UpdateRemote 等；空表示版本太旧，没有这个功能
 }
 
 // 远程升级的方式（R-012）。
@@ -36,6 +38,15 @@ type Device struct {
 	Params string `json:"params,omitempty"` // 如 115200 8N1
 	User   string `json:"user,omitempty"`   // 正在使用它的人
 	Code   Code   `json:"code,omitempty"`   // 现在不能使用的原因
+}
+
+// Forward 是被控端的一条端口转发（R-014）。
+type Forward struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Protocol string `json:"protocol"` // FormTCP 或 FormUDP
+	Target   string `json:"target"`
+	Code     Code   `json:"code,omitempty"` // 现在不能使用的原因
 }
 
 type watchFrame struct {

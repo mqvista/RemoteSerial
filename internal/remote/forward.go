@@ -88,7 +88,7 @@ func (w *forwarder) set(change func()) {
 // run 监听到 ctx 取消；端口被占用时定时重试。
 func (w *forwarder) run(ctx context.Context) {
 	for ctx.Err() == nil {
-		ln, err := listenLocal(w.f.Port)
+		ln, err := listenLocal(w.f)
 		if err != nil {
 			w.l.m.o.Log.Warn("local port unavailable", "port", w.f.Port, "err", err)
 			w.set(func() { w.problem = problemOf(msg.RemotePortInUse(w.f.Port).With(err)) })
@@ -97,10 +97,19 @@ func (w *forwarder) run(ctx context.Context) {
 		}
 		w.set(func() { w.listening, w.problem = true, nil })
 		stop := context.AfterFunc(ctx, func() { _ = ln.Close() })
-		if w.f.Target == link.TargetWeb {
-			w.serveWeb(ctx, ln)
-		} else {
-			w.serveSerial(ctx, ln)
+		switch ln := ln.(type) {
+		case net.PacketConn:
+			err = link.ServePackets(ln, func(c net.Conn) { w.serve(ctx, c) })
+			if ctx.Err() == nil {
+				w.l.m.o.Log.Warn("local port failed", "port", w.f.Port, "err", err)
+				sleep(ctx, time.Second)
+			}
+		case net.Listener:
+			if w.f.Target == link.TargetWeb {
+				w.serveWeb(ctx, ln)
+			} else {
+				w.accept(ctx, ln)
+			}
 		}
 		stop()
 		_ = ln.Close()
@@ -115,7 +124,7 @@ func (w *forwarder) open(ctx context.Context) (net.Conn, error) {
 	return c, err
 }
 
-func (w *forwarder) serveSerial(ctx context.Context, ln net.Listener) {
+func (w *forwarder) accept(ctx context.Context, ln net.Listener) {
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	for {
@@ -127,19 +136,30 @@ func (w *forwarder) serveSerial(ctx context.Context, ln net.Listener) {
 			}
 			return
 		}
-		wg.Go(func() {
-			defer context.AfterFunc(ctx, func() { _ = c.Close() })()
-			r, err := w.open(ctx)
-			if err != nil {
-				w.l.m.o.Log.Info("remote serial port not available", "remote", w.l.saved.ID, "serial", w.f.Device, "err", err)
-				_ = c.Close()
-				return
-			}
-			w.set(func() { w.clients++ })
-			link.Relay(c, r)
-			w.set(func() { w.clients-- })
-		})
+		wg.Go(func() { w.serve(ctx, c) })
 	}
+}
+
+// serve 为本机的一条连接打开远端的设备并转发，阻塞到结束。打不开时关闭 c；端口转发的目标连不上也是这样，
+// 本机的程序看到的与直接连目标时相近。
+func (w *forwarder) serve(ctx context.Context, c net.Conn) {
+	defer context.AfterFunc(ctx, func() { _ = c.Close() })()
+	r, err := w.open(ctx)
+	if err != nil {
+		w.l.m.o.Log.Info("remote device not available", "remote", w.l.saved.ID, w.f.Target, w.f.Device, "err", err)
+		_ = c.Close()
+		return
+	}
+	w.set(func() { w.clients++ })
+	switch {
+	case w.f.Target == link.TargetSerial:
+		link.Relay(c, r)
+	case w.f.Form == link.FormUDP:
+		link.RelayPackets(c, link.Packets(r))
+	default:
+		link.Splice(c, r)
+	}
+	w.set(func() { w.clients-- })
 }
 
 // serveWeb 把远端的管理界面开在本机端口上。

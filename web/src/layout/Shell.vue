@@ -11,7 +11,7 @@ import { menuKey } from '@/ui/menu'
 import { api } from '@/api'
 import { needLogin, sessionInfo } from '@/stores/session'
 import { startStatus, status, stopStatus } from '@/stores/status'
-import { bridgeName, bridgePort, channelLight, loadSubnets, portName, remoteName, remoteStateText, serialUse, subnets, subnetSlug, tailscaleLight, useText } from '@/stores/devices'
+import { bridgeName, bridgePort, channelLight, forwardName, forwardText, loadSubnets, portName, remoteName, remoteStateText, serialUse, subnets, subnetSlug, tailscaleLight, useText } from '@/stores/devices'
 import { m } from '@/i18n/msg'
 
 const route = useRoute()
@@ -82,6 +82,7 @@ provide(menuKey, { narrow, open, show })
             :label="m('nav.addDevice')"
             :items="[
               { icon: 'serial', label: m('serial.serialPort'), to: { name: 'serial-new' } },
+              { icon: 'forward', label: m('forward.portForwarding'), to: { name: 'forward-new' } },
               { icon: 'net', label: m('subnet.subnet'), to: { name: 'subnet-new' } },
             ]"
           />
@@ -94,6 +95,15 @@ provide(menuKey, { narrow, open, show })
           :label="bridgeName(b)"
           :meta="['stopped', 'absent', 'error'].includes(serialUse(b)) ? useText(b) : bridgePort(b)"
           :off="['stopped', 'absent', 'error'].includes(serialUse(b))"
+        />
+        <TreeLink
+          v-for="f in status?.forwards"
+          :key="f.id"
+          :to="{ name: 'forward', params: { id: f.id } }"
+          icon="forward"
+          :label="forwardName(f)"
+          :meta="['off', 'error'].includes(f.state) ? forwardText(f) : f.protocol.toUpperCase() + ' ' + f.port"
+          :off="['off', 'error'].includes(f.state)"
         />
         <TreeLink v-for="c in subnets.advertised" :key="c" :to="{ name: 'subnet', params: { slug: subnetSlug(c) } }" icon="net" :label="c" />
 
@@ -110,11 +120,11 @@ provide(menuKey, { narrow, open, show })
             :off="r.state !== 'online'"
           />
           <TreeLink
-            v-for="f in r.forwards.filter((x) => x.target === 'serial' && (x.enabled || x.virtual))"
+            v-for="f in r.forwards.filter((x) => x.target !== 'web' && (x.enabled || x.virtual))"
             :key="r.id + f.device"
             kid
             :to="{ name: 'remote', params: { id: r.id } }"
-            icon="serial"
+            :icon="f.target === 'forward' ? 'forward' : 'serial'"
             :label="f.name || f.device || ''"
             :meta="f.virtualPort || (f.enabled ? ':' + f.port : '')"
             :off="r.state !== 'online'"

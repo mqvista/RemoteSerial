@@ -14,7 +14,9 @@ import (
 	"rsagent/internal/buildinfo"
 	"rsagent/internal/config"
 	"rsagent/internal/deploy"
+	"rsagent/internal/forward"
 	"rsagent/internal/i18n"
+	"rsagent/internal/link"
 	"rsagent/internal/logging"
 	"rsagent/internal/netproxy"
 	"rsagent/internal/platform"
@@ -91,6 +93,8 @@ func Run(ctx context.Context, o Options) error {
 		lg.Info("default config created", "file", paths.ConfigFile)
 	}
 
+	link.ShortenKeepAlive() // 要在节点启动之前
+
 	hub := web.NewHub()
 	var srv *web.Server
 
@@ -102,17 +106,24 @@ func Run(ctx context.Context, o Options) error {
 		OnStopped: in.stopped,
 		OnChange:  func(tsnode.Snapshot) { hub.Notify() },
 	})
-	bridges := bridge.NewManager(lg.Logger.With("mod", "bridge"), admitSerial(node, host.Load, cfg, lg.Logger.With("mod", "bridge")), hub.Notify)
+	bridges := bridge.NewManager(lg.Logger.With("mod", "bridge"), admitTailnet(node, host.Load, cfg, lg.Logger.With("mod", "bridge"), link.TargetSerial), hub.Notify)
+	fwdLog := lg.Logger.With("mod", "forward")
+	forwards := forward.NewManager(forward.Options{
+		Log: fwdLog, Admit: admitTailnet(node, host.Load, cfg, fwdLog, link.TargetForward), Own: ownAdmin(cfg), OnChange: hub.Notify,
+	})
 	in.open = func() {
 		con.nodeStarted()
 		bridges.SetListener(node.Listen)
+		forwards.SetNetwork(node)
 	}
 	in.close = func() {
 		con.nodeStopped()
 		bridges.ClearListener()
+		forwards.SetNetwork(nil)
 	}
 	con.node = node
 	bridges.Apply(cfg.Bridges)
+	forwards.Apply(cfg.Forwards)
 	prx := newProxyCtl(ctx, lg.Logger.With("mod", "proxy"), node, cfg.Proxy)
 	go prx.loop()
 
@@ -139,6 +150,7 @@ func Run(ctx context.Context, o Options) error {
 		Paths:       paths,
 		Node:        node,
 		Bridges:     bridges,
+		Forwards:    forwards,
 		Hub:         hub,
 		ShowUI:      o.ShowUI,
 		SetLogLevel: lg.SetLevel,
@@ -158,7 +170,7 @@ func Run(ctx context.Context, o Options) error {
 		}
 		in.allow(cfg.Snapshot().Channels.Tailscale.Enabled)
 	}
-	h, err := newAccess(paths, lg.Logger.With("mod", "access"), srv, bridges, updateWay, in.allow, hub.Notify)
+	h, err := newAccess(paths, lg.Logger.With("mod", "access"), srv, bridges, forwards, updateWay, in.allow, hub.Notify)
 	if err != nil {
 		// 信任名单读不出来时不开放通道，其余功能照常
 		lg.Error("remote access unavailable", "err", err)
@@ -219,6 +231,7 @@ func Run(ctx context.Context, o Options) error {
 	}
 	if err != nil {
 		bridges.StopAll()
+		forwards.StopAll()
 		_ = node.Stop()
 		return fmt.Errorf("listen on %s: %w", bind, err)
 	}
@@ -227,6 +240,7 @@ func Run(ctx context.Context, o Options) error {
 	<-ctx.Done()
 	con.wait()
 	bridges.StopAll()
+	forwards.StopAll()
 	if stopErr := node.Stop(); stopErr != nil {
 		lg.Warn("stopping node", "err", stopErr)
 	}

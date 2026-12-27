@@ -10,8 +10,8 @@ import (
 	"rsagent/internal/tsnode"
 )
 
-// tailnet 来的设备有三种进法：另一台 rsagent（ServeTailnet）、浏览器（CheckTailnet）、直接连串口端口的
-// 工具（Raw）。身份都由 tailnet 认定，授权与登记和其他通道一样（R-013）。
+// tailnet 来的设备有三种进法：另一台 rsagent（ServeTailnet）、浏览器（CheckTailnet）、直接连串口端口或
+// 转发端口的程序（Raw）。身份都由 tailnet 认定，授权与登记和其他通道一样（R-013）。
 
 // TailnetOpen 判断只凭设置，tailnet 设备能不能进来。信任名单读不出来时用它。
 func TailnetOpen(c config.Channels) bool { return c.Tailscale.Enabled && c.Open }
@@ -63,13 +63,13 @@ func (h *Host) ServeTailnet(c net.Conn, id *tsnode.Identity) {
 	h.admit(c, peer, hello)
 }
 
-// Raw 认证并登记一条直接连到串口端口的 tailnet 连接。没有通过时原因在 code 里，c 仍由调用方关闭。
-func (h *Host) Raw(c net.Conn, id *tsnode.Identity, serial string) (net.Conn, link.Code) {
+// Raw 认证并登记一条直接连到串口或转发端口的 tailnet 连接。没有通过时原因在 code 里，c 仍由调用方关闭。
+func (h *Host) Raw(c net.Conn, id *tsnode.Identity, target, device string) (net.Conn, link.Code) {
 	peer, code := h.authorizeTailnet(id, true)
 	if code != "" {
 		return nil, code
 	}
-	s := h.register(c, peer, link.TargetSerial, serial)
+	s := h.register(c, peer, target, device)
 	if s == nil {
 		return nil, link.CodeRejected
 	}

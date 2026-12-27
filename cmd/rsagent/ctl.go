@@ -81,6 +81,17 @@ func (c *cli) ctlCmd() *cobra.Command {
 	f.IntVar(&add.tcpPort, "tcp-port", 0, "TCP port; 0 picks a free one")
 	f.BoolVar(&add.matchUSB, "match-usb", false, "follow the USB device when its port name changes")
 
+	var fwd forwardAdd
+	forwardAddCmd := op("forward-add", "Forward a port to an address this device can reach", cobra.NoArgs, func(a *apiClient, _ []string) (any, error) {
+		return a.call("POST", "/api/forwards", map[string]any{"name": fwd.name, "protocol": fwd.protocol, "target": fwd.target, "port": fwd.port})
+	})
+	f = forwardAddCmd.Flags()
+	f.StringVar(&fwd.target, "target", "", "address to forward to, e.g. 192.168.10.5:502")
+	f.StringVar(&fwd.name, "name", "", "name; empty uses the target")
+	f.StringVar(&fwd.protocol, "protocol", "tcp", "tcp | udp")
+	f.IntVar(&fwd.port, "port", 0, "network port; 0 picks a free one")
+	_ = forwardAddCmd.MarkFlagRequired("target")
+
 	var port int
 	var lan string
 	console := op("console", "Show or change the console port and LAN access", cobra.NoArgs, func(a *apiClient, _ []string) (any, error) {
@@ -124,6 +135,17 @@ func (c *cli) ctlCmd() *cobra.Command {
 		bridgeAddCmd,
 		op("bridge-remove <id>", "Remove a bridge", cobra.ExactArgs(1), func(a *apiClient, args []string) (any, error) {
 			return ctlBridgeRemove(a, args[0])
+		}),
+		pass("forwards", "Forwarded ports", "GET", "/api/forwards"),
+		forwardAddCmd,
+		op("forward <id> start|stop", "Start or stop a forwarded port", cobra.ExactArgs(2), func(a *apiClient, args []string) (any, error) {
+			if args[1] != "start" && args[1] != "stop" {
+				return nil, fmt.Errorf("unknown forward action %q", args[1])
+			}
+			return a.call("PATCH", "/api/forwards/"+url.PathEscape(args[0]), map[string]bool{"enabled": args[1] == "start"})
+		}),
+		op("forward-remove <id>", "Remove a forwarded port", cobra.ExactArgs(1), func(a *apiClient, args []string) (any, error) {
+			return a.call("DELETE", "/api/forwards/"+url.PathEscape(args[0]), nil)
 		}),
 		console,
 		pass("token", "One-time console login token, valid for 60 s", "POST", "/api/session/token"),
@@ -394,6 +416,12 @@ func ctlBridges(c *apiClient) ([]config.Bridge, error) {
 	return out, nil
 }
 
+// forwardAdd 是 forward-add 的选项。
+type forwardAdd struct {
+	target, name, protocol string
+	port                   int
+}
+
 // bridgeAdd 是 bridge-add 的选项。
 type bridgeAdd struct {
 	device, name, mode string
@@ -421,6 +449,11 @@ func ctlBridgeAdd(c *apiClient, o bridgeAdd) (any, error) {
 		ports[b.TCPPort] = true
 		if b.LocalPort > 0 {
 			ports[b.LocalPort] = true
+		}
+	}
+	for _, f := range c.cfg.Forwards {
+		if f.Protocol == "tcp" {
+			ports[f.Port] = true
 		}
 	}
 	id := ""

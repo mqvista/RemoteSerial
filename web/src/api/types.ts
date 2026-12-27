@@ -153,6 +153,23 @@ export interface SerialPort {
   usedBy?: string
 }
 
+/** 一条端口转发（R-014）。 */
+export interface ForwardConfig {
+  id: string
+  name: string
+  protocol: ForwardProtocol
+  target: string // 主机:端口
+  port: number // 新增时 0 为自动选择
+  enabled: boolean
+}
+export type ForwardProtocol = 'tcp' | 'udp'
+
+export interface ForwardStatus extends ForwardConfig {
+  state: 'off' | 'noChannel' | 'ready' | 'error'
+  clients: number
+  problem?: MsgPayload
+}
+
 export interface Status {
   host: string // 电脑名
   language?: string
@@ -170,6 +187,7 @@ export interface Status {
   tailscale: TailscaleSnapshot
   webPort: number
   bridges: BridgeStatus[]
+  forwards: ForwardStatus[]
   update: { available: boolean; latest?: string; downloaded?: string; applying?: string; percent?: number } // applying 为正在换成的版本
   access?: AccessStatus // 不可用时没有
   remotes: RemoteStatus[]
@@ -211,11 +229,12 @@ export interface AccessSession {
   id: string // 与授权的 id 相同；没有单独批准过的没有对应的授权
   name: string
   channel: Channel
-  target: 'serial' | 'web' | 'watch'
+  target: 'serial' | 'forward' | 'web' | 'watch'
   device?: string
   remote?: string
   relay?: string
   since: string
+  count?: number // 端口转发：合成一条的连接数
 }
 
 export type RemoteState = 'off' | 'connecting' | 'online' | 'pairing' | 'refused' | 'offline'
@@ -234,7 +253,7 @@ export interface RemoteStatus {
   since?: string
   rttMs?: number
   path: { addr?: string; relay?: string }
-  info?: { name: string; version: string; os?: string; devices: RemoteDevice[]; update?: 'remote' | 'package' | 'blocked' } // update：能不能远程升级，空为版本太旧
+  info?: { name: string; version: string; os?: string; devices: RemoteDevice[]; forwards?: RemoteForwardInfo[]; update?: 'remote' | 'package' | 'blocked' } // update：能不能远程升级，空为版本太旧
   forwards: RemoteForward[]
   updateTo?: string // 可以升级到的版本
   update?: { phase: 'preparing' | 'sending' | 'confirming' | 'done' | 'failed'; version?: string; sent?: number; total?: number; problem?: MsgPayload }
@@ -250,12 +269,20 @@ export interface RemoteDevice {
   code?: string // 现在不能使用的原因，见 locales 的 link 组
 }
 
+export interface RemoteForwardInfo {
+  id: string
+  name: string
+  protocol: ForwardProtocol
+  target: string
+  code?: string
+}
+
 export interface RemoteForwardConfig {
-  target: 'serial' | 'web'
+  target: 'serial' | 'forward' | 'web'
   device?: string
   name?: string
   port: number // 0 为自动选择
-  form?: 'control' | 'raw' // control 带波特率与控制线（RFC2217）
+  form?: 'control' | 'raw' | ForwardProtocol // control 带波特率与控制线（RFC2217）；端口转发为它的协议
   enabled: boolean
   virtual?: boolean // 另在本机给出虚拟串口，与本机端口各自开关
 }

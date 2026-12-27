@@ -5,7 +5,7 @@
   </picture>
 </p>
 <h1 align="center">RemoteSerial</h1>
-<p align="center">把一台电脑或路由器上的串口，安全地送到另一地使用。</p>
+<p align="center">把一台电脑或路由器上的串口与内网端口，安全地送到另一地使用。</p>
 <p align="center">
   <a href="../../releases/latest">下载</a>　<a href="docs/使用说明.md">使用说明</a>　<a href="docs/architecture.md">架构</a>　<a href="docs/plan.md">计划</a>
 </p>
@@ -30,6 +30,7 @@
 - **自动发现**：同一 tailnet 中运行着 rsagent 的设备自动列出，一键连接。
 - **逐个授权**：三个通道同一套规则，新设备先授权，也可以只授权一次；按设备与通道分别记，撤销后立即断开。
 - **无人值守**：登录后启动或系统服务，断线与拔插后自动恢复，按 USB 识别码认设备，可在界面中更新，也可以从另一台电脑远程升级，失败时自动换回旧版本。
+- **端口转发**：把只有远端能访问的地址（PLC、网关、摄像头的网页）经三种通道送到自己的电脑，TCP 与 UDP 都可以。
 - **子网共用**：把远端局域网的网段共用给 tailnet。
 - **OpenWrt**：提供套件与 LuCI 页面。
 
@@ -84,7 +85,7 @@ rsagent remote       list | add | edit | enable | disable | retry | remove | ope
 rsagent provision    --auth-key <key> --tags tag:x [--hostname 名]  无人值守入网（支持 OAuth client secret）
 rsagent tailscale    status | backend <embedded|system>  内置节点或本机已装的 Tailscale；install | start | firewall 仅 OpenWrt
 rsagent screen       photonicat <install|remove|status>  Photonicat 2 的小屏幕
-rsagent ctl          status | service | bridge | console | token | password | tailscale …  JSON 接口（LuCI 使用）
+rsagent ctl          status | service | bridge | forward | console | token | password | tailscale …  JSON 接口（LuCI 使用）
 rsagent update       [--check]  检查、下载并应用更新
 rsagent quit         让本机运行中的托盘实例退出
 rsagent version

@@ -116,6 +116,22 @@ export interface MessageParams {
   'deploy.startup': undefined
   'deploy.stopRemoteText': undefined
   'deploy.stopService': undefined
+  'forward.addTitle': undefined
+  'forward.badProtocol': { value: string | number }
+  'forward.connections': { count: string | number }
+  'forward.delete': undefined
+  'forward.deleteText': { name: string | number }
+  'forward.enterTarget': undefined
+  'forward.interrupts': { count: string | number }
+  'forward.notFound': undefined
+  'forward.onlyTcp': undefined
+  'forward.ownPort': undefined
+  'forward.portForwarding': undefined
+  'forward.protocolFixed': undefined
+  'forward.target': undefined
+  'forward.tooMany': { count: string | number }
+  'forward.unavailable': undefined
+  'forward.unreachable': { target: string | number }
   'link.BAD_REQUEST': undefined
   'link.BLOCKED': undefined
   'link.BUSY': undefined
@@ -123,6 +139,7 @@ export interface MessageParams {
   'link.DEVICE_STOPPED': undefined
   'link.PAIRING_REQUIRED': undefined
   'link.REJECTED': undefined
+  'link.TARGET_UNREACHABLE': undefined
   'link.TOKEN_INVALID': undefined
   'link.TOKEN_REQUIRED': undefined
   'link.UNSUPPORTED': undefined

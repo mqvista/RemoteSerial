@@ -17,6 +17,8 @@ export const router = createRouter({
     { path: '/', name: 'overview', component: Overview },
     { path: '/serial/new', name: 'serial-new', component: () => import('@/pages/SerialNew.vue') },
     { path: '/serial/:id/:tab(recordings|settings)?', name: 'serial', component: () => import('@/pages/Serial.vue'), props: true },
+    { path: '/forwards/new', name: 'forward-new', component: () => import('@/pages/ForwardNew.vue') },
+    { path: '/forwards/:id', name: 'forward', component: () => import('@/pages/Forward.vue'), props: true },
     { path: '/subnets/new', name: 'subnet-new', component: () => import('@/pages/SubnetNew.vue') },
     { path: '/subnets/:slug', name: 'subnet', component: () => import('@/pages/Subnet.vue'), props: true },
     { path: '/remotes/new', name: 'remote-new', component: () => import('@/pages/RemoteNew.vue') },

@@ -17,7 +17,7 @@ import (
 	"rsagent/internal/remote"
 )
 
-// remoteCmd 使用其他电脑上的串口。<remote> 与 <device> 可以写编号或名称。
+// remoteCmd 使用其他电脑上的串口与转发的端口。<remote> 与 <device> 可以写编号或名称。
 func (c *cli) remoteCmd() *cobra.Command {
 	// on 找到 args[0] 指的远端后执行 run
 	on := func(use, short string, args cobra.PositionalArgs, run func(a *apiClient, r remote.Status, args []string) error) *cobra.Command {
@@ -75,7 +75,7 @@ func (c *cli) remoteCmd() *cobra.Command {
 
 	var port int
 	var raw, virtual bool
-	open := on("open <remote> <device>|web", "Open a remote serial port or admin page on a local port", cobra.ExactArgs(2), func(a *apiClient, r remote.Status, args []string) error {
+	open := on("open <remote> <device>|web", "Open a remote serial port, forwarded port or admin page on a local port", cobra.ExactArgs(2), func(a *apiClient, r remote.Status, args []string) error {
 		f, err := findForward(r, args[0])
 		if err != nil {
 			return err
@@ -87,6 +87,9 @@ func (c *cli) remoteCmd() *cobra.Command {
 		}
 		if virtual {
 			return openVirtual(a, r, f)
+		}
+		if f.Target == link.TargetForward && raw {
+			return errors.New("--raw is only for serial ports")
 		}
 		f.Port, f.Enabled = port, true
 		if f.Target == link.TargetSerial {
@@ -108,8 +111,8 @@ func (c *cli) remoteCmd() *cobra.Command {
 	open.MarkFlagsMutuallyExclusive("virtual", "port")
 	open.MarkFlagsMutuallyExclusive("virtual", "raw")
 
-	return group(&cobra.Command{Use: "remote", Short: "Use serial ports of other computers"},
-		&cobra.Command{Use: "list", Short: "Show the saved remotes, their serial ports and local ports", Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error { return c.remoteList() }},
+	return group(&cobra.Command{Use: "remote", Short: "Use serial ports and forwarded ports of other computers"},
+		&cobra.Command{Use: "list", Short: "Show the saved remotes, their devices and local ports", Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error { return c.remoteList() }},
 		&cobra.Command{
 			Use: "add [name]", Short: "Save a remote and connect; the address is read from stdin",
 			Long: `Save a remote and connect. The address, and the token of a direct address, are read
@@ -238,8 +241,8 @@ func findForward(r remote.Status, ref string) (remote.Forward, error) {
 	}
 	byID := map[string]remote.Forward{}
 	for _, f := range r.Forwards {
-		if f.Target == link.TargetSerial {
-			byID[f.Device] = remote.Forward{Target: f.Target, Device: f.Device, Name: f.Name}
+		if f.Target != link.TargetWeb {
+			byID[f.Device] = remote.Forward{Target: f.Target, Device: f.Device, Name: f.Name, Form: f.Form}
 		}
 	}
 	if r.Info != nil {
@@ -247,6 +250,9 @@ func findForward(r remote.Status, ref string) (remote.Forward, error) {
 			if d.Kind == link.TargetSerial {
 				byID[d.ID] = remote.Forward{Target: link.TargetSerial, Device: d.ID, Name: d.Name}
 			}
+		}
+		for _, d := range r.Info.Forwards {
+			byID[d.ID] = remote.Forward{Target: link.TargetForward, Device: d.ID, Name: d.Name, Form: d.Protocol}
 		}
 	}
 	if f, ok := byID[ref]; ok {
@@ -258,7 +264,7 @@ func findForward(r remote.Status, ref string) (remote.Forward, error) {
 			hit = append(hit, f)
 		}
 	}
-	return one(hit, "serial port", ref)
+	return one(hit, "device", ref)
 }
 
 // one 要求按名称恰好找到一个。
@@ -273,12 +279,14 @@ func one[T any](hit []T, what, ref string) (T, error) {
 	return none, fmt.Errorf("more than one %s is called %q; use its ID", what, ref)
 }
 
-// forwardURL 是串口软件或浏览器中填写的地址。
+// forwardURL 是串口软件、浏览器或其他程序中填写的地址。
 func forwardURL(f remote.Forward, port int) string {
 	addr := "127.0.0.1:" + strconv.Itoa(port)
 	switch {
 	case f.Target == link.TargetWeb:
 		return "http://" + addr + "/"
+	case f.Target == link.TargetForward:
+		return f.Form + "://" + addr
 	case f.Form == link.FormControl:
 		return "rfc2217://" + addr
 	}
@@ -353,6 +361,11 @@ func (c *cli) remoteList() error {
 			for _, d := range r.Info.Devices {
 				k := d.Kind + "/" + d.ID
 				ports = append(ports, []string{r.Name, d.ID, d.Name, d.Port, string(d.Code), local[k]})
+				delete(local, k)
+			}
+			for _, d := range r.Info.Forwards {
+				k := link.TargetForward + "/" + d.ID
+				ports = append(ports, []string{r.Name, d.ID, d.Name, d.Protocol + "://" + d.Target, string(d.Code), local[k]})
 				delete(local, k)
 			}
 		}

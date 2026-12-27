@@ -3,8 +3,8 @@
 // 连接建立后（Tailcat 隧道内的 TCP 流，或直连的 TLS 连接），控制端先发一帧 Hello，被控端认证后回一帧
 // Reply；通过后连接上只剩目标的原始数据，不再有任何封装。帧为 4 字节魔数、2 字节大端长度与 JSON。
 //
-// 目标是管理界面（web，HTTP）、设备清单（watch），或一个设备，设备写作种类加编号（R-010）；现在的种类只有
-// serial，以后加 USB 不改协议。要访问多个目标就开多条连接，不在一条连接里复用。
+// 目标是管理界面（web，HTTP）、设备清单（watch），或一个设备，设备写作种类加编号（R-010）；现在的种类有
+// serial 与 forward，以后加 USB 不改协议。要访问多个目标就开多条连接，不在一条连接里复用。
 //
 // Tailscale 上的控制端用同一套协议，连接由管理端口的 HTTP 升级而来，对端身份由 tailnet 认定（upgrade.go）。
 package link
@@ -27,9 +27,10 @@ const HandshakeTimeout = 10 * time.Second
 
 // 目标。
 const (
-	TargetWeb    = "web"
-	TargetWatch  = "watch"  // 设备清单与变化，也用来判断远端是否在线（watch.go）
-	TargetSerial = "serial" // 串口，编号为桥接 id
+	TargetWeb     = "web"
+	TargetWatch   = "watch"   // 设备清单与变化，也用来判断远端是否在线（watch.go）
+	TargetSerial  = "serial"  // 串口，编号为桥接 id
+	TargetForward = "forward" // 端口转发（R-014）
 )
 
 // Hello 由控制端发出。Token 只在直连（或用令牌经 Tailcat 接入）时带上。
@@ -38,13 +39,19 @@ type Hello struct {
 	Token  string `json:"token,omitempty"`
 	Target string `json:"target"`
 	ID     string `json:"id,omitempty"`   // 设备编号，web 时为空
-	Form   string `json:"form,omitempty"` // 使用方式：FormControl 或 FormRaw
+	Form   string `json:"form,omitempty"` // 使用方式：串口为 FormControl 或 FormRaw，端口转发为 FormTCP 或 FormUDP
 }
 
 // 串口的使用方式。
 const (
 	FormControl = "control" // 数据之外还带波特率、控制线（RFC2217 编码）
 	FormRaw     = "raw"     // 只有数据，参数用被控端配置的
+)
+
+// 端口转发的协议，同配置中的写法。UDP 的数据报见 Packets。
+const (
+	FormTCP = "tcp"
+	FormUDP = "udp"
 )
 
 // Code 是被控端拒绝连接的原因，两端按它判断，不看文字。
@@ -61,12 +68,13 @@ const (
 	CodeDeviceStopped   Code = "DEVICE_STOPPED"
 	CodeUnsupported     Code = "UNSUPPORTED" // 被控端不认识这种设备或使用方式
 	CodeBusy            Code = "BUSY"
+	CodeUnreachable     Code = "TARGET_UNREACHABLE" // 端口转发：被控端连不上目标
 )
 
 // Codes 是全部原因，每个都要有界面文字（locales 的 link 组）。
 var Codes = []Code{
 	CodeBadRequest, CodePairingRequired, CodeRejected, CodeBlocked, CodeTokenRequired,
-	CodeTokenInvalid, CodeDeviceNotFound, CodeDeviceStopped, CodeUnsupported, CodeBusy,
+	CodeTokenInvalid, CodeDeviceNotFound, CodeDeviceStopped, CodeUnsupported, CodeBusy, CodeUnreachable,
 }
 
 // Reply 由被控端发出，Code 为空表示通过。
@@ -155,17 +163,13 @@ func Open(c net.Conn, h Hello) error {
 // relayDrain 是一个方向结束后，另一个方向最多还能继续的时间。
 const relayDrain = 2 * time.Second
 
-// Relay 双向转发直到两边都结束。一个方向结束时半关闭对端，另一个方向再给 relayDrain 收尾，
+// Relay 双向转发串口的数据，直到两边都结束。一个方向结束时半关闭对端，另一个方向再给 relayDrain 收尾，
 // 对端消失时不会留下半开的连接。
 func Relay(a, b net.Conn) {
 	done := make(chan struct{}, 2)
 	cp := func(dst, src net.Conn) {
 		_, _ = io.Copy(dst, src)
-		if cw, ok := dst.(interface{ CloseWrite() error }); ok {
-			_ = cw.CloseWrite()
-		} else {
-			_ = dst.Close()
-		}
+		_ = CloseWrite(dst)
 		done <- struct{}{}
 	}
 	go cp(a, b)

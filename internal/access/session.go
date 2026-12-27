@@ -50,6 +50,10 @@ func (s *session) forget() {
 	})
 }
 
+// NetConn 与 CloseWrite 让保活与半关闭到得了里面的连接。
+func (s *session) NetConn() net.Conn { return s.Conn }
+func (s *session) CloseWrite() error { return link.CloseWrite(s.Conn) }
+
 // 串口桥接要按需设置这几项，不能被外层挡住。
 
 func (s *session) SetNoDelay(on bool) error {
@@ -117,7 +121,8 @@ func (h *Host) handle(ctx context.Context, c net.Conn, channel, peerKey, source 
 		_ = c.Close()
 		return
 	}
-	defer h.leave(source)
+	leave := sync.OnceFunc(func() { h.leave(source) })
+	defer leave()
 	defer context.AfterFunc(ctx, func() { _ = c.Close() })()
 	_ = c.SetDeadline(time.Now().Add(link.HandshakeTimeout))
 	if secure != nil {
@@ -146,11 +151,13 @@ func (h *Host) handle(ctx context.Context, c net.Conn, channel, peerKey, source 
 		h.o.OnChange()
 		return
 	}
+	leave() // 已通过认证。连接转发的目标可能要几秒，不能让它占满同一台设备的名额
 	h.admit(c, peer, hello)
 }
 
 // add 登记一条已通过认证的连接。
 func (h *Host) add(c net.Conn, peer Peer, target, device string) *session {
+	link.SetKeepAlive(c)
 	s := &session{Conn: c, h: h, peer: peer, target: target, device: device, since: time.Now()}
 	h.mu.Lock()
 	h.sessions[s] = struct{}{}
@@ -217,6 +224,8 @@ func (h *Host) deliver(s *session, hello link.Hello) link.Code {
 			go link.ServeWatch(s, h.o.Info)
 		}
 		return ""
+	case link.TargetForward:
+		return h.deliverForward(s, hello)
 	case link.TargetSerial:
 		if hello.Form != link.FormControl && hello.Form != link.FormRaw {
 			return link.CodeUnsupported
@@ -238,6 +247,31 @@ func (h *Host) deliver(s *session, hello link.Hello) link.Code {
 		return ""
 	}
 	return link.CodeUnsupported
+}
+
+func (h *Host) deliverForward(s *session, hello link.Hello) link.Code {
+	if h.o.Forward == nil {
+		return link.CodeDeviceNotFound
+	}
+	f, ok := h.o.Forward(hello.ID)
+	if !ok {
+		return link.CodeDeviceNotFound
+	}
+	target, code := f.Open(h.ctx, hello.Form)
+	if code != "" {
+		return code
+	}
+	if !accept(s) {
+		_ = target.Close()
+		return ""
+	}
+	h.o.Log.Info("remote client connected", "channel", s.peer.Channel, "peer", s.peer.Name, "forward", hello.ID)
+	var c net.Conn = s
+	if hello.Form == link.FormUDP {
+		c = link.Packets(s)
+	}
+	f.Serve(c, target)
+	return ""
 }
 
 // connListener 把已通过认证的连接当作监听器交给 HTTP 服务。

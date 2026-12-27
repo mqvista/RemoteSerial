@@ -16,14 +16,14 @@ const (
 	firewallPolicy = `SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy`
 )
 
-// FirewallOK 判断 Windows 防火墙会不会拦住连到本程序的连接：来自 tailnet 的，以及直连端口
-// （o.DirectPort 大于 0 时）。读不到时按不拦处理，不误报。
+// FirewallOK 判断 Windows 防火墙会不会拦住连到本程序的连接：来自 tailnet 的（o.TailnetUDP 时包括 UDP），
+// 以及直连端口（o.DirectPort 大于 0 时）。读不到时按不拦处理，不误报。
 func FirewallOK(o Options) bool {
 	if firewallOff() {
 		return true
 	}
 	rules, err := firewallRules()
-	return err != nil || firewallAllows(rules, o.ExePath, o.DirectPort)
+	return err != nil || firewallAllows(rules, o)
 }
 
 func firewallRules() ([]string, error) {
@@ -64,8 +64,8 @@ func firewallOff() bool {
 // firewallAllows 在规则里找放行本程序的。规则形如
 // v2.33|Action=Allow|Active=TRUE|Dir=In|Protocol=6|LPort=80|RA4=…|App=C:\…|Name=…|
 // 拒绝规则优先于放行规则：程序第一次监听时 Windows 会询问，选了取消就留下一条。
-func firewallAllows(rules []string, exe string, directPort int) bool {
-	tailnet, direct := false, directPort <= 0
+func firewallAllows(rules []string, o Options) bool {
+	tailnet, udp, direct := false, !o.TailnetUDP, o.DirectPort <= 0
 	for _, r := range rules {
 		var action, active, dir, proto, app, remote string
 		var ports []string
@@ -88,20 +88,25 @@ func firewallAllows(rules []string, exe string, directPort int) bool {
 				app = v
 			}
 		}
-		if active != "TRUE" || dir != "In" || (proto != "6" && proto != "") || !sameExe(app, exe) {
+		if active != "TRUE" || dir != "In" || !sameExe(app, o.ExePath) {
+			continue
+		}
+		tcp := proto == "6" || proto == ""
+		if !tcp && (proto != "17" || !o.TailnetUDP) {
 			continue
 		}
 		if action == "Block" {
 			return false
 		}
 		if len(ports) == 0 && (remote == "" || strings.HasPrefix(remote, "100.64.0.0/")) {
-			tailnet = true
+			tailnet = tailnet || tcp
+			udp = udp || proto != "6"
 		}
-		if remote == "" && (len(ports) == 0 || contains(ports, strconv.Itoa(directPort))) {
+		if tcp && remote == "" && (len(ports) == 0 || contains(ports, strconv.Itoa(o.DirectPort))) {
 			direct = true
 		}
 	}
-	return tailnet && direct
+	return tailnet && udp && direct
 }
 
 func contains(list []string, s string) bool {
@@ -134,8 +139,9 @@ func firewallAdd(o Options) error {
 	}
 	rules := [][]string{
 		{"protocol=UDP", fmt.Sprintf("localport=%d", port)},
-		// 使用本机 Tailscale 时，管理界面与串口端口直接监听在它的地址上
+		// 使用本机 Tailscale 时，管理界面、串口与转发的端口直接监听在它的地址上
 		{"protocol=TCP", "remoteip=100.64.0.0/10,fd7a:115c:a1e0::/48"},
+		{"protocol=UDP", "remoteip=100.64.0.0/10,fd7a:115c:a1e0::/48"},
 	}
 	if o.DirectPort > 0 {
 		rules = append(rules, []string{"protocol=TCP", fmt.Sprintf("localport=%d", o.DirectPort)})

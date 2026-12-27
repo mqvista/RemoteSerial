@@ -1,13 +1,9 @@
-- 虛擬序列埠：遠端的序列埠直接成為本機的 COM 埠（Windows，驅動程式可選安裝），可用 esptool 等工具燒錄
-- 新增 Tailcat 與直連，與 Tailscale 並列；可使用本機已安裝的 Tailscale
-- 新裝置連入需授權，可單次授權；自動列出 tailnet 中執行 rsagent 的裝置
-- 可從另一台電腦遠端升級，失敗時自動換回舊版
-- 介面重新設計；命令列改版
-- 從 0.6 升級：原本沒有允許清單的，仍不需授權；填過清單的改為需要授權，清單中的裝置也要重新授權一次
+- 新增連接埠轉送：把只有遠端能連上的位址（PLC、閘道、攝影機的網頁）轉送到自己的電腦，TCP 與 UDP 皆可，經 Tailscale、Tailcat 與直連都能使用；被控端命令列為 rsagent ctl forward-add
+- 修正安裝系統服務後，視窗一直停在「正在重新啟動」
+- 安裝程式依所選語言顯示，選項與設定頁一致；開啟視窗時不再閃白
+- 使用內建節點時，斷線的裝置約一分鐘內讓出序列埠
 
-- Virtual serial ports: a remote serial port becomes a local COM port (Windows, optional driver) and works with tools such as esptool
-- Tailcat and direct connections alongside Tailscale; an installed Tailscale can be used
-- New devices need approval, once or for good; devices running rsagent in the tailnet are listed automatically
-- Update a remote computer from another one, with automatic rollback
-- New user interface; reworked command line
-- Upgrading from 0.6: without an allowlist, devices still connect without approval; with one, approval is now required and the listed devices have to be approved again
+- Port forwarding: reach addresses only the remote computer can reach (a PLC, a gateway, a camera page) from your own computer, over TCP or UDP and through Tailscale, Tailcat or a direct connection; on the command line of the remote computer, use rsagent ctl forward-add
+- Fixed the window staying at “rsagent is restarting” after installing the system service
+- The installer follows the selected language and offers the same options as the settings page; the window no longer opens blank
+- With the built-in node, a device that loses its connection frees the serial port within about a minute

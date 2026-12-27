@@ -23,10 +23,17 @@ const bridges = [
 const device = (id, name, port, params, more) => ({ kind: 'serial', id, name, port, params, ...more })
 const forward = (deviceId, name, port, more) => ({ target: 'serial', device: deviceId, name, port, form: 'control', enabled: true, listening: true, clients: 0, ...more })
 
+const forwards = [
+  { id: 'f1a2', name: 'PLC', protocol: 'tcp', target: '192.168.10.5:502', port: 2222, enabled: true, state: 'ready', clients: 3 },
+  { id: 'f3b4', name: 'Syslog of a machine with a rather long name', protocol: 'udp', target: 'collector.plant-network.example:514', port: 2217, enabled: true, state: 'ready', clients: 0, problem: { code: 'forward.unreachable', args: { target: 'collector.plant-network.example:514' }, detail: 'lookup collector.plant-network.example: no such host' } },
+  { id: 'f5c6', name: 'Camera', protocol: 'tcp', target: '192.168.10.8:80', port: 2223, enabled: false, state: 'off', clients: 0 },
+]
+
 export const status = {
   host: 'LINE-A', version: '0.7.0', commit: '8bc8cab', mode: 'service', platform: 'windows', uptimeSec: 273900, dataDir: 'C:\\ProgramData\\RemoteSerial', listen: '127.0.0.1:7890', source: 'local', webPort: 80,
   tailscale: { state: 'Running', hostname: 'line-a', controlURL: '', hasState: true, ip: '100.64.0.12', ipv6: 'fd7a:115c:a1e0::12', dnsName: 'line-a.example.ts.net', tailnet: 'example.com', tags: ['tag:serial-agent'], homeRelay: 'Sydney', since: ago(273000), backend: 'embedded' },
   bridges: bridges.map((b) => b.status),
+  forwards,
   update: { available: true, latest: '0.8.0' },
   access: {
     channels: { tailscale: { enabled: true }, tailcat: { enabled: true }, direct: { enabled: true, port: 7891 } },
@@ -40,7 +47,7 @@ export const status = {
       { id: 'g3', name: 'Spare tablet', kind: 'token', created: ago(300000) },
       { id: 'g4', name: 'Unknown', kind: 'key', channel: 'direct', key: '11AA-22BB', blocked: true, created: ago(100000) },
     ],
-    sessions: [{ id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'serial', device: 'b4', relay: 'Sydney', since: ago(95) }, { id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'web', relay: 'Sydney', since: ago(60) }, { id: 'ts:n1', name: 'office-pc.example.ts.net', channel: 'tailscale', target: 'serial', device: 'b1', remote: '100.64.0.12:50122', since: ago(3900) }],
+    sessions: [{ id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'serial', device: 'b4', relay: 'Sydney', since: ago(95) }, { id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'web', relay: 'Sydney', since: ago(60) }, { id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'forward', device: 'f1a2', relay: 'Sydney', since: ago(40), count: 3 }, { id: 'ts:n1', name: 'office-pc.example.ts.net', channel: 'tailscale', target: 'serial', device: 'b1', remote: '100.64.0.12:50122', since: ago(3900) }],
   },
   virtualSerial: { supported: true, installed: true },
   firewallBlocks: true,
@@ -48,8 +55,8 @@ export const status = {
     {
       id: 'r1', name: 'Workshop 3', channel: 'tailcat', address: 'tc…GQEu', key: '4E19-C02B', hasToken: false, enabled: true, state: 'online', since: ago(11520), rttMs: 4.2, path: { addr: '203.0.113.8:41641' },
       updateTo: '0.8.0', update: { phase: 'sending', version: '0.8.0', sent: 13000000, total: 31457280 },
-      info: { name: 'WORKSHOP-3', version: '0.7.0', os: 'windows', update: 'remote', devices: [device('b1', 'PLC programming port', 'COM1', '19200 8E1'), device('b2', 'Temperature meter', 'COM4', '9600 8N1', { user: 'night shift' }), device('b3', 'Printer', 'COM5', '9600 8N1', { code: 'DEVICE_STOPPED' })] },
-      forwards: [forward('b1', 'PLC programming port', 2230, { enabled: false, listening: false, virtual: true, virtualPort: 'COM5', virtualOpen: true }), forward('b2', 'Temperature meter', 2231, { problem: { code: 'link.BUSY' } })],
+      info: { name: 'WORKSHOP-3', version: '0.7.0', os: 'windows', update: 'remote', devices: [device('b1', 'PLC programming port', 'COM1', '19200 8E1'), device('b2', 'Temperature meter', 'COM4', '9600 8N1', { user: 'night shift' }), device('b3', 'Printer', 'COM5', '9600 8N1', { code: 'DEVICE_STOPPED' })], forwards: [{ id: 'f1', name: 'Gateway admin page', protocol: 'tcp', target: '192.168.20.1:443' }, { id: 'f2', name: 'Sensor broadcast', protocol: 'udp', target: '192.168.20.255:5005' }] },
+      forwards: [forward('b1', 'PLC programming port', 2230, { enabled: false, listening: false, virtual: true, virtualPort: 'COM5', virtualOpen: true }), forward('b2', 'Temperature meter', 2231, { problem: { code: 'link.BUSY' } }), { ...forward('f1', 'Gateway admin page', 2233, { clients: 2 }), target: 'forward', form: 'tcp' }, { ...forward('f2', 'Sensor broadcast', 2234, { problem: { code: 'link.TARGET_UNREACHABLE' } }), target: 'forward', form: 'udp' }],
     },
     { id: 'r2', name: 'Test bench', channel: 'direct', address: '192.0.2.40:7891', hasToken: true, enabled: true, state: 'offline', problem: { code: 'remote.unreachable', detail: 'dial tcp 192.0.2.40:7891: i/o timeout' }, path: {}, updateTo: '0.8.0', update: { phase: 'failed', version: '0.8.0', problem: { code: 'update.rolledBack', args: { version: '0.8.0' } } }, info: { name: 'BENCH', version: '0.7.0', os: 'linux', update: 'remote', devices: [device('b1', 'Load cell', 'ttyUSB0', '57600 8N1')] }, forwards: [forward('b1', 'Load cell', 2232)] },
     { id: 'r3', name: 'New site', channel: 'tailcat', address: 'tc…9fKa', hasToken: false, enabled: true, state: 'pairing', problem: { code: 'link.PAIRING_REQUIRED' }, path: {}, forwards: [] },
@@ -87,7 +94,7 @@ const replies = {
 
 /** 登录前的样子：检查登录、二维码与空表格。 */
 const fresh = structuredClone(status)
-Object.assign(fresh, { bridges: [], remotes: [], update: { available: false }, firewallBlocks: false })
+Object.assign(fresh, { bridges: [], forwards: [], remotes: [], update: { available: false }, firewallBlocks: false })
 fresh.tailscale = { state: 'NeedsLogin', hostname: 'line-a', controlURL: '', hasState: false, since: ago(10), backend: 'embedded', authURL: 'https://login.tailscale.com/a/0123456789ab' }
 Object.assign(fresh.access, { channels: { tailscale: { enabled: false }, tailcat: { enabled: false }, direct: { enabled: false, port: 7891 } }, tailcat: { state: 'off' }, direct: { state: 'off' }, pending: [], grants: [], sessions: [] })
 const freshReplies = { 'status': fresh, 'access': fresh.access, 'bridges': { bridges: [] }, 'captures': { files: [] }, 'logs': { entries: [] }, 'tailscale/routes': { advertised: [], approved: [] }, 'settings': { ...config, access: {}, bridges: [] } }

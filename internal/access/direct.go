@@ -17,9 +17,6 @@ import (
 
 const directRetry = 5 * time.Second
 
-// directKeepAlive 约 25 秒内发现失联的控制端，不让它一直占着串口。
-var directKeepAlive = net.KeepAliveConfig{Enable: true, Idle: 10 * time.Second, Interval: 5 * time.Second, Count: 3}
-
 func (h *Host) setDirect(s DirectStatus) {
 	h.mu.Lock()
 	h.di = s
@@ -35,7 +32,7 @@ func (h *Host) runDirect(ctx context.Context, cfg config.DirectChannel) {
 		cert, fp, err := link.LoadCert(h.o.Dir)
 		var ln net.Listener
 		if err == nil {
-			ln, err = (&net.ListenConfig{KeepAliveConfig: directKeepAlive}).Listen(ctx, "tcp", addr)
+			ln, err = (&net.ListenConfig{KeepAliveConfig: link.KeepAlive}).Listen(ctx, "tcp", addr)
 		}
 		if err != nil {
 			h.o.Log.Warn("direct channel failed to listen", "addr", addr, "err", err)

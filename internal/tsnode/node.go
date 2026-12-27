@@ -16,6 +16,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -434,6 +435,30 @@ func (n *Node) Listen(network, addr string) (net.Listener, error) {
 		return nil, msg.TailscaleNotReady()
 	}
 	return srv.Listen(network, addr)
+}
+
+// ListenPacket 在这个节点的 tailnet IPv4 地址上收 UDP。节点还没有地址时返回错误。
+func (n *Node) ListenPacket(port int) (net.PacketConn, error) {
+	n.mu.Lock()
+	srv, ip := n.srv, n.attachedIP
+	if !n.attached {
+		ip = ""
+	}
+	n.mu.Unlock()
+	if n.System() {
+		if ip == "" {
+			return nil, msg.TailscaleNotReady()
+		}
+		return net.ListenPacket("udp", net.JoinHostPort(ip, strconv.Itoa(port)))
+	}
+	if srv == nil {
+		return nil, msg.TailscaleNotReady()
+	}
+	v4, _ := srv.TailscaleIPs()
+	if !v4.IsValid() {
+		return nil, msg.TailscaleNotReady()
+	}
+	return srv.ListenPacket("udp", netip.AddrPortFrom(v4, uint16(port)).String())
 }
 
 // WhoIs 查询某个 tailnet 来源地址对应的用户和设备。

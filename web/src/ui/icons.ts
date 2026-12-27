@@ -4,6 +4,7 @@ export const icons = {
   serial: '<path d="M2.5 4.5h11l-1.3 6.2a1 1 0 0 1-1 .8H4.8a1 1 0 0 1-1-.8z"/><path d="M5.5 7h0M8 7h0M10.5 7h0M6.8 9.2h0M9.2 9.2h0"/>',
   usb: '<path d="M5.5 6.5V2.5h5v4M4 6.5h8v3.5a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/>',
   net: '<path d="M6 2.5h4v3H6zM2 10.5h4v3H2zM10 10.5h4v3h-4zM8 5.5V8M4 10.5V8h8v2.5"/>',
+  forward: '<path d="M2.5 3v10M13.5 3v10M5 8h6M8.5 5.5 11 8l-2.5 2.5"/>',
   pc: '<path d="M2 3h12v8H2zM5.5 13.5h5M8 11v2.5"/>',
   key: '<circle cx="5" cy="8" r="2.8"/><path d="M7.8 8H14v2.5M11.5 8v2"/>',
   copy: '<path d="M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3"/>',

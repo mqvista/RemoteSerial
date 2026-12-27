@@ -16,6 +16,7 @@ import (
 	"rsagent/internal/access"
 	"rsagent/internal/bridge"
 	"rsagent/internal/config"
+	"rsagent/internal/forward"
 	"rsagent/internal/logging"
 	"rsagent/internal/remote"
 	"rsagent/internal/tsnode"
@@ -56,6 +57,7 @@ type Deps struct {
 	Paths       config.Paths
 	Node        *tsnode.Node
 	Bridges     *bridge.Manager
+	Forwards    *forward.Manager
 	Hub         *Hub
 	ShowUI      func() // 非空表示本进程带桌面壳，POST /api/ui/show 会唤起窗口
 	SetLogLevel func(string) error
@@ -89,6 +91,7 @@ type Server struct {
 
 	access     *access.Host
 	channelsMu sync.Mutex
+	forwardsMu sync.Mutex
 	remotes    *remote.Manager
 
 	applying applying
@@ -97,6 +100,7 @@ type Server struct {
 		sync.Mutex
 		at     time.Time
 		port   int
+		udp    bool
 		blocks bool
 	}
 }

@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { api } from '@/api'
 import type { BridgeConfig, SerialPort } from '@/api'
 import { portName } from '@/stores/devices'
-import { refresh } from '@/stores/status'
+import { refresh, status } from '@/stores/status'
 import { errorText, toast } from '@/ui/feedback'
 import { m } from '@/i18n/msg'
 
@@ -51,7 +51,7 @@ export function useSerialDraft() {
     }
     await loadPorts()
     const ids = new Set(configs.value.map((c) => c.id))
-    const used = new Set(configs.value.flatMap((c) => [c.tcpPort, c.localPort]))
+    const used = new Set([...configs.value.flatMap((c) => [c.tcpPort, c.localPort]), ...(status.value?.forwards ?? []).filter((f) => f.protocol === 'tcp').map((f) => f.port)])
     let n = 1
     while (ids.has(`b${n}`)) n++
     let tcp = 2217

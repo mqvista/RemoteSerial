@@ -42,9 +42,9 @@ func fail(w http.ResponseWriter, err error) {
 	case errors.As(err, &he):
 		writeErr(w, he.code, he.err)
 		return
-	case errors.Is(err, msg.AccessUnavailable()), errors.Is(err, msg.RemoteUnavailable()):
+	case errors.Is(err, msg.AccessUnavailable()), errors.Is(err, msg.RemoteUnavailable()), errors.Is(err, msg.ForwardUnavailable()):
 		status = http.StatusServiceUnavailable
-	case errors.Is(err, msg.AccessGrantNotFound()), errors.Is(err, msg.AccessPendingExpired()), errors.Is(err, msg.RemoteNotFound()), errors.Is(err, msg.ChannelUnknown()):
+	case errors.Is(err, msg.AccessGrantNotFound()), errors.Is(err, msg.AccessPendingExpired()), errors.Is(err, msg.RemoteNotFound()), errors.Is(err, msg.ForwardNotFound()), errors.Is(err, msg.ChannelUnknown()):
 		status = http.StatusNotFound
 	case errors.Is(err, msg.AccessCutsSelf()):
 		status = http.StatusForbidden

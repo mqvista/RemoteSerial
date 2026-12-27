@@ -122,6 +122,10 @@ func (c *trackedConn) Close() error {
 	return err
 }
 
+// NetConn 与 CloseWrite 供换成本协议之后的连接使用：保活与半关闭要到得了里面的连接。
+func (c *trackedConn) NetConn() net.Conn { return c.Conn }
+func (c *trackedConn) CloseWrite() error { return link.CloseWrite(c.Conn) }
+
 type trackedListener struct{ net.Listener }
 
 func (l trackedListener) Accept() (net.Conn, error) {

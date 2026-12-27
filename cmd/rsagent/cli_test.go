@@ -105,7 +105,7 @@ func TestMistakesFail(t *testing.T) {
 
 // LuCI 只解析标准输出：任何失败都要是一个带 error 的 JSON 对象。
 func TestCtlErrorsAreJSON(t *testing.T) {
-	for _, line := range []string{"ctl", "ctl bogus", "ctl --bogus", "ctl status extra", "ctl bridge b1 explode", "ctl ports --listen 127.0.0.1:1"} {
+	for _, line := range []string{"ctl", "ctl bogus", "ctl --bogus", "ctl status extra", "ctl bridge b1 explode", "ctl forward f1 explode", "ctl forward-add", "ctl ports --listen 127.0.0.1:1"} {
 		code, out := run(t, strings.Fields(line)...)
 		var v struct{ Error string }
 		if err := json.Unmarshal([]byte(out), &v); err != nil || v.Error == "" || code != 1 {
@@ -125,6 +125,16 @@ func TestCtlCallsTheAPI(t *testing.T) {
 	if code != 0 || got != "POST /api/bridges/b1/stop" || out != "{\"ok\":true}\n" {
 		t.Fatalf("code %d, request %q, output %q", code, got, out)
 	}
+	for line, want := range map[string]string{
+		"ctl forwards":                           "GET /api/forwards",
+		"ctl forward-add --target 192.0.2.5:502": "POST /api/forwards",
+		"ctl forward f1 stop":                    "PATCH /api/forwards/f1",
+		"ctl forward-remove f1":                  "DELETE /api/forwards/f1",
+	} {
+		if code, _ := run(t, append(strings.Fields(line), "--listen", srv.Listener.Addr().String())...); code != 0 || got != want {
+			t.Errorf("%s: code %d, request %q", line, code, got)
+		}
+	}
 }
 
 func TestFindForward(t *testing.T) {
@@ -133,10 +143,10 @@ func TestFindForward(t *testing.T) {
 			{Kind: link.TargetSerial, ID: "b1", Name: "PLC"},
 			{Kind: link.TargetSerial, ID: "b2", Name: "meter"},
 			{Kind: link.TargetSerial, ID: "b3", Name: "meter"},
-		}},
+		}, Forwards: []link.Forward{{ID: "f1", Name: "camera", Protocol: "tcp"}}},
 		Forwards: []remote.ForwardStatus{{Forward: remote.Forward{Target: link.TargetSerial, Device: "old", Name: "gone", Port: 7901}}},
 	}
-	for ref, want := range map[string]string{"b1": "b1", "plc": "b1", "b3": "b3", "gone": "old", "meter": "", "none": ""} {
+	for ref, want := range map[string]string{"b1": "b1", "plc": "b1", "b3": "b3", "gone": "old", "camera": "f1", "meter": "", "none": ""} {
 		f, err := findForward(r, ref)
 		if f.Device != want || (err == nil) != (want != "") {
 			t.Errorf("%s: %q, %v", ref, f.Device, err)

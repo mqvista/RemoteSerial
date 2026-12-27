@@ -67,6 +67,11 @@ func (s *Server) checkConsolePort(port int) error {
 			return msg.ConfigPortUsed(port, name)
 		}
 	}
+	for _, f := range s.deps.Config.Snapshot().Forwards {
+		if f.Protocol == "tcp" && f.Port == port {
+			return msg.ConfigPortUsed(port, f.Name)
+		}
+	}
 	return nil
 }
 

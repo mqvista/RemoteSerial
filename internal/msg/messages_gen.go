@@ -137,7 +137,7 @@ func AccessOpenBanner() Msg {
 	return Msg{Code: "access.openBanner"}
 }
 
-// AccessOpenText: Every device that can reach this computer through an enabled channel can manage it and use its serial ports.
+// AccessOpenText: Every device that can reach this computer through an enabled channel can manage it, use its serial ports, and connect to any address it can reach.
 func AccessOpenText() Msg {
 	return Msg{Code: "access.openText"}
 }
@@ -582,6 +582,86 @@ func DeployStopService() Msg {
 	return Msg{Code: "deploy.stopService"}
 }
 
+// ForwardAddTitle: Forward a port
+func ForwardAddTitle() Msg {
+	return Msg{Code: "forward.addTitle"}
+}
+
+// ForwardBadProtocol: The protocol must be TCP or UDP: {value}
+func ForwardBadProtocol(value any) Msg {
+	return Msg{Code: "forward.badProtocol", Args: map[string]any{"value": value}}
+}
+
+// ForwardConnections: Connections: {count}
+func ForwardConnections(count any) Msg {
+	return Msg{Code: "forward.connections", Args: map[string]any{"count": count}}
+}
+
+// ForwardDelete: Delete port forwarding
+func ForwardDelete() Msg {
+	return Msg{Code: "forward.delete"}
+}
+
+// ForwardDeleteText: The settings of {name} are deleted and its connections are closed.
+func ForwardDeleteText(name any) Msg {
+	return Msg{Code: "forward.deleteText", Args: map[string]any{"name": name}}
+}
+
+// ForwardEnterTarget: Enter a target address
+func ForwardEnterTarget() Msg {
+	return Msg{Code: "forward.enterTarget"}
+}
+
+// ForwardInterrupts: Connections in use: {count}. They are interrupted.
+func ForwardInterrupts(count any) Msg {
+	return Msg{Code: "forward.interrupts", Args: map[string]any{"count": count}}
+}
+
+// ForwardNotFound: This port forwarding is no longer in the list
+func ForwardNotFound() Msg {
+	return Msg{Code: "forward.notFound"}
+}
+
+// ForwardOnlyTcp: Only TCP can be tested
+func ForwardOnlyTcp() Msg {
+	return Msg{Code: "forward.onlyTcp"}
+}
+
+// ForwardOwnPort: The admin page of this computer cannot be forwarded
+func ForwardOwnPort() Msg {
+	return Msg{Code: "forward.ownPort"}
+}
+
+// ForwardPortForwarding: Port forwarding
+func ForwardPortForwarding() Msg {
+	return Msg{Code: "forward.portForwarding"}
+}
+
+// ForwardProtocolFixed: The protocol cannot be changed; add another port forwarding
+func ForwardProtocolFixed() Msg {
+	return Msg{Code: "forward.protocolFixed"}
+}
+
+// ForwardTarget: Target address
+func ForwardTarget() Msg {
+	return Msg{Code: "forward.target"}
+}
+
+// ForwardTooMany: No more than {count} port forwardings are possible
+func ForwardTooMany(count any) Msg {
+	return Msg{Code: "forward.tooMany", Args: map[string]any{"count": count}}
+}
+
+// ForwardUnavailable: Port forwarding is unavailable
+func ForwardUnavailable() Msg {
+	return Msg{Code: "forward.unavailable"}
+}
+
+// ForwardUnreachable: Cannot reach {target}
+func ForwardUnreachable(target any) Msg {
+	return Msg{Code: "forward.unreachable", Args: map[string]any{"target": target}}
+}
+
 // LinkBadRequest: The remote device did not understand the request
 func LinkBadRequest() Msg {
 	return Msg{Code: "link.BAD_REQUEST"}
@@ -597,12 +677,12 @@ func LinkBusy() Msg {
 	return Msg{Code: "link.BUSY"}
 }
 
-// LinkDeviceNotFound: The remote device no longer has this serial port
+// LinkDeviceNotFound: The remote device no longer shares this
 func LinkDeviceNotFound() Msg {
 	return Msg{Code: "link.DEVICE_NOT_FOUND"}
 }
 
-// LinkDeviceStopped: The serial port is not shared at the moment
+// LinkDeviceStopped: Not shared at the moment
 func LinkDeviceStopped() Msg {
 	return Msg{Code: "link.DEVICE_STOPPED"}
 }
@@ -615,6 +695,11 @@ func LinkPairingRequired() Msg {
 // LinkRejected: The remote device declined the connection
 func LinkRejected() Msg {
 	return Msg{Code: "link.REJECTED"}
+}
+
+// LinkTargetUnreachable: The remote device cannot reach the target
+func LinkTargetUnreachable() Msg {
+	return Msg{Code: "link.TARGET_UNREACHABLE"}
 }
 
 // LinkTokenInvalid: The token is invalid or has been revoked

@@ -1,7 +1,7 @@
 // 由状态得出界面上要说的话：一个串口现在怎样、谁在用、经哪个通道；一台远端、一个通道现在怎样。
 import { ref } from 'vue'
 import { api } from '@/api'
-import type { BridgeStatus, Channel, ChannelState, RemoteStatus, RouteStatus, TailscaleSnapshot } from '@/api'
+import type { BridgeStatus, Channel, ChannelState, ForwardStatus, RemoteStatus, RouteStatus, TailscaleSnapshot } from '@/api'
 import { status } from './status'
 import { m } from '@/i18n/msg'
 
@@ -25,6 +25,23 @@ export function serialUse(b: BridgeStatus): SerialUse {
 export function useText(b: BridgeStatus): string {
   const use = serialUse(b)
   return use === 'used' ? (b.client ?? '') : m(`serial.${use}`)
+}
+
+export const forwardName = (f: { name: string; target: string }) => f.name || f.target
+
+/** 一条转发现在怎样；有连接时写条数。 */
+export function forwardText(f: ForwardStatus): string {
+  if (f.state === 'off') return m('serial.stopped')
+  if (f.state === 'noChannel') return m('serial.noChannel')
+  if (f.state === 'error') return m('serial.error')
+  return f.clients ? m('forward.connections', { count: f.clients }) : m('serial.idle')
+}
+
+/** 正在使用一条转发的设备，以及它们经过的通道。 */
+export function forwardUsers(f: ForwardStatus): { names: string; channels: string } {
+  const all = status.value?.access?.sessions.filter((s) => s.target === 'forward' && s.device === f.id) ?? []
+  const list = (v: string[]) => [...new Set(v)].join(', ')
+  return { names: list(all.map((s) => s.name)), channels: list(all.map((s) => channelNames[s.channel]())) }
 }
 
 export const channelNames: Record<Channel, () => string> = {

@@ -28,6 +28,8 @@ type Options struct {
 	UDPPort int
 	// DirectPort 是直连通道的端口，没有开启时为 0；只用于防火墙。
 	DirectPort int
+	// TailnetUDP 表示有 UDP 端口监听在本机 Tailscale 的地址上（端口转发）；只用于防火墙。
+	TailnetUDP bool
 	Log        *slog.Logger
 }
 

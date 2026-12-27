@@ -5,6 +5,7 @@
 package config
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"net"
@@ -40,6 +41,7 @@ type Config struct {
 	Access    Access    `json:"access"`
 	Update    Update    `json:"update"`
 	Bridges   []Bridge  `json:"bridges"`
+	Forwards  []Forward `json:"forwards"`
 	Proxy     Proxy     `json:"proxy"`
 	Channels  Channels  `json:"channels"` // Tailscale 之外的接入通道
 	// StatusFile 非空时每 2 秒把精简状态写到这个文件（JSON），供外部显示（如 Photonicat 小屏幕）读取
@@ -213,6 +215,22 @@ type Bridge struct {
 	OpenOnConnect bool `json:"openOnConnect,omitempty"`
 }
 
+// Forward 是一条端口转发：把一个端口转发到这台电脑能访问的地址（R-014）。
+type Forward struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Protocol string `json:"protocol"` // tcp | udp，新增后不改
+	Target   string `json:"target"`   // 主机:端口
+	Port     int    `json:"port"`     // tailnet 侧的端口
+	Enabled  bool   `json:"enabled"`
+}
+
+const (
+	// MaxForwards 限制条数：清单要放得进发给控制端的一帧。
+	MaxForwards    = 64
+	maxForwardName = 64
+)
+
 // PortMatch 按 USB VID/PID/序列号匹配串口。
 type PortMatch struct {
 	VID    string `json:"vid"`
@@ -230,6 +248,9 @@ func (c *Config) normalize() {
 	}
 	if c.Bridges == nil {
 		c.Bridges = []Bridge{}
+	}
+	if c.Forwards == nil {
+		c.Forwards = []Forward{}
 	}
 }
 
@@ -265,8 +286,9 @@ func Default() *Config {
 			AdvertiseRoutes: []string{},
 			Tags:            []string{},
 		},
-		Update:  Update{URL: DefaultUpdateURL, AutoCheck: true},
-		Bridges: []Bridge{},
+		Update:   Update{URL: DefaultUpdateURL, AutoCheck: true},
+		Bridges:  []Bridge{},
+		Forwards: []Forward{},
 		// OpenWrt 上 Tailscale 是主要的连入方式，装好即用；其他系统由使用者打开
 		Channels: Channels{Tailscale: TailscaleChannel{Enabled: platform.OpenWrt()}, Direct: DirectChannel{Port: DefaultDirectPort}},
 	}
@@ -345,6 +367,7 @@ func (c *Config) cloneLocked() *Config {
 		}
 		cp.Bridges[i] = b
 	}
+	cp.Forwards = append([]Forward{}, c.Forwards...)
 	return cp
 }
 
@@ -358,6 +381,7 @@ func (c *Config) copyFieldsLocked(src *Config) {
 	c.Access = src.Access
 	c.Update = src.Update
 	c.Bridges = src.Bridges
+	c.Forwards = src.Forwards
 	c.Proxy = src.Proxy
 	c.Channels = src.Channels
 	c.StatusFile = src.StatusFile
@@ -539,5 +563,65 @@ func (c *Config) Validate() error {
 			return msg.SerialBadIdleTimeout(b.ID)
 		}
 	}
+	return c.validateForwards()
+}
+
+func (c *Config) validateForwards() error {
+	if len(c.Forwards) > MaxForwards {
+		return msg.ForwardTooMany(MaxForwards)
+	}
+	type port struct {
+		protocol string
+		number   int
+	}
+	used := map[port]string{{"tcp", c.Tailscale.WebPort}: "RemoteSerial"}
+	for _, b := range c.Bridges {
+		used[port{"tcp", b.TCPPort}] = cmp.Or(b.Name, b.ID)
+	}
+	ids := map[string]bool{}
+	for _, f := range c.Forwards {
+		if f.ID == "" || ids[f.ID] {
+			return msg.ConfigBadValue("forwards.id", f.ID)
+		}
+		ids[f.ID] = true
+		if f.Protocol != "tcp" && f.Protocol != "udp" {
+			return msg.ForwardBadProtocol(f.Protocol)
+		}
+		if len([]rune(f.Name)) > maxForwardName {
+			return msg.ConfigBadValue("name", f.Name)
+		}
+		host, p, err := net.SplitHostPort(f.Target)
+		if err != nil || host == "" || len(host) > 253 {
+			return msg.NetworkBadAddress()
+		}
+		if n, err := strconv.Atoi(p); err != nil || n < 1 || n > 65535 {
+			return msg.ConfigBadPort(p)
+		}
+		if f.Port < 1 || f.Port > 65535 {
+			return msg.ConfigBadPort(f.Port)
+		}
+		k := port{f.Protocol, f.Port}
+		if other, dup := used[k]; dup {
+			return msg.ConfigPortUsed(f.Port, other)
+		}
+		used[k] = cmp.Or(f.Name, f.Target)
+	}
 	return nil
+}
+
+// 网络端口默认从这一段里选，与 ACL 模板放行的一致。
+const (
+	firstPort = 2217
+	lastPort  = 2299
+)
+
+// FreePort 返回下一个没有用过的网络端口，没有时返回 0。
+func (c *Config) FreePort(protocol string) int {
+	for p := firstPort; p <= lastPort; p++ {
+		used := protocol == "tcp" && (p == c.Tailscale.WebPort || slices.ContainsFunc(c.Bridges, func(b Bridge) bool { return b.TCPPort == p }))
+		if !used && !slices.ContainsFunc(c.Forwards, func(f Forward) bool { return f.Protocol == protocol && f.Port == p }) {
+			return p
+		}
+	}
+	return 0
 }

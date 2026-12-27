@@ -12,6 +12,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"io"
 	"log/slog"
 	"net"
 	"path/filepath"
@@ -43,11 +44,11 @@ type Remote struct {
 
 // Forward 是一个本机端口，只监听 127.0.0.1。
 type Forward struct {
-	Target  string `json:"target"`           // link.TargetSerial 或 link.TargetWeb
+	Target  string `json:"target"`           // link.TargetSerial、link.TargetForward 或 link.TargetWeb
 	Device  string `json:"device,omitempty"` // 设备编号，web 时为空
 	Name    string `json:"name,omitempty"`   // 设备名，远端不在线时显示
 	Port    int    `json:"port"`             // 0 表示自动选择，保存的是选定的端口
-	Form    string `json:"form,omitempty"`   // 串口：link.FormControl（RFC2217）或 link.FormRaw
+	Form    string `json:"form,omitempty"`   // 串口：link.FormControl（RFC2217）或 link.FormRaw；端口转发：link.FormTCP 或 link.FormUDP
 	Enabled bool   `json:"enabled"`
 	Virtual bool   `json:"virtual,omitempty"` // 串口：另在本机给出虚拟串口（R-011），与本机端口各自开关
 }
@@ -316,6 +317,8 @@ func (m *Manager) SetForward(id string, f Forward) (int, error) {
 	case f.Target == link.TargetWeb:
 		f.Device, f.Form, f.Virtual = "", "", false
 	case f.Target == link.TargetSerial && f.Device != "" && (f.Form == link.FormControl || f.Form == link.FormRaw):
+	case f.Target == link.TargetForward && f.Device != "" && (f.Form == link.FormTCP || f.Form == link.FormUDP):
+		f.Virtual = false
 	default:
 		return 0, msg.RemoteBadForward()
 	}
@@ -337,7 +340,7 @@ func (m *Manager) SetForward(id string, f Forward) (int, error) {
 		if f.Port == 0 && !f.Enabled {
 			// 只用虚拟串口，不占端口
 		} else if f.Port == 0 {
-			if f.Port = freePort(used); f.Port == 0 {
+			if f.Port = freePort(used, f); f.Port == 0 {
 				return msg.RemoteNoFreePort()
 			}
 		} else if used[f.Port] {
@@ -368,12 +371,13 @@ const (
 	autoPortMax = 7999
 )
 
-func freePort(used map[int]bool) int {
+func freePort(used map[int]bool, f Forward) int {
 	for p := autoPortMin; p <= autoPortMax; p++ {
 		if used[p] {
 			continue
 		}
-		if ln, err := listenLocal(p); err == nil {
+		f.Port = p
+		if ln, err := listenLocal(f); err == nil {
 			_ = ln.Close()
 			return p
 		}
@@ -381,8 +385,13 @@ func freePort(used map[int]bool) int {
 	return 0
 }
 
-func listenLocal(port int) (net.Listener, error) {
-	return net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+// listenLocal 打开一个本机端口：UDP 的转发为 net.PacketConn，其余为 net.Listener。
+func listenLocal(f Forward) (io.Closer, error) {
+	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(f.Port))
+	if f.Target == link.TargetForward && f.Form == link.FormUDP {
+		return net.ListenPacket("udp", addr)
+	}
+	return net.Listen("tcp", addr)
 }
 
 func (m *Manager) link(id string) *peerLink {

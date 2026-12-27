@@ -20,7 +20,7 @@ func (f *fixture) raw(t *testing.T, want link.Code) (net.Conn, net.Conn) {
 	t.Helper()
 	near, far := net.Pipe()
 	t.Cleanup(func() { _ = near.Close(); _ = far.Close() })
-	c, code := f.Raw(near, laptop, "b1")
+	c, code := f.Raw(near, laptop, link.TargetSerial, "b1")
 	if code != want {
 		t.Fatalf("code %q, want %q", code, want)
 	}
@@ -63,6 +63,39 @@ func TestTailnetNeedsApproval(t *testing.T) {
 	wantClosed(t, c)
 	wantClosed(t, web)
 	f.raw(t, link.CodePairingRequired)
+}
+
+// 转发端口与串口端口一样要授权；同一台设备的多条连接合成一行，断开时全部断开。
+func TestTailnetForwardNeedsApproval(t *testing.T) {
+	f := newFixture(t, t.TempDir())
+	f.Apply(tailnet(false))
+	raw := func() (net.Conn, link.Code) {
+		near, far := net.Pipe()
+		t.Cleanup(func() { _ = near.Close(); _ = far.Close() })
+		return f.Raw(near, laptop, link.TargetForward, "f1")
+	}
+	if _, code := raw(); code != link.CodePairingRequired {
+		t.Fatalf("code %q", code)
+	}
+	if err := f.Decide(f.Status().Pending[0].ID, DecideApprove); err != nil {
+		t.Fatal(err)
+	}
+	c1, _ := raw()
+	c2, _ := raw()
+	f.raw(t, "")
+	s := f.Status().Sessions
+	count := map[string]int{}
+	for _, x := range s {
+		count[x.Target] = x.Count
+	}
+	if len(s) != 2 || count[link.TargetForward] != 2 || count[link.TargetSerial] != 0 {
+		t.Fatalf("sessions %+v", s)
+	}
+	if err := f.Disconnect(s[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	wantClosed(t, c1)
+	wantClosed(t, c2)
 }
 
 // 收紧设置、关闭通道，都立即断开不再被允许的连接。

@@ -32,12 +32,21 @@ type Device interface {
 	Serve(c net.Conn, label string, control bool)
 }
 
+// Forward 是一条端口转发。
+type Forward interface {
+	// Open 在答复对方之前连上目标；不能使用时返回原因。
+	Open(ctx context.Context, protocol string) (net.Conn, link.Code)
+	// Serve 在 c 与 target 之间转发并立即返回，用完时关闭两者。
+	Serve(c, target net.Conn)
+}
+
 // Options 是 Host 的参数。
 type Options struct {
 	Dir       string // 密钥、证书与信任名单
 	Log       *slog.Logger
 	Web       func(ctx context.Context, ln net.Listener) // 在 ln 上提供管理界面，阻塞到 ctx 取消
 	Serial    func(id string) (Device, bool)
+	Forward   func(id string) (Forward, bool)
 	Info      func() link.Info // 发给控制端的概况与设备清单
 	OnActive  func(bool)       // Tailcat 与直连有没有开启
 	OnTailnet func(bool)       // tailnet 侧要不要监听
@@ -296,6 +305,7 @@ type Session struct {
 	Remote string    `json:"remote,omitempty"` // 对端的实际地址；经中继时为空
 	Relay  string    `json:"relay,omitempty"`
 	Since  time.Time `json:"since"`
+	Count  int       `json:"count,omitempty"` // 合成一行的连接数；只有端口转发会合并
 }
 
 // 授权的种类。
@@ -346,7 +356,17 @@ func (h *Host) Status() Status {
 	}
 	h.mu.Unlock()
 	paths := tailcatPaths(srv)
+	sort.Slice(live, func(i, j int) bool { return live[i].since.Before(live[j].since) })
+	merged := map[[2]string]int{} // 设备与转发 → 在 out.Sessions 中的位置
 	for _, s := range live {
+		if s.target == link.TargetForward {
+			k := [2]string{s.peer.ID, s.device}
+			if i, ok := merged[k]; ok {
+				out.Sessions[i].Count++
+				continue
+			}
+			merged[k] = len(out.Sessions)
+		}
 		v := Session{Peer: s.peer, Target: s.target, Device: s.device, Since: s.since}
 		if s.peer.Channel == link.ChannelTailcat {
 			p := paths[s.peer.peerKey]
@@ -354,8 +374,10 @@ func (h *Host) Status() Status {
 		} else {
 			v.Remote = s.RemoteAddr().String()
 		}
+		if s.target == link.TargetForward {
+			v.Count = 1
+		}
 		out.Sessions = append(out.Sessions, v)
 	}
-	sort.Slice(out.Sessions, func(i, j int) bool { return out.Sessions[i].Since.Before(out.Sessions[j].Since) })
 	return out
 }

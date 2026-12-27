@@ -60,15 +60,12 @@ type directDialer struct {
 	addr link.Address
 }
 
-// 与被控端相同的保活，约 25 秒内发现断网。
-var directKeepAlive = net.KeepAliveConfig{Enable: true, Idle: 10 * time.Second, Interval: 5 * time.Second, Count: 3}
-
 func (d directDialer) dial(ctx context.Context) (net.Conn, error) {
 	cert, _, err := link.LoadCert(d.m.o.Dir)
 	if err != nil {
 		return nil, err
 	}
-	c, err := (&net.Dialer{KeepAliveConfig: directKeepAlive}).DialContext(ctx, "tcp", hostPort(d.addr))
+	c, err := (&net.Dialer{KeepAliveConfig: link.KeepAlive}).DialContext(ctx, "tcp", hostPort(d.addr))
 	if err != nil {
 		return nil, err
 	}

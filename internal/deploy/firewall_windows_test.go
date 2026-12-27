@@ -6,35 +6,42 @@ import (
 
 func TestFirewallAllows(t *testing.T) {
 	const (
-		exe     = `C:\Tools\rsagent.exe`
-		head    = "v2.33|Active=TRUE|Dir=In|"
-		app     = `|App=C:\tools\RSAGENT.exe|Name=x|`
-		tailnet = head + "Action=Allow|Protocol=6|RA4=100.64.0.0/255.192.0.0" + app
-		direct  = head + "Action=Allow|Protocol=6|LPort=7891" + app
-		udp     = head + "Action=Allow|Protocol=17|LPort=41641" + app
-		block   = head + "Action=Block|Protocol=6" + app
-		all     = head + "Action=Allow|Protocol=6" + app
-		other   = head + `Action=Allow|Protocol=6|App=C:\old\rsagent.exe|Name=x|`
-		off     = "v2.33|Active=FALSE|Dir=In|Action=Allow|Protocol=6" + app
+		exe        = `C:\Tools\rsagent.exe`
+		head       = "v2.33|Active=TRUE|Dir=In|"
+		app        = `|App=C:\tools\RSAGENT.exe|Name=x|`
+		tailnet    = head + "Action=Allow|Protocol=6|RA4=100.64.0.0/255.192.0.0" + app
+		direct     = head + "Action=Allow|Protocol=6|LPort=7891" + app
+		udp        = head + "Action=Allow|Protocol=17|LPort=41641" + app
+		block      = head + "Action=Block|Protocol=6" + app
+		tailnetUDP = head + "Action=Allow|Protocol=17|RA4=100.64.0.0/255.192.0.0" + app
+		blockUDP   = head + "Action=Block|Protocol=17" + app
+		all        = head + "Action=Allow|Protocol=6" + app
+		other      = head + `Action=Allow|Protocol=6|App=C:\old\rsagent.exe|Name=x|`
+		off        = "v2.33|Active=FALSE|Dir=In|Action=Allow|Protocol=6" + app
 	)
 	for _, c := range []struct {
 		name  string
 		rules []string
 		port  int
+		udp   bool
 		want  bool
 	}{
-		{"nothing", nil, 0, false},
-		{"only UDP", []string{udp}, 0, false},
-		{"tailnet", []string{udp, tailnet}, 0, true},
-		{"tailnet without the direct port", []string{udp, tailnet}, 7891, false},
-		{"both", []string{udp, tailnet, direct}, 7891, true},
-		{"direct port changed", []string{tailnet, direct}, 9000, false},
-		{"allowed when Windows asked", []string{all}, 7891, true},
-		{"block wins", []string{tailnet, direct, block}, 7891, false},
-		{"program moved", []string{other}, 0, false},
-		{"rule turned off", []string{off}, 0, false},
+		{"nothing", nil, 0, false, false},
+		{"only UDP", []string{udp}, 0, false, false},
+		{"tailnet", []string{udp, tailnet}, 0, false, true},
+		{"tailnet without the direct port", []string{udp, tailnet}, 7891, false, false},
+		{"both", []string{udp, tailnet, direct}, 7891, false, true},
+		{"direct port changed", []string{tailnet, direct}, 9000, false, false},
+		{"allowed when Windows asked", []string{all}, 7891, false, true},
+		{"block wins", []string{tailnet, direct, block}, 7891, false, false},
+		{"program moved", []string{other}, 0, false, false},
+		{"rule turned off", []string{off}, 0, false, false},
+		{"forwarded UDP not allowed", []string{udp, tailnet}, 0, true, false},
+		{"forwarded UDP", []string{tailnet, tailnetUDP}, 0, true, true},
+		{"UDP blocked but not needed", []string{tailnet, blockUDP}, 0, false, true},
+		{"UDP blocked", []string{tailnet, tailnetUDP, blockUDP}, 0, true, false},
 	} {
-		if got := firewallAllows(c.rules, exe, c.port); got != c.want {
+		if got := firewallAllows(c.rules, Options{ExePath: exe, DirectPort: c.port, TailnetUDP: c.udp}); got != c.want {
 			t.Errorf("%s: %v", c.name, got)
 		}
 	}
