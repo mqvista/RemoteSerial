@@ -2857,6 +2857,11 @@ func UpdatePreparing() Msg {
 	return Msg{Code: "update.preparing"}
 }
 
+// UpdateReceiving: Receiving {percent}%
+func UpdateReceiving(percent any) Msg {
+	return Msg{Code: "update.receiving", Args: map[string]any{"percent": percent}}
+}
+
 // UpdateRemotePackageText: Connections in use on {name} are interrupted, and a failed update is not undone automatically.
 func UpdateRemotePackageText(name any) Msg {
 	return Msg{Code: "update.remotePackageText", Args: map[string]any{"name": name}}
@@ -2877,9 +2882,19 @@ func UpdateReplaceFailed(file any) Msg {
 	return Msg{Code: "update.replaceFailed", Args: map[string]any{"file": file}}
 }
 
+// UpdateReplacing: Replacing the program
+func UpdateReplacing() Msg {
+	return Msg{Code: "update.replacing"}
+}
+
 // UpdateRestartFailed: The program was replaced, but the service could not be restarted
 func UpdateRestartFailed() Msg {
 	return Msg{Code: "update.restartFailed"}
+}
+
+// UpdateRestarting: Restarting
+func UpdateRestarting() Msg {
+	return Msg{Code: "update.restarting"}
 }
 
 // UpdateRolledBack: Version {version} did not get back in touch; the previous version was restored

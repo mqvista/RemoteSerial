@@ -53,7 +53,7 @@ func (r *receiving) Read(b []byte) (int, error) {
 	r.done += int64(n)
 	if now := time.Now(); r.total > 0 && now.Sub(r.at) > 200*time.Millisecond {
 		r.at = now
-		r.s.applying.set(r.version, int(min(r.done*100/r.total, 100)), 30*time.Second)
+		r.s.applying.set(r.version, int(min(max(r.done*100/r.total, 1), 100)), 30*time.Second)
 		r.s.hub.Notify()
 	}
 	return n, err

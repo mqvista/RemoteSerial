@@ -571,11 +571,14 @@ export interface MessageParams {
   'update.notPackage': undefined
   'update.notes': undefined
   'update.preparing': undefined
+  'update.receiving': { percent: string | number }
   'update.remotePackageText': { name: string | number }
   'update.remoteText': { name: string | number }
   'update.remoteTo': { version: string | number }
   'update.replaceFailed': { file: string | number }
+  'update.replacing': undefined
   'update.restartFailed': undefined
+  'update.restarting': undefined
   'update.rolledBack': { version: string | number }
   'update.sending': { percent: string | number }
   'update.tooOld': undefined

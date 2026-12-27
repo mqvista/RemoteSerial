@@ -26,14 +26,19 @@ watch(
   { immediate: true },
 )
 onBeforeUnmount(() => window.clearTimeout(giveUp))
+// 只有接收文件时有百分比；之后的两步没有，进度条来回移动
 const percent = computed(() => (connected.value ? status.value?.update.percent || undefined : undefined))
+const step = computed(() => (percent.value ? m('update.receiving', { percent: percent.value }) : connected.value ? m('update.replacing') : m('update.restarting')))
 const show = (el: unknown) => el instanceof HTMLDialogElement && !el.open && el.showModal()
 </script>
 
 <template>
   <dialog v-if="target" :ref="show" aria-labelledby="updating" @cancel.prevent @keydown.esc.prevent>
-    <p id="updating" role="status">{{ m('update.updating', { version: target }) }}</p>
-    <progress :value="percent" max="100" aria-labelledby="updating" />
+    <p id="updating">{{ m('update.updating', { version: target }) }}</p>
+    <div class="bar" role="progressbar" aria-labelledby="updating" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="percent" :aria-valuetext="step">
+      <i :class="{ moving: !percent }" :style="percent ? { width: percent + '%' } : undefined" />
+    </div>
+    <p class="step" role="status">{{ step }}</p>
   </dialog>
 </template>
 
@@ -51,28 +56,36 @@ dialog {
 dialog::backdrop {
   background: rgb(0 0 0 / 0.35);
 }
-progress {
-  display: block;
-  width: 100%;
+/* 不用 <progress>：改过外观后，浏览器不再播放它没有百分比时的动画，只剩一条灰条 */
+.bar {
   height: 6px;
-  margin-top: 12px;
-  border: 0;
+  margin: 12px 0 8px;
   border-radius: 3px;
-  accent-color: var(--ok);
-}
-/* 有百分比时底色用浅灰，浏览器自带的偏黑 */
-progress[value] {
-  appearance: none;
   overflow: hidden;
   background: var(--hover);
 }
-progress[value]::-webkit-progress-bar {
-  background: var(--hover);
-}
-progress[value]::-webkit-progress-value {
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
   background: var(--ok);
+  transition: width 0.2s;
 }
-progress[value]::-moz-progress-bar {
-  background: var(--ok);
+.bar .moving {
+  width: 35%;
+  animation: updating 1.2s ease-in-out infinite alternate;
+}
+@keyframes updating {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(186%);
+  }
+}
+.step {
+  color: var(--dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 </style>
