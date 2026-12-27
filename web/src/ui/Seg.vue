@@ -58,5 +58,6 @@ button[aria-pressed='true'] {
 button:disabled {
   cursor: default;
   color: var(--off);
+  transition: color 0s 0.3s; /* 见 Btn */
 }
 </style>

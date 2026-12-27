@@ -50,5 +50,6 @@ withDefaults(defineProps<{ icon: IconName; label: string; danger?: boolean; pres
   color: var(--off-fill);
   background: none;
   cursor: default;
+  transition: color 0s 0.3s; /* 见 Btn */
 }
 </style>

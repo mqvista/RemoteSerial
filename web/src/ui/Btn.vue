@@ -45,6 +45,8 @@ defineProps<{ kind?: 'primary' | 'danger'; disabled?: boolean; busy?: boolean; w
   border-color: var(--line);
   background: var(--soft);
   cursor: default;
+  /* 很快就完成的操作不变灰，否则整排按钮闪一下；点击从一开始就不接受 */
+  transition: color 0s 0.3s, border-color 0s 0.3s, background-color 0s 0.3s;
 }
 .btn[aria-busy='true'] {
   cursor: progress;

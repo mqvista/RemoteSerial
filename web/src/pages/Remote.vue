@@ -40,8 +40,9 @@ const tagKind: Record<RemoteState, 'ok' | 'warn' | 'err' | ''> = { online: 'ok',
 
 const busy = ref(false)
 const undo = ref(0) // 没有改成时加一，让开关回到原来的样子
-async function run(fn: () => Promise<unknown>): Promise<boolean> {
-  busy.value = true
+// lock 为假时不影响页面上的其他按钮
+async function run(fn: () => Promise<unknown>, lock = true): Promise<boolean> {
+  if (lock) busy.value = true
   try {
     await fn()
     return true
@@ -51,7 +52,7 @@ async function run(fn: () => Promise<unknown>): Promise<boolean> {
     return false
   } finally {
     await refresh()
-    busy.value = false
+    if (lock) busy.value = false
   }
 }
 
@@ -100,7 +101,7 @@ const forwardOf = (row: Row, change: Partial<RemoteForwardConfig>): RemoteForwar
   const { target, device, port, form, enabled, virtual } = row.forward
   return { target, device, port, form, enabled, virtual, name: row.name, ...change }
 }
-const setForward = (row: Row, change: Partial<RemoteForwardConfig>) => run(() => api.setForward(props.id, forwardOf(row, change)))
+const setForward = (row: Row, change: Partial<RemoteForwardConfig>) => run(() => api.setForward(props.id, forwardOf(row, change)), false)
 
 // 没有驱动时先问要不要装
 const driver = computed(() => status.value?.virtualSerial)

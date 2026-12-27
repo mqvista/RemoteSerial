@@ -208,6 +208,24 @@ if (!readme && !only) {
     }
   }
 }
+// 很快完成的操作不能让旁边的按钮闪一下
+if (!readme && !only) {
+  mock.setScene('full')
+  await page('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false })
+  for (const [what, path, target] of [
+    ['switching a serial port', '/remotes/r1', 'td .sw'],
+    ['declining a request', '/access', 'td .btn:nth-child(3)'],
+  ]) {
+    await page('Page.navigate', { url: mock.url + path })
+    await run("new Promise((ok) => setTimeout(ok, 800))")
+    const looks = await run(`new Promise((ok) => { const seen = new Set(), t0 = performance.now(); const f = () => { seen.add([...document.querySelectorAll('main .btn')].map((b) => { const s = getComputedStyle(b); return s.color + s.backgroundColor + s.borderColor }).join()); performance.now() - t0 < 500 ? requestAnimationFrame(f) : ok(seen.size) }; f(); document.querySelector('main ${target}').click() })`)
+    count++
+    if (looks !== 1) {
+      bad++
+      console.log(what + '\n  the buttons change their look ' + (looks - 1) + ' times')
+    }
+  }
+}
 mock.close()
 ws.close()
 proc.kill()

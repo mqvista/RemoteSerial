@@ -51,5 +51,6 @@ const labelledby = useLabel()
 .sw:disabled {
   opacity: 0.5;
   cursor: default;
+  transition: opacity 0s 0.3s; /* 见 Btn */
 }
 </style>

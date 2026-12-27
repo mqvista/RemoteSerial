@@ -125,7 +125,10 @@ export function start(port = 0) {
     const path = new URL(req.url, 'http://x').pathname
     if (path.startsWith('/api/')) {
       const key = path.slice(5)
-      const body = scenes[scene][key] ?? replies[key]
+      // 改动要一点时间才有答复，与真的程序一样
+      const write = req.method !== 'GET'
+      if (write) await new Promise((ok) => setTimeout(ok, 120))
+      const body = scenes[scene][key] ?? replies[key] ?? (write ? {} : undefined)
       res.writeHead(body ? 200 : 404, { 'Content-Type': 'application/json' })
       return res.end(JSON.stringify(body ?? { error: 'not mocked: ' + path }))
     }
