@@ -1672,6 +1672,16 @@ func SettingsRestartNeeded() Msg {
 	return Msg{Code: "settings.restartNeeded"}
 }
 
+// SetupFirewall: Allow through Windows Firewall
+func SetupFirewall() Msg {
+	return Msg{Code: "setup.firewall"}
+}
+
+// SetupRemoveData: Also delete the settings, sign-in state and logs? They cannot be recovered.
+func SetupRemoveData() Msg {
+	return Msg{Code: "setup.removeData"}
+}
+
 // SubnetAddTitle: Share a subnet
 func SubnetAddTitle() Msg {
 	return Msg{Code: "subnet.addTitle"}

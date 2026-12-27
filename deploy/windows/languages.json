@@ -1,0 +1,332 @@
+{
+  "zh-CN": {
+    "file": "ChineseSimplified.isl",
+    "texts": {
+      "deploy.startup": "启动",
+      "deploy.atLogin": "登录后启动",
+      "deploy.service": "系统服务",
+      "deploy.components": "系统组件",
+      "setup.firewall": "允许通过 Windows 防火墙",
+      "setup.removeData": "是否同时删除设置、登录状态与日志？删除后无法恢复。"
+    }
+  },
+  "ar": {
+    "file": "compiler:Languages\\Arabic.isl",
+    "texts": {
+      "deploy.startup": "بدء التشغيل",
+      "deploy.atLogin": "التشغيل عند تسجيل الدخول",
+      "deploy.service": "خدمة النظام",
+      "deploy.components": "مكونات النظام",
+      "setup.firewall": "السماح عبر جدار حماية Windows",
+      "setup.removeData": "هل تريد أيضًا حذف الإعدادات وحالة تسجيل الدخول والسجلات؟ لا يمكن استعادتها."
+    }
+  },
+  "hy": {
+    "file": "compiler:Languages\\Armenian.isl",
+    "texts": {
+      "deploy.startup": "Գործարկում",
+      "deploy.atLogin": "Գործարկել մուտք գործելիս",
+      "deploy.service": "Համակարգային ծառայություն",
+      "deploy.components": "Համակարգի բաղադրիչներ",
+      "setup.firewall": "Թույլատրել Windows-ի հրապատով",
+      "setup.removeData": "Ջնջե՞լ նաև կարգավորումները, մուտքի վիճակը և մատյանները։ Դրանք հնարավոր չի լինի վերականգնել։"
+    }
+  },
+  "pt-BR": {
+    "file": "compiler:Languages\\BrazilianPortuguese.isl",
+    "texts": {
+      "deploy.startup": "Inicialização",
+      "deploy.atLogin": "Iniciar ao fazer login",
+      "deploy.service": "Serviço do sistema",
+      "deploy.components": "Componentes do sistema",
+      "setup.firewall": "Permitir pelo Firewall do Windows",
+      "setup.removeData": "Excluir também as configurações, o estado de login e os logs? Eles não podem ser recuperados."
+    }
+  },
+  "bg": {
+    "file": "compiler:Languages\\Bulgarian.isl",
+    "texts": {
+      "deploy.startup": "Стартиране",
+      "deploy.atLogin": "Стартиране при влизане",
+      "deploy.service": "Системна услуга",
+      "deploy.components": "Системни компоненти",
+      "setup.firewall": "Разрешаване през защитната стена на Windows",
+      "setup.removeData": "Да се изтрият ли и настройките, състоянието на вход и регистрите? Те не могат да бъдат възстановени."
+    }
+  },
+  "ca": {
+    "file": "compiler:Languages\\Catalan.isl",
+    "texts": {
+      "deploy.startup": "Inici",
+      "deploy.atLogin": "Inicia en iniciar la sessió",
+      "deploy.service": "Servei del sistema",
+      "deploy.components": "Components del sistema",
+      "setup.firewall": "Permet a través del tallafoc de Windows",
+      "setup.removeData": "Voleu suprimir també la configuració, l'estat de la sessió i els registres? No es podran recuperar."
+    }
+  },
+  "co": {
+    "file": "compiler:Languages\\Corsican.isl",
+    "texts": {
+      "deploy.startup": "Lanciu",
+      "deploy.atLogin": "Lancià à l'apertura di a sessione",
+      "deploy.service": "Serviziu di u sistema",
+      "deploy.components": "Cumpunenti di u sistema",
+      "setup.firewall": "Permette attraversu u firewall di Windows",
+      "setup.removeData": "Squassà dinù e preferenze, u statu di cunnessione è i ghjurnali ? Ùn puderanu micca esse ricuperati."
+    }
+  },
+  "cs": {
+    "file": "compiler:Languages\\Czech.isl",
+    "texts": {
+      "deploy.startup": "Spouštění",
+      "deploy.atLogin": "Spustit po přihlášení",
+      "deploy.service": "Systémová služba",
+      "deploy.components": "Součásti systému",
+      "setup.firewall": "Povolit v bráně Windows Firewall",
+      "setup.removeData": "Odstranit také nastavení, stav přihlášení a protokoly? Nelze je obnovit."
+    }
+  },
+  "da": {
+    "file": "compiler:Languages\\Danish.isl",
+    "texts": {
+      "deploy.startup": "Start",
+      "deploy.atLogin": "Start ved logon",
+      "deploy.service": "Systemtjeneste",
+      "deploy.components": "Systemkomponenter",
+      "setup.firewall": "Tillad gennem Windows Firewall",
+      "setup.removeData": "Slet også indstillinger, logonstatus og logfiler? De kan ikke gendannes."
+    }
+  },
+  "nl": {
+    "file": "compiler:Languages\\Dutch.isl",
+    "texts": {
+      "deploy.startup": "Opstarten",
+      "deploy.atLogin": "Starten bij aanmelden",
+      "deploy.service": "Systeemservice",
+      "deploy.components": "Systeemonderdelen",
+      "setup.firewall": "Toestaan via Windows Firewall",
+      "setup.removeData": "Ook de instellingen, aanmeldstatus en logboeken verwijderen? Ze kunnen niet worden hersteld."
+    }
+  },
+  "fi": {
+    "file": "compiler:Languages\\Finnish.isl",
+    "texts": {
+      "deploy.startup": "Käynnistys",
+      "deploy.atLogin": "Käynnistä kirjauduttaessa",
+      "deploy.service": "Järjestelmäpalvelu",
+      "deploy.components": "Järjestelmän osat",
+      "setup.firewall": "Salli Windowsin palomuurin läpi",
+      "setup.removeData": "Poistetaanko myös asetukset, kirjautumistila ja lokit? Niitä ei voi palauttaa."
+    }
+  },
+  "fr": {
+    "file": "compiler:Languages\\French.isl",
+    "texts": {
+      "deploy.startup": "Démarrage",
+      "deploy.atLogin": "Lancer à l'ouverture de session",
+      "deploy.service": "Service système",
+      "deploy.components": "Composants système",
+      "setup.firewall": "Autoriser dans le pare-feu Windows",
+      "setup.removeData": "Supprimer aussi les paramètres, l'état de connexion et les journaux ? Ils ne pourront pas être récupérés."
+    }
+  },
+  "de": {
+    "file": "compiler:Languages\\German.isl",
+    "texts": {
+      "deploy.startup": "Start",
+      "deploy.atLogin": "Bei der Anmeldung starten",
+      "deploy.service": "Systemdienst",
+      "deploy.components": "Systemkomponenten",
+      "setup.firewall": "Durch die Windows-Firewall zulassen",
+      "setup.removeData": "Auch Einstellungen, Anmeldestatus und Protokolle löschen? Sie können nicht wiederhergestellt werden."
+    }
+  },
+  "he": {
+    "file": "compiler:Languages\\Hebrew.isl",
+    "texts": {
+      "deploy.startup": "הפעלה",
+      "deploy.atLogin": "הפעלה בעת הכניסה",
+      "deploy.service": "שירות מערכת",
+      "deploy.components": "רכיבי מערכת",
+      "setup.firewall": "אפשר דרך חומת האש של Windows",
+      "setup.removeData": "למחוק גם את ההגדרות, מצב הכניסה והיומנים? לא ניתן לשחזר אותם."
+    }
+  },
+  "hu": {
+    "file": "compiler:Languages\\Hungarian.isl",
+    "texts": {
+      "deploy.startup": "Indítás",
+      "deploy.atLogin": "Indítás bejelentkezéskor",
+      "deploy.service": "Rendszerszolgáltatás",
+      "deploy.components": "Rendszerösszetevők",
+      "setup.firewall": "Engedélyezés a Windows tűzfalon",
+      "setup.removeData": "Törli a beállításokat, a bejelentkezési állapotot és a naplókat is? Nem állíthatók helyre."
+    }
+  },
+  "it": {
+    "file": "compiler:Languages\\Italian.isl",
+    "texts": {
+      "deploy.startup": "Avvio",
+      "deploy.atLogin": "Avvia all'accesso",
+      "deploy.service": "Servizio di sistema",
+      "deploy.components": "Componenti di sistema",
+      "setup.firewall": "Consenti tramite Windows Firewall",
+      "setup.removeData": "Eliminare anche impostazioni, stato di accesso e registri? Non potranno essere recuperati."
+    }
+  },
+  "ja": {
+    "file": "compiler:Languages\\Japanese.isl",
+    "texts": {
+      "deploy.startup": "起動",
+      "deploy.atLogin": "ログイン時に起動",
+      "deploy.service": "システムサービス",
+      "deploy.components": "システムコンポーネント",
+      "setup.firewall": "Windows ファイアウォールで許可",
+      "setup.removeData": "設定、ログイン状態、ログも削除しますか？削除すると元に戻せません。"
+    }
+  },
+  "ko": {
+    "file": "compiler:Languages\\Korean.isl",
+    "texts": {
+      "deploy.startup": "시작",
+      "deploy.atLogin": "로그인 시 시작",
+      "deploy.service": "시스템 서비스",
+      "deploy.components": "시스템 구성 요소",
+      "setup.firewall": "Windows 방화벽에서 허용",
+      "setup.removeData": "설정, 로그인 상태, 로그도 삭제하시겠습니까? 삭제하면 복구할 수 없습니다."
+    }
+  },
+  "no": {
+    "file": "compiler:Languages\\Norwegian.isl",
+    "texts": {
+      "deploy.startup": "Oppstart",
+      "deploy.atLogin": "Start ved pålogging",
+      "deploy.service": "Systemtjeneste",
+      "deploy.components": "Systemkomponenter",
+      "setup.firewall": "Tillat gjennom Windows-brannmuren",
+      "setup.removeData": "Slette også innstillinger, påloggingsstatus og logger? De kan ikke gjenopprettes."
+    }
+  },
+  "pl": {
+    "file": "compiler:Languages\\Polish.isl",
+    "texts": {
+      "deploy.startup": "Uruchamianie",
+      "deploy.atLogin": "Uruchom po zalogowaniu",
+      "deploy.service": "Usługa systemowa",
+      "deploy.components": "Składniki systemu",
+      "setup.firewall": "Zezwól w Zaporze systemu Windows",
+      "setup.removeData": "Usunąć także ustawienia, stan logowania i dzienniki? Nie można ich odzyskać."
+    }
+  },
+  "pt": {
+    "file": "compiler:Languages\\Portuguese.isl",
+    "texts": {
+      "deploy.startup": "Arranque",
+      "deploy.atLogin": "Iniciar ao iniciar sessão",
+      "deploy.service": "Serviço do sistema",
+      "deploy.components": "Componentes do sistema",
+      "setup.firewall": "Permitir na Firewall do Windows",
+      "setup.removeData": "Eliminar também as definições, o estado de sessão e os registos? Não podem ser recuperados."
+    }
+  },
+  "ru": {
+    "file": "compiler:Languages\\Russian.isl",
+    "texts": {
+      "deploy.startup": "Запуск",
+      "deploy.atLogin": "Запускать при входе в систему",
+      "deploy.service": "Системная служба",
+      "deploy.components": "Компоненты системы",
+      "setup.firewall": "Разрешить в брандмауэре Windows",
+      "setup.removeData": "Удалить также настройки, состояние входа и журналы? Восстановить их будет нельзя."
+    }
+  },
+  "sk": {
+    "file": "compiler:Languages\\Slovak.isl",
+    "texts": {
+      "deploy.startup": "Spúšťanie",
+      "deploy.atLogin": "Spustiť po prihlásení",
+      "deploy.service": "Systémová služba",
+      "deploy.components": "Súčasti systému",
+      "setup.firewall": "Povoliť v bráne Windows Firewall",
+      "setup.removeData": "Odstrániť aj nastavenia, stav prihlásenia a protokoly? Nedajú sa obnoviť."
+    }
+  },
+  "sl": {
+    "file": "compiler:Languages\\Slovenian.isl",
+    "texts": {
+      "deploy.startup": "Zagon",
+      "deploy.atLogin": "Zaženi ob prijavi",
+      "deploy.service": "Sistemska storitev",
+      "deploy.components": "Sistemske komponente",
+      "setup.firewall": "Dovoli skozi požarni zid Windows",
+      "setup.removeData": "Želite izbrisati tudi nastavitve, stanje prijave in dnevnike? Ni jih mogoče obnoviti."
+    }
+  },
+  "es": {
+    "file": "compiler:Languages\\Spanish.isl",
+    "texts": {
+      "deploy.startup": "Inicio",
+      "deploy.atLogin": "Iniciar al iniciar sesión",
+      "deploy.service": "Servicio del sistema",
+      "deploy.components": "Componentes del sistema",
+      "setup.firewall": "Permitir en el Firewall de Windows",
+      "setup.removeData": "¿Eliminar también la configuración, el estado de la sesión y los registros? No se pueden recuperar."
+    }
+  },
+  "sv": {
+    "file": "compiler:Languages\\Swedish.isl",
+    "texts": {
+      "deploy.startup": "Start",
+      "deploy.atLogin": "Starta vid inloggning",
+      "deploy.service": "Systemtjänst",
+      "deploy.components": "Systemkomponenter",
+      "setup.firewall": "Tillåt genom Windows-brandväggen",
+      "setup.removeData": "Ta även bort inställningar, inloggningsstatus och loggar? De kan inte återställas."
+    }
+  },
+  "ta": {
+    "file": "compiler:Languages\\Tamil.isl",
+    "texts": {
+      "deploy.startup": "தொடக்கம்",
+      "deploy.atLogin": "உள்நுழையும்போது தொடங்கு",
+      "deploy.service": "கணினி சேவை",
+      "deploy.components": "கணினி கூறுகள்",
+      "setup.firewall": "Windows ஃபயர்வால் வழியாக அனுமதி",
+      "setup.removeData": "அமைப்புகள், உள்நுழைவு நிலை மற்றும் பதிவுகளையும் நீக்கவா? அவற்றை மீட்டெடுக்க முடியாது."
+    }
+  },
+  "th": {
+    "file": "compiler:Languages\\Thai.isl",
+    "texts": {
+      "deploy.startup": "การเริ่มทำงาน",
+      "deploy.atLogin": "เริ่มเมื่อเข้าสู่ระบบ",
+      "deploy.service": "บริการของระบบ",
+      "deploy.components": "ส่วนประกอบของระบบ",
+      "setup.firewall": "อนุญาตผ่าน Windows Firewall",
+      "setup.removeData": "ลบการตั้งค่า สถานะการเข้าสู่ระบบ และบันทึกด้วยหรือไม่ จะไม่สามารถกู้คืนได้"
+    }
+  },
+  "tr": {
+    "file": "compiler:Languages\\Turkish.isl",
+    "texts": {
+      "deploy.startup": "Başlangıç",
+      "deploy.atLogin": "Oturum açılınca başlat",
+      "deploy.service": "Sistem hizmeti",
+      "deploy.components": "Sistem bileşenleri",
+      "setup.firewall": "Windows Güvenlik Duvarı'nda izin ver",
+      "setup.removeData": "Ayarlar, oturum durumu ve günlükler de silinsin mi? Geri getirilemezler."
+    }
+  },
+  "uk": {
+    "file": "compiler:Languages\\Ukrainian.isl",
+    "texts": {
+      "deploy.startup": "Запуск",
+      "deploy.atLogin": "Запускати під час входу",
+      "deploy.service": "Системна служба",
+      "deploy.components": "Компоненти системи",
+      "setup.firewall": "Дозволити в брандмауері Windows",
+      "setup.removeData": "Видалити також налаштування, стан входу та журнали? Їх неможливо буде відновити."
+    }
+  }
+}

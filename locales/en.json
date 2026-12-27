@@ -376,6 +376,10 @@
     "names": "Other host names",
     "restartNeeded": "Some changes take effect after rsagent restarts"
   },
+  "setup": {
+    "firewall": "Allow through Windows Firewall",
+    "removeData": "Also delete the settings, sign-in state and logs? They cannot be recovered."
+  },
   "subnet": {
     "addTitle": "Share a subnet",
     "approved": "Approved",

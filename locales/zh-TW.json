@@ -376,6 +376,10 @@
     "names": "其他網域名稱",
     "restartNeeded": "部分變更在 rsagent 重新啟動後生效"
   },
+  "setup": {
+    "firewall": "允許通過 Windows 防火牆",
+    "removeData": "是否一併刪除設定、登入狀態與記錄？刪除後無法復原。"
+  },
   "subnet": {
     "addTitle": "新增子網路",
     "approved": "已核准",

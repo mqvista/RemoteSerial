@@ -334,6 +334,8 @@ export interface MessageParams {
   'settings.logLevel': undefined
   'settings.names': undefined
   'settings.restartNeeded': undefined
+  'setup.firewall': undefined
+  'setup.removeData': undefined
   'subnet.addTitle': undefined
   'subnet.approved': undefined
   'subnet.enterSubnet': undefined

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"unicode"
@@ -62,7 +63,7 @@ func TestEveryLinkCodeHasText(t *testing.T) {
 	}
 }
 
-// 每个键都要有人用：Go 里的 msg.X()，或网页里写着的键。
+// 每个键都要有人用：Go 里的 msg.X()，网页里写着的键，或安装包。
 func TestEveryTextIsUsed(t *testing.T) {
 	var code strings.Builder
 	walk(t, func(path string, data []byte) {
@@ -89,9 +90,14 @@ func TestEveryTextIsUsed(t *testing.T) {
 	for _, m := range states.FindAllStringSubmatch(src, -1) {
 		named[m[1]+m[2]] = true
 	}
+	script, err := os.ReadFile("../../" + issIn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	setup := issKeys(string(script))
 	for _, k := range sortedKeys(texts) {
 		group, name, _ := strings.Cut(k, ".")
-		if group == "link" || strings.Contains(src, "msg."+goName(k)+"(") || strings.Contains(src, "'"+k+"'") || built[group] && named[name] {
+		if slices.Contains(setup, k) || group == "link" || strings.Contains(src, "msg."+goName(k)+"(") || strings.Contains(src, "'"+k+"'") || built[group] && named[name] {
 			continue
 		}
 		t.Errorf("%s is not used", k)

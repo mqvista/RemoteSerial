@@ -7,6 +7,10 @@
 ;   rsagent-setup-0.4.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART ^
 ;     /AUTHKEY=tskey-client-xxxx /TAGS=tag:serial-agent /HOSTNAME=rs-site1 /TASKS="autostart,firewall"
 ; 装为服务：/TASKS="service,firewall"
+; 升级时不写 /TASKS，启动方式与防火墙保持原样。
+;
+; 选项与“设置”页的名称一致，文字在 locales/，程序没有的语言在
+; languages.json，由 tools/i18n 生成 messages.gen.iss（R-009）。
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -17,6 +21,7 @@
 #define AppName "RemoteSerial Agent"
 #define AppExe "rsagent.exe"
 #define ServiceName "RemoteSerialAgent"
+#define FirewallRule "RemoteSerial Agent (UDP)"
 
 [Setup]
 AppId={{B0C7E1E2-6D0A-4F7C-9E2B-6C0B5A1D2E3F}
@@ -40,38 +45,43 @@ WizardStyle=modern
 SetupIconFile=..\..\internal\shell\icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
+; 选项按电脑现在的状态勾选（见 [Code]），不用上次安装时的选择：之后可能在“设置”里改过
+UsePreviousTasks=no
 MinVersion=10.0
 ; 运行中的实例由 [Code] 里的 PrepareToInstall 用 rsagent quit / service stop 结束
 CloseApplications=no
 RestartApplications=no
 
-[Languages]
-Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
-Name: "english"; MessagesFile: "compiler:Default.isl"
+; [Languages] 与 [CustomMessages]
+#include "messages.gen.iss"
 
 [Tasks]
-Name: "autostart"; Description: "开机自启：用户登录后启动托盘程序（计划任务，配合自动登录）"; GroupDescription: "无人值守："; Flags: checkedonce
-Name: "service"; Description: "安装为系统服务：开机即运行，不依赖登录（与上一项二选一）"; GroupDescription: "无人值守："; Flags: unchecked
-Name: "firewall"; Description: "添加防火墙入站规则（使用本机 Tailscale 或直连时必需）"; GroupDescription: "网络："
-Name: "desktopicon"; Description: "创建桌面快捷方式"; Flags: unchecked
+Name: "autostart"; Description: "{cm:deploy_atLogin}"; GroupDescription: "{cm:deploy_startup}:"
+Name: "service"; Description: "{cm:deploy_service}"; GroupDescription: "{cm:deploy_startup}:"; Flags: unchecked
+Name: "firewall"; Description: "{cm:setup_firewall}"; GroupDescription: "{cm:deploy_components}:"
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
 Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "{#AppExe}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
-Name: "{group}\卸载 {#AppName}"; Filename: "{uninstallexe}"
+Name: "{group}\{cm:UninstallProgram,{#AppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
 ; 命令行给了 /AUTHKEY 时先入网；key 只经过命令行，不落盘
-Filename: "{app}\{#AppExe}"; Parameters: "provision --auth-key ""{param:AUTHKEY}"" --tags ""{param:TAGS|tag:serial-agent}""{code:HostnameArg}{code:ControlURLArg}"; StatusMsg: "正在加入 tailnet…"; Flags: runhidden waituntilterminated; Check: HasAuthKey
-Filename: "{app}\{#AppExe}"; Parameters: "deploy firewall-add"; StatusMsg: "正在添加防火墙规则…"; Flags: runhidden waituntilterminated; Tasks: firewall
-Filename: "{app}\{#AppExe}"; Parameters: "deploy task-install"; StatusMsg: "正在注册开机自启任务…"; Flags: runhidden waituntilterminated; Tasks: autostart
-; 勾了“服务”，或升级前服务已安装：重新安装服务（复制新程序并启动）
-Filename: "{app}\{#AppExe}"; Parameters: "service install"; StatusMsg: "正在安装服务…"; Flags: runhidden waituntilterminated; Check: WantService
-Filename: "{app}\{#AppExe}"; Description: "启动 {#AppName}"; Flags: nowait postinstall skipifsilent runasoriginaluser
-Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: WizardSilent and not WantService
+Filename: "{app}\{#AppExe}"; Parameters: "provision --auth-key ""{param:AUTHKEY}"" --tags ""{param:TAGS|tag:serial-agent}""{code:HostnameArg}{code:ControlURLArg}"; Flags: runhidden waituntilterminated; Check: HasAuthKey
+; 取消勾选的也要真的去掉
+Filename: "{app}\{#AppExe}"; Parameters: "deploy firewall-add"; Flags: runhidden waituntilterminated; Check: Want('firewall')
+Filename: "{app}\{#AppExe}"; Parameters: "deploy firewall-remove"; Flags: runhidden waituntilterminated; Check: Drop('firewall')
+Filename: "{app}\{#AppExe}"; Parameters: "deploy task-install"; Flags: runhidden waituntilterminated; Check: Want('autostart')
+Filename: "{app}\{#AppExe}"; Parameters: "deploy task-remove"; Flags: runhidden waituntilterminated; Check: Drop('autostart')
+; 服务用的是程序的副本，升级时重新安装一次才会换成新的
+Filename: "{app}\{#AppExe}"; Parameters: "service install"; Flags: runhidden waituntilterminated; Check: Want('service')
+Filename: "{app}\{#AppExe}"; Parameters: "service uninstall"; Flags: runhidden waituntilterminated; Check: Drop('service')
+Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: LaunchSilently
 
 [UninstallRun]
 Filename: "{app}\{#AppExe}"; Parameters: "quit"; Flags: runhidden waituntilterminated; RunOnceId: "quit"
@@ -84,7 +94,8 @@ Type: files; Name: "{app}\{#AppExe}.old"
 
 [Code]
 var
-  ServiceWasInstalled: Boolean;
+  Detected, WasInstalled: Boolean;
+  HadAutostart, HadService, HadFirewall: Boolean;
 
 function HasAuthKey(): Boolean;
 begin
@@ -113,18 +124,70 @@ begin
     Result := '';
 end;
 
-function ServiceInstalled(): Boolean;
+function Succeeds(Exe, Params: String): Boolean;
 var
   ResultCode: Integer;
 begin
-  Result := False;
-  if Exec(ExpandConstant('{sys}\sc.exe'), 'query {#ServiceName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
-    Result := ResultCode = 0;
+  Result := Exec(ExpandConstant('{sys}\') + Exe, Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
 end;
 
-function WantService(): Boolean;
+// 只看退出码：这些命令的输出随系统语言变化。
+procedure Detect();
 begin
-  Result := WizardIsTaskSelected('service') or ServiceWasInstalled;
+  if Detected then
+    exit;
+  Detected := True;
+  HadAutostart := Succeeds('schtasks.exe', '/Query /TN "{#AppName}"');
+  HadService := Succeeds('sc.exe', 'query {#ServiceName}');
+  HadFirewall := Succeeds('netsh.exe', 'advfirewall firewall show rule name="{#FirewallRule}"');
+end;
+
+function Had(Task: String): Boolean;
+begin
+  Detect();
+  Result := ((Task = 'autostart') and HadAutostart) or ((Task = 'service') and HadService) or ((Task = 'firewall') and HadFirewall);
+end;
+
+function Upgrading(): Boolean;
+begin
+  Result := Had('autostart') or Had('service') or FileExists(ExpandConstant('{app}\{#AppExe}'));
+end;
+
+// 静默升级没有写明选项时保持原样，否则按勾选的来。
+function Want(Task: String): Boolean;
+begin
+  if WizardSilent and WasInstalled and (ExpandConstant('{param:TASKS|-}') = '-') and (ExpandConstant('{param:MERGETASKS|-}') = '-') then
+    Result := Had(Task)
+  else
+    Result := WizardIsTaskSelected(Task);
+end;
+
+function Drop(Task: String): Boolean;
+begin
+  Result := Had(Task) and not Want(Task);
+end;
+
+function LaunchSilently(): Boolean;
+begin
+  Result := WizardSilent and not Want('service');
+end;
+
+procedure SelectTask(Task: String);
+begin
+  if Had(Task) then
+    WizardSelectTasks(Task)
+  else
+    WizardSelectTasks('!' + Task);
+end;
+
+// 已经装过时，选项显示电脑现在的状态。
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID <> wpSelectTasks) or WizardSilent or Detected or not Upgrading() then
+    exit;
+  SelectTask('autostart');
+  SelectTask('service');
+  SelectTask('firewall');
 end;
 
 // 安装前结束正在运行的托盘实例和服务，否则程序文件被占用。
@@ -134,12 +197,12 @@ var
   ResultCode: Integer;
 begin
   Result := '';
-  ServiceWasInstalled := ServiceInstalled();
+  WasInstalled := Upgrading();
   Exe := ExpandConstant('{app}\{#AppExe}');
   if FileExists(Exe) then
   begin
     Exec(Exe, 'quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    if ServiceWasInstalled then
+    if Had('service') then
       Exec(Exe, 'service stop', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Sleep(1500);
   end;
@@ -153,7 +216,7 @@ begin
   begin
     DataDir := ExpandConstant('{commonappdata}\RemoteSerial');
     if (not UninstallSilent) and DirExists(DataDir) then
-      if MsgBox('是否同时删除数据目录？其中包含 Tailscale 登录状态、配置和日志：' + #13#10 + DataDir,
+      if MsgBox(CustomMessage('setup_removeData') + #13#10 + DataDir,
                 mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
         DelTree(DataDir, True, True, True);
   end;

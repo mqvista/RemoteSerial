@@ -2,12 +2,14 @@
 //
 //	go run ./tools/i18n
 //
-// 生成 internal/msg/messages_gen.go 与 web/src/i18n/messages.gen.ts。生成的文件要提交；
+// 生成 internal/msg/messages_gen.go、web/src/i18n/messages.gen.ts 与安装包用的
+// deploy/windows/messages.gen.iss。生成的文件要提交；
 // 测试会检查它们与 locales/ 一致。
 package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"go/format"
@@ -24,8 +26,11 @@ import (
 )
 
 const (
-	goOut = "internal/msg/messages_gen.go"
-	tsOut = "web/src/i18n/messages.gen.ts"
+	goOut    = "internal/msg/messages_gen.go"
+	tsOut    = "web/src/i18n/messages.gen.ts"
+	issIn    = "deploy/windows/rsagent.iss"
+	issOut   = "deploy/windows/messages.gen.iss"
+	issLangs = "deploy/windows/languages.json" // 只有安装包提供的语言
 )
 
 var languages = []string{"en", "zh-TW"}
@@ -62,7 +67,84 @@ func generate(root string) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string][]byte{goOut: src, tsOut: tsSource(keys, texts["en"])}, nil
+	script, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(issIn)))
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(issLangs)))
+	if err != nil {
+		return nil, err
+	}
+	var extra map[string]setupLanguage
+	if err := json.Unmarshal(data, &extra); err != nil {
+		return nil, fmt.Errorf("%s: %w", issLangs, err)
+	}
+	iss, err := issSource(string(script), texts, extra)
+	if err != nil {
+		return nil, err
+	}
+	return map[string][]byte{goOut: src, tsOut: tsSource(keys, texts["en"]), issOut: iss}, nil
+}
+
+// 安装包里写作 {cm:setup_firewall} 或 CustomMessage('setup_firewall')，对应键 setup.firewall。
+// Inno Setup 自带的消息名没有下划线。
+var issKeyRe = regexp.MustCompile(`(?:\{cm:|CustomMessage\(')([a-z][A-Za-z0-9]*)_([A-Za-z0-9]+)`)
+
+func issKeys(script string) []string {
+	var keys []string
+	for _, m := range issKeyRe.FindAllStringSubmatch(script, -1) {
+		if k := m[1] + "." + m[2]; !slices.Contains(keys, k) {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// setupLanguage 是只有安装包提供的语言：安装向导自带译文，另外只需要我们自己的几句。
+type setupLanguage struct {
+	File  string            `json:"file"`
+	Texts map[string]string `json:"texts"`
+}
+
+// issSource 写安装包的语言与用到的文字。开头的 BOM 让 Inno Setup 按 UTF-8 读。
+func issSource(script string, texts map[string]map[string]string, extra map[string]setupLanguage) ([]byte, error) {
+	all := map[string]setupLanguage{
+		"en":    {"compiler:Default.isl", texts["en"]},
+		"zh-TW": {"ChineseTraditional.isl", texts["zh-TW"]},
+	}
+	for l, v := range extra {
+		if _, dup := all[l]; dup {
+			return nil, fmt.Errorf("%s: %s belongs in locales/", issLangs, l)
+		}
+		all[l] = v
+	}
+	// 系统语言不在其中时用第一个，所以英文在最前
+	order := []string{"en"}
+	for l := range all {
+		if l != "en" {
+			order = append(order, l)
+		}
+	}
+	sort.Strings(order[1:])
+
+	keys := issKeys(script)
+	var langs, msgs strings.Builder
+	for _, l := range order {
+		name := strings.ToLower(strings.ReplaceAll(l, "-", ""))
+		fmt.Fprintf(&langs, "Name: \"%s\"; MessagesFile: \"%s\"\n", name, all[l].File)
+		if _, ours := texts[l]; !ours && len(all[l].Texts) != len(keys) {
+			return nil, fmt.Errorf("%s: %s has %d texts, the installer uses %d", issLangs, l, len(all[l].Texts), len(keys))
+		}
+		for _, k := range keys {
+			s := all[l].Texts[k]
+			if s == "" || len(params(s)) > 0 {
+				return nil, fmt.Errorf("%s: %s is missing in %s or has placeholders", issIn, k, l)
+			}
+			fmt.Fprintf(&msgs, "%s.%s=%s\n", name, strings.ReplaceAll(k, ".", "_"), strings.NewReplacer("%", "%%", "\n", "%n").Replace(s))
+		}
+	}
+	return []byte("\xef\xbb\xbf; 由 tools/i18n 生成，不要手改。\n[Languages]\n" + langs.String() + "\n[CustomMessages]\n" + msgs.String()), nil
 }
 
 func sortedKeys(m map[string]string) []string {
