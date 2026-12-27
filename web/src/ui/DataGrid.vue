@@ -58,7 +58,8 @@ const value = (c: Column<T>, row: T) => {
           </td>
         </tr>
         <tr v-if="!rows.length && empty" class="none">
-          <td :colspan="columns.length">{{ empty }}</td>
+          <!-- 逐列输出而不用 colspan：跨过隐藏的列时，固定布局会给它们留出宽度 -->
+          <td v-for="(c, i) in columns" :key="c.key" :class="{ wide: c.wide, xl: c.wide === 'xl' }">{{ i ? '' : empty }}</td>
         </tr>
       </tbody>
     </table>
@@ -143,6 +144,7 @@ tbody tr:hover td {
   color: var(--off);
 }
 .none td {
+  overflow: visible;
   color: var(--dim);
 }
 .none:hover td {

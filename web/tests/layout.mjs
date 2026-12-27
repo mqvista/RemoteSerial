@@ -78,6 +78,8 @@ function inspect(groups) {
   }
   // 同一列的文字左边对齐；前面有图标、状态灯的不比
   for (const table of document.querySelectorAll('main table')) {
+    const last = [...table.querySelectorAll('th')].filter(visible).at(-1)
+    if (last && Math.abs(last.getBoundingClientRect().right - table.getBoundingClientRect().right) > 1) out.push('columns do not fill the table: ' + name(last))
     const cols = []
     for (const row of table.rows)
       for (const cell of row.cells) {
