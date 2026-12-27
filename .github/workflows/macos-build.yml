@@ -1,0 +1,47 @@
+# 仅在 Actions 页面手动 Run workflow 触发，用于单独在自托管 macOS Runner 上编译验证 .app 与 .dmg，不创建或修改任何 Release/Tag。
+name: macOS Build
+run-name: macOS Build (${{ inputs.version || 'dev' }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version string for build info (optional, default: dev)'
+        required: false
+        default: 'dev'
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS (self-hosted)
+    runs-on: [self-hosted, macOS, ARM64]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build web UI
+        run: cd web && npm ci && npm run build
+      - name: Build app and dmg
+        run: |
+          make dmg VERSION=${{ inputs.version || 'dev' }}
+          lipo -info "dist/RemoteSerial Agent.app/Contents/MacOS/rsagent"
+          ls -la dist
+      - name: Upload macOS app
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist-macos
+          path: |
+            dist/rsagent-macos.zip
+            dist/rsagent-macos.dmg
+          if-no-files-found: error
