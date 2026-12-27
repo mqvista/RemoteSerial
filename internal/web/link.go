@@ -51,17 +51,21 @@ func (s *Server) admitTailnet(w http.ResponseWriter, r *http.Request, id *tsnode
 	}
 	s.deps.Log.Debug("tailnet request refused", "node", id.Node, "code", code, "path", r.URL.Path)
 	text := msg.Msg{Code: "link." + string(code)}
+	s.refuse(w, r, text, code == link.CodePairingRequired)
+	return access.Peer{}, false
+}
+
+// refuse 说明为什么不能使用管理界面：浏览器得到一页文字，wait 时自己刷新，授权后就进得来；程序得到错误代码。
+func (s *Server) refuse(w http.ResponseWriter, r *http.Request, text msg.Msg, wait bool) {
 	if !strings.Contains(r.Header.Get("Accept"), "text/html") {
 		writeErr(w, http.StatusForbidden, text)
-		return access.Peer{}, false
+		return
 	}
-	// 浏览器：显示原因，等待批准时自己刷新，批准后就进得来
 	lang := cmp.Or(i18n.Normalize(r.Header.Get("Accept-Language")), i18n.EN)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusForbidden)
-	_ = refusedPage.Execute(w, map[string]any{"Lang": lang, "Text": text.In(string(lang)), "Wait": code == link.CodePairingRequired})
-	return access.Peer{}, false
+	_ = refusedPage.Execute(w, map[string]any{"Lang": lang, "Text": text.In(string(lang)), "Wait": wait})
 }
 
 var refusedPage = template.Must(template.New("").Parse(`<!doctype html>

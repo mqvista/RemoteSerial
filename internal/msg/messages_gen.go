@@ -1102,6 +1102,11 @@ func RequestUnknownIdentity() Msg {
 	return Msg{Code: "request.unknownIdentity"}
 }
 
+// RequestUnknownName: {name} is not a known name of this computer. Open the page by IP address and add it under Settings, Other host names.
+func RequestUnknownName(name any) Msg {
+	return Msg{Code: "request.unknownName", Args: map[string]any{"name": name}}
+}
+
 // ScreenApprove: Approve
 func ScreenApprove() Msg {
 	return Msg{Code: "screen.approve"}
@@ -1655,6 +1660,11 @@ func SettingsLanguage() Msg {
 // SettingsLogLevel: Log level
 func SettingsLogLevel() Msg {
 	return Msg{Code: "settings.logLevel"}
+}
+
+// SettingsNames: Other host names
+func SettingsNames() Msg {
+	return Msg{Code: "settings.names"}
 }
 
 // SettingsRestartNeeded: Some changes take effect after rsagent restarts

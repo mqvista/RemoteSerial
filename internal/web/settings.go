@@ -10,6 +10,7 @@ import (
 	"rsagent/internal/i18n"
 	"rsagent/internal/msg"
 	"rsagent/internal/netproxy"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -28,6 +29,7 @@ type settingsUpdate struct {
 	UpdateAuto *bool     `json:"updateAutoCheck"`
 	Language   *string   `json:"language"`   // en | zh-TW | ""（跟随系统）
 	StatusFile *string   `json:"statusFile"` // 状态文件路径，"" 表示不写
+	Names      *[]string `json:"names"`      // 从 tailnet 打开管理界面时另外接受的域名
 }
 
 type settingsResponse struct {
@@ -110,6 +112,15 @@ func (s *Server) handleSettingsPut(w http.ResponseWriter, r *http.Request) {
 		}
 		if u.Language != nil {
 			cfg.Language = strings.TrimSpace(*u.Language)
+		}
+		if u.Names != nil {
+			names := []string{}
+			for _, n := range *u.Names {
+				if n = strings.ToLower(strings.Trim(strings.TrimSpace(n), ".")); n != "" && !slices.Contains(names, n) {
+					names = append(names, n)
+				}
+			}
+			cfg.Access.Names = names
 		}
 		if u.StatusFile != nil {
 			cfg.StatusFile = strings.TrimSpace(*u.StatusFile)

@@ -33,7 +33,6 @@
 ## 已知问题
 
 - 本机 Tailscale 在 macOS 上只通过了编译，还没有试过；Windows 上新增的防火墙规则、以系统服务运行时使用本机 Tailscale 也未实测。
-- 别的网站把自己的域名解析到这台机器的 tailnet 地址时，仍能借使用者的浏览器操作 tailnet 侧的管理界面。本机来源已按 Host 拦住；tailnet 侧无法列全合法的名字（自定义域名、Headscale），还没有拦。
 - 统一连入（R-013）在两台真实电脑之间只走过经 Tailscale 的授权；单次授权、经 Tailcat 与直连的授权、待授权的浏览器页面还没有试过。
 - 旧计划列出的待实机验证项仍未验证：Headscale、esptool 烧录、hub4com 映射、安装包与 deb 的实际安装。
 - macOS 菜单栏图标改为左键打开窗口、右键或按住 Control 点击打开菜单，还没有在 Mac 上编译和试过。

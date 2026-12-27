@@ -351,7 +351,7 @@ export interface Config {
   listen: string
   logLevel: string
   tailscale: { hostname: string; controlURL: string; udpPort: number; webPort: number; advertiseRoutes: string[]; tags?: string[] }
-  access: { lan?: boolean }
+  access: { lan?: boolean; names?: string[] }
   update: { url: string; autoCheck: boolean }
   bridges: BridgeConfig[]
 }
@@ -413,6 +413,7 @@ export interface SettingsUpdate {
   tags?: string[]
   updateURL?: string
   updateAutoCheck?: boolean
+  names?: string[]
   language?: string
 }
 

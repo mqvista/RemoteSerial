@@ -133,3 +133,47 @@ func TestSessionsGCFailsMap(t *testing.T) {
 		t.Fatalf("active IP entry should remain, got %v", s.fails["10.0.0.2"])
 	}
 }
+
+// 别的网站把自己的域名解析到这台机器的 tailnet 地址时，请求带着那个域名，必须在认出设备之前拒绝。
+func TestTailnetHostNames(t *testing.T) {
+	srv := testServer(t)
+	srv.deps.Config.Tailscale.Hostname = "rs-plant"
+	srv.deps.Config.Access.Names = []string{"serial.example.com"}
+	for host, want := range map[string]bool{
+		"100.64.0.12":              true,
+		"100.64.0.12:80":           true,
+		"[fd7a:115c:a1e0::12]:80":  true,
+		"rs-plant":                 true,
+		"RS-Plant.tail123.ts.net.": true,
+		"serial.example.com:8080":  true,
+		"evil.example.com":         false,
+		"evil.example.com:80":      false,
+		"evilts.net":               false,
+		"ts.net.evil.example":      false,
+		"":                         false,
+	} {
+		if got := srv.tailnetName(host); got != want {
+			t.Errorf("%q: %v", host, got)
+		}
+	}
+	visit := func(host string, hdr map[string]string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/api/link", nil)
+		r.Host = host
+		for k, v := range hdr {
+			r.Header.Set(k, v)
+		}
+		w := httptest.NewRecorder()
+		srv.Handler(SourceTailnet).ServeHTTP(w, r)
+		return w
+	}
+	if w := visit("evil.example.com", nil); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "request.unknownName") {
+		t.Errorf("unknown name: %d %s", w.Code, w.Body)
+	}
+	// 到了下一步：测试里没有节点，所以是 503
+	if w := visit("100.64.0.12", nil); w.Code != http.StatusServiceUnavailable {
+		t.Errorf("known name: %d %s", w.Code, w.Body)
+	}
+	if w := visit("evil.example.com", map[string]string{"Upgrade": "rsagent-link"}); w.Code != http.StatusServiceUnavailable {
+		t.Errorf("another rsagent: %d %s", w.Code, w.Body)
+	}
+}

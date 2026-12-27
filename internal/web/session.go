@@ -15,6 +15,7 @@ import (
 	"os"
 	"rsagent/internal/config"
 	"rsagent/internal/msg"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -216,15 +217,40 @@ func crossSite(r *http.Request) bool {
 // localName 报告 Host 是不是本机的名字。别的网站可以把自己的域名解析到 127.0.0.1，浏览器便把它当作
 // 同一个网站，跨站检查拦不住；这时 Host 是那个域名。
 func localName(hostport string) bool {
-	host, _, err := net.SplitHostPort(hostport)
-	if err != nil {
-		host = strings.Trim(hostport, "[]")
-	}
+	host := hostOnly(hostport)
 	if _, err := netip.ParseAddr(host); err == nil || strings.EqualFold(host, "localhost") {
 		return true
 	}
 	name, err := os.Hostname()
 	return err == nil && strings.EqualFold(host, name)
+}
+
+func hostOnly(hostport string) string {
+	host, _, err := net.SplitHostPort(hostport)
+	if err != nil {
+		host = strings.Trim(hostport, "[]")
+	}
+	return strings.TrimSuffix(host, ".")
+}
+
+// tailnetName 报告 Host 是不是这台机器在 tailnet 中的名字，理由与 localName 相同。*.ts.net 由 Tailscale 掌管，
+// 别人不能把它解析到这里；使用者自己的域名要先在设置中登记。
+func (s *Server) tailnetName(hostport string) bool {
+	if localName(hostport) {
+		return true
+	}
+	host := strings.ToLower(hostOnly(hostport))
+	if strings.HasSuffix(host, ".ts.net") {
+		return true
+	}
+	cfg := s.deps.Config.Snapshot()
+	known := append([]string{cfg.Tailscale.Hostname}, cfg.Access.Names...)
+	if s.deps.Node != nil {
+		full := strings.TrimSuffix(s.deps.Node.Snapshot().DNSName, ".")
+		short, _, _ := strings.Cut(full, ".")
+		known = append(known, full, short)
+	}
+	return slices.ContainsFunc(known, func(n string) bool { return n != "" && strings.EqualFold(n, host) })
 }
 
 // redeemFromQuery 处理 ?rsagent_token=…：令牌有效就发会话 Cookie，然后跳转到去掉令牌的地址。

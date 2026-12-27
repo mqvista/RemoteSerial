@@ -252,7 +252,8 @@
     "localOnly": "僅限在本機操作",
     "needsRoot": "需要 root 權限",
     "unknownAction": "未知的操作",
-    "unknownIdentity": "無法確認此連線的 Tailscale 身分"
+    "unknownIdentity": "無法確認此連線的 Tailscale 身分",
+    "unknownName": "{name} 不是此電腦已知的名稱。請以 IP 位址開啟此頁，在「設定」的「其他網域名稱」中加入。"
   },
   "screen": {
     "approve": "待核准",
@@ -372,6 +373,7 @@
     "lanSelf": "您正經由區域網路連線",
     "language": "語言",
     "logLevel": "記錄等級",
+    "names": "其他網域名稱",
     "restartNeeded": "部分變更在 rsagent 重新啟動後生效"
   },
   "subnet": {

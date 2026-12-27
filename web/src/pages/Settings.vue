@@ -52,6 +52,7 @@ interface Draft {
   autoCheck: boolean
   port: number | string
   lan: boolean
+  names: string
   proxyURL: string
   proxyUpdate: boolean
   proxyTailscale: boolean
@@ -66,7 +67,7 @@ const busy = ref(false)
 function fill(c: Config, k: ConsoleInfo, p: ProxyInfo) {
   con.value = k
   prx.value = p
-  saved.value = { logLevel: c.logLevel, updateURL: c.update.url, autoCheck: c.update.autoCheck, port: k.port, lan: k.lan, proxyURL: p.url, proxyUpdate: p.update, proxyTailscale: p.tailscale }
+  saved.value = { logLevel: c.logLevel, updateURL: c.update.url, autoCheck: c.update.autoCheck, port: k.port, lan: k.lan, names: (c.access.names ?? []).join(', '), proxyURL: p.url, proxyUpdate: p.update, proxyTailscale: p.tailscale }
   form.value = { ...saved.value }
 }
 const load = async () => fill(...(await Promise.all([api.settings(), api.consoleInfo(), api.proxy()])))
@@ -88,8 +89,8 @@ async function save() {
   busy.value = true
   let moved = 0
   try {
-    if (changed('logLevel', 'updateURL', 'autoCheck')) {
-      const r = await api.saveSettings({ logLevel: f.logLevel, updateURL: f.updateURL.trim(), updateAutoCheck: f.autoCheck })
+    if (changed('logLevel', 'updateURL', 'autoCheck', 'names')) {
+      const r = await api.saveSettings({ names: f.names.split(/[\s,;]+/).filter(Boolean), logLevel: f.logLevel, updateURL: f.updateURL.trim(), updateAutoCheck: f.autoCheck })
       restart.value ||= r.restartRequired
     }
     if (changed('proxyURL', 'proxyUpdate', 'proxyTailscale')) {
@@ -176,6 +177,7 @@ async function savePassword(clear: boolean) {
       <Startup />
       <Group :title="m('settings.console')">
         <Field :label="m('ui.port')"><TextBox v-model.number="form.port" type="number" :width="96" /></Field>
+        <Field :label="m('settings.names')"><TextBox v-model="form.names" :width="360" placeholder="serial.example.com" /></Field>
         <Field :label="m('settings.lan')"><SwitchBox v-model="form.lan" :disabled="source === 'lan'" :why="m('settings.lanSelf')" /></Field>
         <Field :label="m('settings.lanPassword')">
           <span>{{ con?.passwordSet ? m('ui.set') : m('ui.notSet') }}</span>

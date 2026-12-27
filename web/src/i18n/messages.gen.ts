@@ -220,6 +220,7 @@ export interface MessageParams {
   'request.needsRoot': undefined
   'request.unknownAction': undefined
   'request.unknownIdentity': undefined
+  'request.unknownName': { name: string | number }
   'screen.approve': undefined
   'screen.bridges': undefined
   'screen.client': undefined
@@ -331,6 +332,7 @@ export interface MessageParams {
   'settings.lanSelf': undefined
   'settings.language': undefined
   'settings.logLevel': undefined
+  'settings.names': undefined
   'settings.restartNeeded': undefined
   'subnet.addTitle': undefined
   'subnet.approved': undefined

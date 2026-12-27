@@ -43,6 +43,12 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		// 另一台 rsagent 的连接不查名字：网页发不出这种请求，它可能是按自己登记的域名连来的
+		if !link.IsUpgrade(r) && !s.tailnetName(r.Host) {
+			s.deps.Log.Warn("request for an unknown host name refused", "remote", r.RemoteAddr, "host", r.Host, "path", r.URL.Path)
+			s.refuse(w, r, msg.RequestUnknownName(hostOnly(r.Host)), false)
+			return
+		}
 		if s.deps.Node == nil {
 			writeErr(w, http.StatusServiceUnavailable, msg.TailscaleNotReady())
 			return

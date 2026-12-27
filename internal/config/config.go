@@ -11,8 +11,10 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"rsagent/internal/fsutil"
 	"rsagent/internal/msg"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -164,7 +166,12 @@ type Access struct {
 	LAN bool `json:"lan,omitempty"`
 	// PasswordHash 是局域网登录密码的 bcrypt 哈希，空表示未设置。GET /api/settings 不返回它。
 	PasswordHash string `json:"passwordHash,omitempty"`
+	// Names 是使用者自己为这台机器设置的域名。从 tailnet 打开管理界面时只接受已知的名字，防止别的网站
+	// 把域名解析到这里，借使用者的浏览器操作。IP、节点名与 *.ts.net 不必列出。
+	Names []string `json:"names,omitempty"`
 }
+
+var hostName = regexp.MustCompile(`^[a-z0-9_]([a-z0-9_.-]{0,251}[a-z0-9])?$`)
 
 // ConsolePort 返回本机管理界面的端口。
 func (c *Config) ConsolePort() int {
@@ -321,6 +328,7 @@ func (c *Config) cloneLocked() *Config {
 	}
 	cp.Tailscale.AdvertiseRoutes = append([]string{}, c.Tailscale.AdvertiseRoutes...)
 	cp.Tailscale.Tags = append([]string{}, c.Tailscale.Tags...)
+	cp.Access.Names = slices.Clone(c.Access.Names)
 	cp.Bridges = make([]Bridge, len(c.Bridges))
 	for i, b := range c.Bridges {
 		if b.Match != nil {
@@ -434,6 +442,11 @@ func (c *Config) Validate() error {
 	for _, t := range c.Tailscale.Tags {
 		if !strings.HasPrefix(t, "tag:") || len(t) <= 4 {
 			return msg.TailscaleBadTag(t)
+		}
+	}
+	for _, n := range c.Access.Names {
+		if !hostName.MatchString(n) {
+			return msg.ConfigBadValue("names", n)
 		}
 	}
 	if c.StatusFile != "" && !filepath.IsAbs(c.StatusFile) {

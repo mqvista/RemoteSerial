@@ -252,7 +252,8 @@
     "localOnly": "Only available on the computer itself",
     "needsRoot": "This needs root privileges",
     "unknownAction": "Unknown action",
-    "unknownIdentity": "The Tailscale identity of this connection cannot be verified"
+    "unknownIdentity": "The Tailscale identity of this connection cannot be verified",
+    "unknownName": "{name} is not a known name of this computer. Open the page by IP address and add it under Settings, Other host names."
   },
   "screen": {
     "approve": "Approve",
@@ -372,6 +373,7 @@
     "lanSelf": "You are connected over the LAN",
     "language": "Language",
     "logLevel": "Log level",
+    "names": "Other host names",
     "restartNeeded": "Some changes take effect after rsagent restarts"
   },
   "subnet": {
