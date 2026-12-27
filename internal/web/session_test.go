@@ -30,6 +30,7 @@ func do(s *Server, method, target, remote string, body string, hdr map[string]st
 	}
 	r := httptest.NewRequest(method, target, rd)
 	r.RemoteAddr = remote
+	r.Host = "127.0.0.1:7890"
 	for k, v := range hdr {
 		r.Header.Set(k, v)
 	}

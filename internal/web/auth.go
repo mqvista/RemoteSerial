@@ -17,18 +17,18 @@ func IdentityOf(r *http.Request) *tsnode.Identity {
 	return id
 }
 
-// authMiddleware 对 tailnet 来源做 WhoIs 校验与白名单检查，局域网来源要求登录，本机来源直接放行。
+// authMiddleware 拒绝跨站请求，再对 tailnet 来源做 WhoIs 校验与白名单检查，局域网来源要求登录，本机来源直接放行。
 func (s *Server) authMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if crossSite(r) || (SourceOf(r) == SourceLocal && !localName(r.Host)) {
+			s.deps.Log.Warn("cross-site request refused", "source", SourceOf(r), "remote", r.RemoteAddr, "host", r.Host, "origin", r.Header.Get("Origin"), "path", r.URL.Path)
+			writeError(w, http.StatusForbidden, i18n.T("拒绝跨站请求"))
+			return
+		}
 		if SourceOf(r) == SourceLAN {
 			if s.lanGate(w, r) {
 				next.ServeHTTP(w, r)
 			}
-			return
-		}
-		// 控制端把管理界面开在它自己的回环端口上，那台电脑的浏览器里任何网页都能向它发请求
-		if SourceOf(r) == SourceRemote && crossSiteWrite(r) {
-			writeError(w, http.StatusForbidden, i18n.T("拒绝跨站请求"))
 			return
 		}
 		if SourceOf(r) != SourceTailnet {

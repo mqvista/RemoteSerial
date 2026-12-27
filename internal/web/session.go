@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
 	"rsagent/internal/config"
 	"rsagent/internal/i18n"
 	"strings"
@@ -191,7 +192,7 @@ func setSessionCookie(w http.ResponseWriter, id string) {
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: id, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: int(sessionTTL.Seconds())})
 }
 
-// sameOrigin 拒绝跨站的写请求与 WebSocket：浏览器跨站请求一定带 Origin。
+// sameOrigin 报告 WebSocket 是不是由自己的页面发起。浏览器一定带 Origin。
 func sameOrigin(r *http.Request) bool {
 	o := r.Header.Get("Origin")
 	if o == "" {
@@ -201,10 +202,29 @@ func sameOrigin(r *http.Request) bool {
 	return err == nil && strings.EqualFold(u.Host, r.Host)
 }
 
-// crossSiteWrite 报告这是不是别的网站发起的写请求或 WebSocket。
-func crossSiteWrite(r *http.Request) bool {
-	writes := r.Method != http.MethodGet && r.Method != http.MethodHead
-	return (writes || strings.HasPrefix(r.URL.Path, "/ws/")) && !sameOrigin(r)
+var crossOrigin = http.NewCrossOriginProtection()
+
+// crossSite 报告这是不是别的网站借浏览器发来的写请求或 WebSocket。使用者的浏览器能访问本机、局域网与
+// tailnet，来源检查因此对这样的请求不起作用。
+func crossSite(r *http.Request) bool {
+	if strings.HasPrefix(r.URL.Path, "/ws/") {
+		return !sameOrigin(r)
+	}
+	return crossOrigin.Check(r) != nil
+}
+
+// localName 报告 Host 是不是本机的名字。别的网站可以把自己的域名解析到 127.0.0.1，浏览器便把它当作
+// 同一个网站，跨站检查拦不住；这时 Host 是那个域名。
+func localName(hostport string) bool {
+	host, _, err := net.SplitHostPort(hostport)
+	if err != nil {
+		host = strings.Trim(hostport, "[]")
+	}
+	if _, err := netip.ParseAddr(host); err == nil || strings.EqualFold(host, "localhost") {
+		return true
+	}
+	name, err := os.Hostname()
+	return err == nil && strings.EqualFold(host, name)
 }
 
 // redeemFromQuery 处理 ?rsagent_token=…：令牌有效就发会话 Cookie，然后跳转到去掉令牌的地址。
@@ -230,10 +250,6 @@ func (s *Server) redeemFromQuery(w http.ResponseWriter, r *http.Request) bool {
 // lanGate 对局域网来源做登录检查。返回 false 时已写好响应。
 func (s *Server) lanGate(w http.ResponseWriter, r *http.Request) bool {
 	if s.redeemFromQuery(w, r) {
-		return false
-	}
-	if crossSiteWrite(r) {
-		writeError(w, http.StatusForbidden, i18n.T("拒绝跨站请求"))
 		return false
 	}
 	// 前端页面本身与登录接口不需要登录
