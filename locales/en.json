@@ -20,7 +20,7 @@
     "channelNotOnline": "The channel is not online",
     "credential": "Credential",
     "cutsSelf": "This would cut off your own connection",
-    "everyone": "Everyone in the tailnet",
+    "everyone": "Decided by the tailnet policy",
     "grantNotFound": "This authorization no longer exists",
     "identity": "Identity",
     "identityRequired": "Enter an account, tag or node name",
@@ -189,7 +189,6 @@
     "badAddress": "Enter an address as host:port"
   },
   "overview": {
-    "openTailnet": "Everyone in the tailnet can manage this computer",
     "pending": "{count} waiting for approval",
     "reconnecting": "Live updates interrupted; reconnecting",
     "unreachable": "Cannot reach rsagent"

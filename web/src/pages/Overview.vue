@@ -150,10 +150,6 @@ const channelColumns = computed<Column<ChannelRow>[]>(() => [
       {{ m('deploy.firewallBlocks') }}
       <template #action><Btn @click="router.push({ name: 'settings', hash: '#components' })">{{ m('ui.view') }}</Btn></template>
     </AlertBar>
-    <AlertBar v-if="status?.accessWarning && status.tailscale.state === 'Running'">
-      {{ m('overview.openTailnet') }}
-      <template #action><Btn @click="router.push({ name: 'access' })">{{ m('ui.view') }}</Btn></template>
-    </AlertBar>
     <AlertBar v-if="update?.available" kind="info">
       {{ m('update.available', { version: update.latest ?? '' }) }}
       <template #action><Btn @click="router.push({ name: 'settings', hash: '#update' })">{{ m('ui.view') }}</Btn></template>

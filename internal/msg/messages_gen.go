@@ -92,7 +92,7 @@ func AccessCutsSelf() Msg {
 	return Msg{Code: "access.cutsSelf"}
 }
 
-// AccessEveryone: Everyone in the tailnet
+// AccessEveryone: Decided by the tailnet policy
 func AccessEveryone() Msg {
 	return Msg{Code: "access.everyone"}
 }
@@ -815,11 +815,6 @@ func NavSettings() Msg {
 // NetworkBadAddress: Enter an address as host:port
 func NetworkBadAddress() Msg {
 	return Msg{Code: "network.badAddress"}
-}
-
-// OverviewOpenTailnet: Everyone in the tailnet can manage this computer
-func OverviewOpenTailnet() Msg {
-	return Msg{Code: "overview.openTailnet"}
 }
 
 // OverviewPending: {count} waiting for approval

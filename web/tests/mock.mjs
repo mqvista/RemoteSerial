@@ -24,7 +24,7 @@ const device = (id, name, port, params, more) => ({ kind: 'serial', id, name, po
 const forward = (deviceId, name, port, more) => ({ target: 'serial', device: deviceId, name, port, form: 'control', enabled: true, listening: true, clients: 0, ...more })
 
 export const status = {
-  host: 'LINE-A', version: '0.7.0', commit: '8bc8cab', mode: 'service', platform: 'windows', uptimeSec: 273900, dataDir: 'C:\\ProgramData\\RemoteSerial', listen: '127.0.0.1:7890', source: 'local', accessWarning: false, webPort: 80,
+  host: 'LINE-A', version: '0.7.0', commit: '8bc8cab', mode: 'service', platform: 'windows', uptimeSec: 273900, dataDir: 'C:\\ProgramData\\RemoteSerial', listen: '127.0.0.1:7890', source: 'local', webPort: 80,
   tailscale: { state: 'Running', hostname: 'line-a', controlURL: '', hasState: true, ip: '100.64.0.12', ipv6: 'fd7a:115c:a1e0::12', dnsName: 'line-a.example.ts.net', tailnet: 'example.com', tags: ['tag:serial-agent'], homeRelay: 'Sydney', since: ago(273000), backend: 'embedded' },
   bridges: bridges.map((b) => b.status),
   update: { available: true, latest: '0.8.0' },

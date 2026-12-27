@@ -163,7 +163,6 @@ export interface MessageParams {
   'nav.remoteDevices': undefined
   'nav.settings': undefined
   'network.badAddress': undefined
-  'overview.openTailnet': undefined
   'overview.pending': { count: string | number }
   'overview.reconnecting': undefined
   'overview.unreachable': undefined

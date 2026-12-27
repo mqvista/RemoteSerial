@@ -153,7 +153,7 @@ func DefaultWebPort() int {
 
 // Access 是管理界面的访问控制。
 type Access struct {
-	AllowedLogins []string `json:"allowedLogins"` // 允许访问管理界面的 tailnet 登录名，空表示全部放行但界面告警
+	AllowedLogins []string `json:"allowedLogins"` // 允许访问管理界面的 tailnet 登录名，空表示不另加限制，由 tailnet 的访问策略决定（R-004）
 	// LAN 为 true 时本机管理界面监听所有地址，局域网可以访问（需登录：LuCI 一次性令牌或密码）。
 	LAN bool `json:"lan,omitempty"`
 	// PasswordHash 是局域网登录密码的 bcrypt 哈希，空表示未设置。GET /api/settings 不返回它。

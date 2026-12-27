@@ -173,7 +173,6 @@ export interface Status {
   listen: string
   source?: string
   identity?: Identity
-  accessWarning: boolean
   tailscale: TailscaleSnapshot
   webPort: number
   bridges: BridgeStatus[]

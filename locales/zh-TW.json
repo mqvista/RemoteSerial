@@ -20,7 +20,7 @@
     "channelNotOnline": "通道尚未上線",
     "credential": "憑據",
     "cutsSelf": "此操作會中斷您自己的連線",
-    "everyone": "tailnet 中的所有人",
+    "everyone": "由 tailnet 的存取規則決定",
     "grantNotFound": "此授權已不存在",
     "identity": "身分",
     "identityRequired": "請輸入帳號、標籤或節點名稱",
@@ -189,7 +189,6 @@
     "badAddress": "請以「主機:連接埠」輸入位址"
   },
   "overview": {
-    "openTailnet": "tailnet 中的所有人都能管理此電腦",
     "pending": "{count} 部裝置等待核准",
     "reconnecting": "即時更新已中斷，正在重新連線",
     "unreachable": "無法連上 rsagent"

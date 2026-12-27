@@ -108,9 +108,8 @@ type StatusResponse struct {
 	Listen         string           `json:"listen"`
 	Source         Source           `json:"source,omitempty"`
 	Identity       *tsnode.Identity `json:"identity,omitempty"`
-	AccessWarning  bool             `json:"accessWarning"` // 白名单为空
-	Language       string           `json:"language"`      // 当前界面语言 en | zh-TW
-	LanguageAuto   bool             `json:"languageAuto"`  // 配置未指定，跟随系统
+	Language       string           `json:"language"`     // 当前界面语言 en | zh-TW
+	LanguageAuto   bool             `json:"languageAuto"` // 配置未指定，跟随系统
 	Tailscale      tsnode.Snapshot  `json:"tailscale"`
 	WebPort        int              `json:"webPort"`
 	Bridges        []bridge.Status  `json:"bridges"`
@@ -147,7 +146,6 @@ func (s *Server) buildStatus(r *http.Request) StatusResponse {
 		UptimeSec:     int64(time.Since(s.deps.StartedAt).Seconds()),
 		DataDir:       s.deps.Paths.DataDir,
 		Listen:        cfg.Listen,
-		AccessWarning: len(cfg.Access.AllowedLogins) == 0,
 		Language:      string(i18n.Current()),
 		LanguageAuto:  cfg.Language == "",
 		WebPort:       cfg.Tailscale.WebPort,
