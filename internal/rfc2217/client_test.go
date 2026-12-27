@@ -15,13 +15,19 @@ type fakePort struct {
 	mode     Mode
 	dtr, rts bool
 	breaks   int
+	resets   int // 「DTR 关、RTS 开」出现的次数，开发板把它当作复位
 }
 
-func (p *fakePort) lock() func()                      { p.mu.Lock(); return p.mu.Unlock }
+func (p *fakePort) lock() func() { p.mu.Lock(); return p.mu.Unlock }
+func (p *fakePort) lines() {
+	if !p.dtr && p.rts {
+		p.resets++
+	}
+}
 func (p *fakePort) GetMode() Mode                     { defer p.lock()(); return p.mode }
 func (p *fakePort) SetMode(m Mode) error              { defer p.lock()(); p.mode = m; return nil }
-func (p *fakePort) SetDTR(v bool) error               { defer p.lock()(); p.dtr = v; return nil }
-func (p *fakePort) SetRTS(v bool) error               { defer p.lock()(); p.rts = v; return nil }
+func (p *fakePort) SetDTR(v bool) error               { defer p.lock()(); p.dtr = v; p.lines(); return nil }
+func (p *fakePort) SetRTS(v bool) error               { defer p.lock()(); p.rts = v; p.lines(); return nil }
 func (p *fakePort) DTR() bool                         { defer p.lock()(); return p.dtr }
 func (p *fakePort) RTS() bool                         { defer p.lock()(); return p.rts }
 func (p *fakePort) Break(time.Duration) error         { defer p.lock()(); p.breaks++; return nil }
@@ -76,5 +82,30 @@ func TestClientDrivesServer(t *testing.T) {
 		}
 	default:
 		t.Error("the modem status was not reported")
+	}
+}
+
+// 打开串口时把两根线都关掉，不能让开发板重启；反过来打开两根线也一样。
+func TestSetLinesDoesNotReset(t *testing.T) {
+	near, far := net.Pipe()
+	defer near.Close()
+	port := &fakePort{dtr: true, rts: true}
+	s := NewServer(far, port, slog.New(slog.DiscardHandler))
+	go func() { _, _ = io.Copy(io.Discard, near) }()
+	go func() { _ = s.Start(); _, _ = io.Copy(io.Discard, struct{ io.Reader }{s}) }()
+	c := &Client{conn: near}
+	for _, on := range []bool{false, true, false} {
+		if err := c.SetLines(on, on); err != nil {
+			t.Fatal(err)
+		}
+		for end := time.Now().Add(5 * time.Second); port.DTR() != on || port.RTS() != on; time.Sleep(time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("lines did not become %v", on)
+			}
+		}
+	}
+	defer port.lock()()
+	if port.resets != 0 {
+		t.Errorf("the lines passed through the reset state %d times", port.resets)
 	}
 }

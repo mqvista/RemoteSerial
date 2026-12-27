@@ -53,9 +53,14 @@ func (c *Client) SetMode(m Mode) error {
 	return c.send(append(b, command(cmdSetStopsize, []byte{stopToWire(m.StopBits)})...))
 }
 
-// SetLines 设置 DTR 与 RTS。
+// SetLines 设置 DTR 与 RTS。两者只能先后改变，中间不能出现「DTR 关、RTS 开」：ESP32 等开发板把它当作复位，
+// 打开串口时设备就会重启。所以都要关时先关 RTS，其余先设 DTR。
 func (c *Client) SetLines(dtr, rts bool) error {
-	return c.send(append(command(cmdSetControl, []byte{dtrWire(dtr)}), command(cmdSetControl, []byte{rtsWire(rts)})...))
+	first, second := command(cmdSetControl, []byte{dtrWire(dtr)}), command(cmdSetControl, []byte{rtsWire(rts)})
+	if !dtr && !rts {
+		first, second = second, first
+	}
+	return c.send(append(first, second...))
 }
 
 // Break 开始或结束 break。
