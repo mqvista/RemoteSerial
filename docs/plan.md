@@ -40,5 +40,5 @@
 - macOS 菜单栏图标改为左键打开窗口、右键或按住 Control 点击打开菜单，还没有在 Mac 上编译和试过。
 - Photonicat 2 的待实机确认项见 [photonicat.md](photonicat.md)。
 - 新界面上的 Tailscale 与 Tailcat 登录、安装服务等部署动作、真实串口的收发，还没有逐项实测；直连、授权、本机端口已用两个真实实例走通。
-- 远程升级在 Windows 系统服务、带托盘的窗口模式、macOS 与 OpenWrt 上还没有实测。
+- 远程升级在 Windows 系统服务、macOS 与 OpenWrt 上还没有实测。
 - 硬件流控（RTS/CTS）不支持，串口库的限制。
