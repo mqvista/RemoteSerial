@@ -523,7 +523,7 @@
     "loading": "正在讀取狀態",
     "noResponse": "rsagent 沒有回應",
     "noWebView": "未安裝 WebView2，改由瀏覽器開啟管理介面。",
-    "open": "開啟 rsagent",
+    "open": "開啟儀表板",
     "quit": "結束",
     "quitTip": "系統服務會繼續執行",
     "starting": "正在啟動",

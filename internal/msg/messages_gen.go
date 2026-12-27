@@ -2352,7 +2352,7 @@ func TrayNoWebView() Msg {
 	return Msg{Code: "tray.noWebView"}
 }
 
-// TrayOpen: Open rsagent
+// TrayOpen: Open dashboard
 func TrayOpen() Msg {
 	return Msg{Code: "tray.open"}
 }

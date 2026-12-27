@@ -111,6 +111,7 @@ func (s *Shell) Quit() {
 func (s *Shell) Run(ctx context.Context) error {
 	runtime.LockOSThread()
 	enableDPIAwareness()
+	useUpHiddenStart()
 	baseURL := "http://" + s.o.Listen + "/"
 	i18n.OnChange(func(i18n.Lang) {
 		s.applyTrayLabels()
@@ -215,9 +216,6 @@ func (s *Shell) showWindow(url string) {
 	default:
 	}
 	s.mu.Unlock()
-	// 由别的程序以隐藏方式启动时（更新后的重启就是），Windows 用启动参数盖过第一次 ShowWindow，窗口建好了
-	// 却看不见，之后点托盘也没有反应；再显示一次就不受影响
-	bringToFront(uintptr(wv.Window()))
 	setWindowIcon(uintptr(wv.Window()))
 	hideLinkAddress(wv)
 	// core 与窗口同时启动，端口还没有监听就打开页面，看到的是 WebView2 自带的错误页
@@ -336,9 +334,28 @@ var (
 	procSendMessageW        = user32.NewProc("SendMessageW")
 	procSetForegroundWindow = user32.NewProc("SetForegroundWindow")
 	procShowWindow          = user32.NewProc("ShowWindow")
+	procCreateWindowExW     = user32.NewProc("CreateWindowExW")
+	procDestroyWindow       = user32.NewProc("DestroyWindow")
 	procIsIconic            = user32.NewProc("IsIconic")
 	procIsWindowVisible     = user32.NewProc("IsWindowVisible")
 )
+
+// useUpHiddenStart 处理由别的程序以隐藏方式启动的情形（旧版本更新后的重启就是）：Windows 会用启动参数盖过
+// 进程第一次显示窗口的调用，主窗口因此看不见，其中的网页也不绘制。先用一个临时窗口把这一次用掉。
+func useUpHiddenStart() {
+	var si windows.StartupInfo
+	if windows.GetStartupInfo(&si) != nil || si.Flags&windows.STARTF_USESHOWWINDOW == 0 || si.ShowWindow != windows.SW_HIDE {
+		return
+	}
+	const overlappedWindow, toolWindow, offScreen = 0x00CF0000, 0x00000080, ^uintptr(31999) // -32000
+	class, _ := windows.UTF16PtrFromString("STATIC")
+	hwnd, _, _ := procCreateWindowExW.Call(toolWindow, uintptr(unsafe.Pointer(class)), 0, overlappedWindow, offScreen, offScreen, 1, 1, 0, 0, 0, 0)
+	if hwnd == 0 {
+		return
+	}
+	_, _, _ = procShowWindow.Call(hwnd, windows.SW_SHOWNORMAL)
+	_, _, _ = procDestroyWindow.Call(hwnd)
+}
 
 func openBrowser(url string) {
 	verb, _ := windows.UTF16PtrFromString("open")

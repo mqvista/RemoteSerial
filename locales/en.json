@@ -523,7 +523,7 @@
     "loading": "Reading status",
     "noResponse": "rsagent is not responding",
     "noWebView": "WebView2 is not installed; the admin page opens in the browser instead.",
-    "open": "Open rsagent",
+    "open": "Open dashboard",
     "quit": "Quit",
     "quitTip": "A system service keeps running",
     "starting": "Starting",

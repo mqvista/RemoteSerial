@@ -23,12 +23,12 @@ func WaitForExit(pid int, timeout time.Duration) {
 	_, _ = windows.WaitForSingleObject(h, uint32(timeout/time.Millisecond))
 }
 
-// SpawnDetached 启动一个不随本进程退出的子进程。
+// SpawnDetached 启动一个不随本进程退出的子进程。不用 HideWindow：那会连子进程自己的第一个窗口也藏起来。
 func SpawnDetached(exe string, args []string, extraEnv []string) error {
 	cmd := exec.Command(exe, args...)
 	cmd.Dir = filepath.Dir(exe)
 	cmd.Env = append(os.Environ(), extraEnv...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.DETACHED_PROCESS | windows.CREATE_NEW_PROCESS_GROUP}
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.DETACHED_PROCESS | windows.CREATE_NEW_PROCESS_GROUP}
 	return cmd.Start()
 }
 
