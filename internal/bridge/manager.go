@@ -14,7 +14,7 @@ import (
 // 有其他通道（Tailcat、直连）开启接入，或自己设有本机端口时运行，否则标为等待网络。
 type Manager struct {
 	log      *slog.Logger
-	whois    WhoIsFunc
+	admit    AdmitFunc
 	onChange func()
 
 	opMu sync.Mutex // 串行化会启停桥接的操作；持有它时可以再取 mu，反过来不行
@@ -27,10 +27,10 @@ type Manager struct {
 }
 
 // NewManager 创建管理器。onChange 在任何桥接状态变化时被调用。
-func NewManager(log *slog.Logger, whois WhoIsFunc, onChange func()) *Manager {
+func NewManager(log *slog.Logger, admit AdmitFunc, onChange func()) *Manager {
 	m := &Manager{
 		log:      log,
-		whois:    whois,
+		admit:    admit,
 		onChange: onChange,
 		bridges:  map[string]*Bridge{},
 	}
@@ -121,7 +121,7 @@ func (m *Manager) Apply(cfgs []config.Bridge) {
 		if ok {
 			toStop = append(toStop, old)
 		}
-		nb := newBridge(c, m.log, m.whois, m.onChange)
+		nb := newBridge(c, m.log, m.admit, m.onChange)
 		nb.holder = m.holderOf
 		m.bridges[c.ID] = nb
 		toSync = append(toSync, nb)

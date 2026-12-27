@@ -9,27 +9,24 @@ import Field from '@/ui/Field.vue'
 import Group from '@/ui/Group.vue'
 import SaveBar from '@/ui/SaveBar.vue'
 import SelectBox from '@/ui/SelectBox.vue'
-import SwitchBox from '@/ui/SwitchBox.vue'
 import Tag from '@/ui/Tag.vue'
 import TextBox from '@/ui/TextBox.vue'
-import { toast } from '@/ui/feedback'
+import SwitchBox from '@/ui/SwitchBox.vue'
+import { channelForm } from '@/channel/form'
 import { api } from '@/api'
 import type { InterfaceInfo } from '@/api'
-import { refresh, status } from '@/stores/status'
+import { status } from '@/stores/status'
 import { channelLight, channelStateText } from '@/stores/devices'
 import { m } from '@/i18n/msg'
 
 const router = useRouter()
 const access = computed(() => status.value?.access)
 const state = computed(() => access.value?.direct)
-const current = computed(() => {
-  const c = access.value?.channels.direct
-  return { enabled: !!c?.enabled, bind: c?.bind ?? '', port: (c?.port ?? 7891) as number | string }
-})
-const form = ref({ ...current.value })
-const dirty = computed(() => JSON.stringify(form.value) !== JSON.stringify(current.value))
-const revert = () => (form.value = { ...current.value })
-watch(current, (now, old) => JSON.stringify(form.value) === JSON.stringify(old) && (form.value = { ...now }))
+const { form, dirty, busy, revert, save } = channelForm(
+  'direct',
+  (c) => ({ enabled: !!c?.enabled, bind: c?.bind ?? '', port: (c?.port ?? 7891) as number | string }),
+  (f) => ({ ...f, port: Number(f.port) || 0 }),
+)
 
 const ifaces = ref<InterfaceInfo[]>([])
 onMounted(async () => {
@@ -60,20 +57,6 @@ watch(
   },
   { immediate: true },
 )
-
-const busy = ref(false)
-async function save() {
-  busy.value = true
-  try {
-    await api.setChannels({ direct: { ...form.value, port: Number(form.value.port) || 0 } })
-    await refresh()
-    toast.ok(m('ui.saved'))
-  } catch (e) {
-    toast.fail(e)
-  } finally {
-    busy.value = false
-  }
-}
 </script>
 
 <template>

@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Tailscale 上的控制端连到被控端的管理端口，用 HTTP 升级换成本协议。不另开端口，已有的 ACL 与白名单照样适用。
+// Tailscale 上的控制端连到被控端的管理端口，用 HTTP 升级换成本协议。不另开端口，已有的 ACL 照样适用。
 const (
 	UpgradePath  = "/api/link"
 	upgradeProto = "rsagent-link"

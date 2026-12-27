@@ -55,7 +55,8 @@ export function channelStateText(s: ChannelState): string {
 export const channelLight = (s: ChannelState) => (s === 'online' ? 'on' : s === 'error' ? 'bad' : 'off')
 
 const tsOnline = (t?: TailscaleSnapshot) => t?.state === 'Running'
-export const tailscaleLight = (t?: TailscaleSnapshot) => (tsOnline(t) ? 'on' : t?.state === 'Error' ? 'bad' : 'off')
+const tsAllowed = () => status.value?.access?.channels.tailscale.enabled !== false
+export const tailscaleLight = (t?: TailscaleSnapshot) => (!tsAllowed() ? 'off' : tsOnline(t) ? 'on' : t?.state === 'Error' ? 'bad' : 'off')
 const tsStates = {
   NotConfigured: 'tailscale.notConfigured',
   Starting: 'tailscale.starting',
@@ -72,17 +73,14 @@ export function tailscaleStateText(t?: TailscaleSnapshot): string {
   return key ? m(key) : (t?.state ?? '')
 }
 
+/** 作为通道的状态：没有允许连入时，节点在线也算未开启。 */
+export const tailscaleChannelText = (t?: TailscaleSnapshot) => (tsAllowed() ? tailscaleStateText(t) : m('channel.off'))
+
 export const remoteName = (r: RemoteStatus) => r.name || r.address
 export function remoteStateText(r: RemoteStatus): string {
   return m(`remote.${r.state}`)
 }
 
-/** 正在经 Tailscale 使用本机设备或管理界面的数量。 */
-export function tailscaleUsers(): number {
-  const s = status.value
-  if (!s) return 0
-  return s.bridges.filter((b) => b.clientKind === 'tailnet').length + channelUsers('tailscale')
-}
 /** 经某个通道接入的控制端数量，同一台只算一次。 */
 export function channelUsers(c: Channel): number {
   return new Set(status.value?.access?.sessions.filter((s) => s.channel === c).map((s) => s.id)).size

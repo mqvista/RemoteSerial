@@ -9,6 +9,8 @@ export interface MessageParams {
   'about.program': undefined
   'about.uptime': undefined
   'access.account': undefined
+  'access.allTailnet': undefined
+  'access.allowAtOnce': undefined
   'access.allowlist': undefined
   'access.approve': undefined
   'access.authorized': undefined
@@ -16,16 +18,19 @@ export interface MessageParams {
   'access.block': undefined
   'access.blocked': undefined
   'access.channelNotOnline': undefined
+  'access.connected': undefined
   'access.credential': undefined
   'access.cutsSelf': undefined
-  'access.everyone': undefined
   'access.grantNotFound': undefined
   'access.identity': undefined
   'access.identityRequired': undefined
   'access.lastSeen': undefined
+  'access.needApproval': undefined
+  'access.newDevices': undefined
   'access.newToken': undefined
-  'access.noGrant': undefined
+  'access.notApplied': undefined
   'access.notConnected': undefined
+  'access.openText': undefined
   'access.pending': undefined
   'access.pendingExpired': undefined
   'access.reject': undefined
@@ -39,6 +44,7 @@ export interface MessageParams {
   'access.unblock': undefined
   'access.unblockText': { name: string | number }
   'access.unused': undefined
+  'access.using': undefined
   'address.badDirect': undefined
   'address.badHostPort': { value: string | number }
   'address.badTailcat': undefined
@@ -59,7 +65,6 @@ export interface MessageParams {
   'capture.stop': undefined
   'capture.thisPort': undefined
   'channel.allow': undefined
-  'channel.allowAtOnce': undefined
   'channel.badBind': { value: string | number }
   'channel.badDerpMap': { value: string | number }
   'channel.channel': undefined
@@ -70,8 +75,6 @@ export interface MessageParams {
   'channel.fingerprint': undefined
   'channel.incoming': undefined
   'channel.localAddress': undefined
-  'channel.needApproval': undefined
-  'channel.newDevices': undefined
   'channel.off': undefined
   'channel.online': undefined
   'channel.path': undefined
@@ -432,7 +435,6 @@ export interface MessageParams {
   'tailscale.timeout': undefined
   'tailscale.took': undefined
   'tailscale.udpPort': undefined
-  'tailscale.useLocal': undefined
   'time.daysHours': { days: string | number; hours: string | number }
   'time.hoursMinutes': { hours: string | number; minutes: string | number }
   'time.minutes': { count: string | number }

@@ -11,6 +11,7 @@ import { confirm, toast } from '@/ui/feedback'
 import { api } from '@/api'
 import type { Config, TailscaleSnapshot } from '@/api'
 import { refresh, status } from '@/stores/status'
+import { tailscaleStateText } from '@/stores/devices'
 import { m } from '@/i18n/msg'
 
 const props = defineProps<{ snap: TailscaleSnapshot }>()
@@ -20,6 +21,8 @@ const openWrt = computed(() => status.value?.platform === 'openwrt')
 const stopped = computed(() => ['NotConfigured', 'Stopped', 'Error', 'NeedsLogin'].includes(props.snap.state))
 const whyNode = computed(() => (system.value ? m('tailscale.managedElsewhere') : m('tailscale.stopFirst')))
 const nodeFixed = computed(() => system.value || !stopped.value)
+
+const started = computed(() => ['Running', 'Starting', 'NeedsMachineAuth'].includes(props.snap.state))
 
 const empty = { hostname: '', controlURL: '', tags: '', udpPort: 0 as number | string, webPort: 80 as number | string }
 const form = ref({ ...empty })
@@ -74,6 +77,11 @@ async function logout() {
 <template>
   <AlertBar v-if="restart">{{ m('settings.restartNeeded') }}</AlertBar>
   <Group :title="m('tailscale.node')">
+    <Field :label="m('ui.state')">
+      <span>{{ tailscaleStateText(snap) }}</span>
+      <Btn v-if="started" :busy="busy" :disabled="!isLocal || system" :why="system ? m('tailscale.managedElsewhere') : m('request.localOnly')" @click="run(api.tailscaleStop)">{{ m('ui.stop') }}</Btn>
+      <Btn v-else :busy="busy" :disabled="snap.state !== 'Stopped'" :why="tailscaleStateText(snap)" @click="run(api.tailscaleStart)">{{ m('ui.start') }}</Btn>
+    </Field>
     <Field :label="m('tailscale.source')">
       <Seg
         :model-value="snap.backend"

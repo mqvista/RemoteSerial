@@ -72,8 +72,8 @@ type Status struct {
 // ListenFunc 创建 TCP 监听，由 tsnet 节点提供。
 type ListenFunc func(network, addr string) (net.Listener, error)
 
-// WhoIsFunc 把来源地址解析成可读的身份标签。
-type WhoIsFunc func(ctx context.Context, remoteAddr string) string
+// AdmitFunc 认证一条直接连到 tailnet 侧端口的连接，返回此后要用的连接与可读的名称。ok 为假时连接已关闭。
+type AdmitFunc func(ctx context.Context, c net.Conn, bridge string) (conn net.Conn, label string, ok bool)
 
 // 客户端的来源。
 const (
@@ -96,7 +96,7 @@ var OpenSerial = serial.Open
 type Bridge struct {
 	cfg   config.Bridge
 	log   *slog.Logger
-	whois WhoIsFunc
+	admit AdmitFunc
 	onChg func()
 
 	mu           sync.Mutex
@@ -165,11 +165,11 @@ func (b *Bridge) rates() (from, to int64) {
 	return b.rate.fromRate, b.rate.toRate
 }
 
-func newBridge(cfg config.Bridge, log *slog.Logger, whois WhoIsFunc, onChange func()) *Bridge {
+func newBridge(cfg config.Bridge, log *slog.Logger, admit AdmitFunc, onChange func()) *Bridge {
 	b := &Bridge{
 		cfg:      cfg,
 		log:      log.With("bridge", cfg.ID),
-		whois:    whois,
+		admit:    admit,
 		onChg:    onChange,
 		state:    StateDisabled,
 		tap:      newTap(),
@@ -803,7 +803,14 @@ func (b *Bridge) listenLoop(ctx context.Context, listen ListenFunc, addr, kind s
 				b.log.Warn("failed to accept a connection", "kind", kind, "err", err)
 				break
 			}
-			b.acceptClient(ctx, c, kind, b.labelOf(ctx, c, kind), b.cfg.Mode == "rfc2217")
+			label := c.RemoteAddr().String()
+			if kind != kindLocal && b.admit != nil {
+				var ok bool
+				if c, label, ok = b.admit(ctx, c, b.cfg.ID); !ok {
+					continue
+				}
+			}
+			b.acceptClient(ctx, c, kind, label, b.cfg.Mode == "rfc2217")
 		}
 		unhook()
 		_ = ln.Close()
@@ -834,22 +841,6 @@ func (b *Bridge) listenOK() {
 	if recovered {
 		b.notify()
 	}
-}
-
-// labelOf 给出客户端的可读名称：tailnet 连接查询身份，其余为来源地址。
-func (b *Bridge) labelOf(ctx context.Context, c net.Conn, kind string) string {
-	remote := c.RemoteAddr().String()
-	if kind == kindLocal {
-		return remote
-	}
-	if b.whois != nil {
-		wctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		defer cancel()
-		if who := b.whois(wctx, remote); who != "" {
-			return who + " (" + remote + ")"
-		}
-	}
-	return remote
 }
 
 // acceptClient 按占用策略接入一条连接，之后由 serveClient 转发。

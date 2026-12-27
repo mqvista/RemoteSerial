@@ -109,9 +109,12 @@ func (s *Server) accessRoutes(api *http.ServeMux) {
 
 // channelsUpdate 的每个字段都是可选的，只更新提供的项。
 type channelsUpdate struct {
+	Open      *bool `json:"open"`
+	Tailscale struct {
+		Enabled *bool `json:"enabled"`
+	} `json:"tailscale"`
 	Tailcat struct {
 		Enabled    *bool   `json:"enabled"`
-		Open       *bool   `json:"open"`
 		DERPMapURL *string `json:"derpMapURL"`
 	} `json:"tailcat"`
 	Direct struct {
@@ -127,7 +130,7 @@ func set[T any](dst *T, v *T) {
 	}
 }
 
-// PUT /api/access/channels {"tailcat": {"enabled": true}, "direct": {"port": 7891}}
+// PUT /api/access/channels {"tailcat": {"enabled": true}, "direct": {"port": 7891}, "open": false}
 func (s *Server) putChannels(w http.ResponseWriter, r *http.Request) (any, error) {
 	var req channelsUpdate
 	if err := decode(w, r, &req); err != nil {
@@ -135,34 +138,61 @@ func (s *Server) putChannels(w http.ResponseWriter, r *http.Request) (any, error
 	}
 	s.channelsMu.Lock() // 保存与套用的先后要一致，否则两个请求同时到达时运行的与保存的不同
 	defer s.channelsMu.Unlock()
+	was := s.deps.Config.Snapshot().Channels.Tailscale.Enabled
 	saved, err := s.modify(func(cfg *config.Config) error {
 		old, c := cfg.Channels, &cfg.Channels
+		set(&c.Open, req.Open)
+		set(&c.Tailscale.Enabled, req.Tailscale.Enabled)
 		set(&c.Tailcat.Enabled, req.Tailcat.Enabled)
-		set(&c.Tailcat.Open, req.Tailcat.Open)
 		set(&c.Tailcat.DERPMapURL, req.Tailcat.DERPMapURL)
 		set(&c.Direct.Enabled, req.Direct.Enabled)
 		set(&c.Direct.Bind, req.Direct.Bind)
 		set(&c.Direct.Port, req.Direct.Port)
 		switch channelOf(r) {
+		case link.ChannelTailscale:
+			if !c.Tailscale.Enabled {
+				return msg.AccessCutsSelf()
+			}
 		case link.ChannelTailcat:
-			// 关闭「持有地址即可连接」会断开凭它进来的控制端，请求方可能正是其中之一
-			if !c.Tailcat.Enabled || c.Tailcat.DERPMapURL != old.Tailcat.DERPMapURL || (old.Tailcat.Open && !c.Tailcat.Open) {
+			if !c.Tailcat.Enabled || c.Tailcat.DERPMapURL != old.Tailcat.DERPMapURL {
 				return msg.AccessCutsSelf()
 			}
 		case link.ChannelDirect:
-			if !c.Direct.Enabled || c.Direct != old.Direct {
+			if !c.Direct.Enabled || c.Direct.Bind != old.Direct.Bind || c.Direct.Port != old.Direct.Port {
 				return msg.AccessCutsSelf()
 			}
 		}
-		return nil
+		return s.keepSelf(r, cfg)
 	})
 	if err != nil {
 		return nil, err
 	}
-	s.access.Apply(saved.Channels)
-	s.deps.Log.Info("access channels changed", "tailcat", saved.Channels.Tailcat.Enabled, "direct", saved.Channels.Direct.Enabled, "by", requesterLabel(r))
+	if saved.Channels.Tailscale.Enabled && !was && SourceOf(r) == SourceLocal {
+		s.useLocalTailscale(r)
+	}
+	s.access.Apply(saved.Channels, saved.Access.AllowedLogins)
+	s.deps.Log.Info("access channels changed", "open", saved.Channels.Open, "tailscale", saved.Channels.Tailscale.Enabled, "tailcat", saved.Channels.Tailcat.Enabled, "direct", saved.Channels.Direct.Enabled, "by", requesterLabel(r))
 	s.hub.Notify()
 	return nil, nil
+}
+
+// keepSelf 在收紧设置的人自己也会因此被挡住时，先批准这台设备。
+func (s *Server) keepSelf(r *http.Request, cfg *config.Config) error {
+	if s.access == nil || channelOf(r) == "" || s.access.Keeps(peerOf(r), cfg.Channels, cfg.Access.AllowedLogins) {
+		return nil
+	}
+	return s.access.Trust(peerOf(r))
+}
+
+// useLocalTailscale 在刚打开 Tailscale 连入、内置节点又没有登录时，改用本机已在线的 Tailscale，不必再登录。
+func (s *Server) useLocalTailscale(r *http.Request) {
+	n := s.deps.Node
+	if n == nil || n.System() || n.HasState() || !n.ProbeLocal(r.Context()).Online {
+		return
+	}
+	if err := s.setBackend(r, config.BackendSystem); err != nil {
+		s.deps.Log.Warn("cannot use the Tailscale on this computer", "err", err)
+	}
 }
 
 // GET /api/access/channels/{channel}/address：交给控制端的地址。Tailcat 地址整串都是秘密，所以不放在状态里。

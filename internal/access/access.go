@@ -1,5 +1,5 @@
-// Package access 是被控端：在 Tailcat 与直连两个通道上接受连接，认证后把连接交给管理界面、设备清单或串口。
-// Tailscale 上的控制端经管理端口而来，已由白名单认证，从 ServeTailnet 进入同一套登记与交付。
+// Package access 决定谁能连入这台电脑，并登记全部连接。它自己监听 Tailcat 与直连两个通道，认证后把连接
+// 交给管理界面、设备清单或串口；tailnet 来的连接由管理端口与串口端口接下，再到这里认证与登记（tailnet.go）。
 //
 // 一条连接的经过：通道建立（WireGuard 或 TLS）→ 读 Hello → store.authorize 判断 → 登记为 session →
 // 再查一次信任 → 回 Reply → 交给目标。先登记再复查，吊销与正在进行的握手才不会错过彼此：吊销先改
@@ -34,13 +34,14 @@ type Device interface {
 
 // Options 是 Host 的参数。
 type Options struct {
-	Dir      string // 密钥、证书与信任名单
-	Log      *slog.Logger
-	Web      func(ctx context.Context, ln net.Listener) // 在 ln 上提供管理界面，阻塞到 ctx 取消
-	Serial   func(id string) (Device, bool)
-	Info     func() link.Info // 发给控制端的概况与设备清单
-	OnActive func(bool)       // 有没有通道开启了接入
-	OnChange func()
+	Dir       string // 密钥、证书与信任名单
+	Log       *slog.Logger
+	Web       func(ctx context.Context, ln net.Listener) // 在 ln 上提供管理界面，阻塞到 ctx 取消
+	Serial    func(id string) (Device, bool)
+	Info      func() link.Info // 发给控制端的概况与设备清单
+	OnActive  func(bool)       // Tailcat 与直连有没有开启
+	OnTailnet func(bool)       // tailnet 侧要不要监听
+	OnChange  func()
 }
 
 // 同时进行的握手数上限。通过认证的连接不占名额。
@@ -57,7 +58,7 @@ type Host struct {
 	cancel context.CancelFunc
 	web    *connListener
 	webWG  sync.WaitGroup
-	open   atomic.Bool // Tailcat：持有地址即可连接
+	policy atomic.Pointer[policy]
 
 	pickRegion regionPicker // 测试时替换
 
@@ -91,11 +92,15 @@ func New(o Options) (*Host, error) {
 	if o.OnActive == nil {
 		o.OnActive = func(bool) {}
 	}
+	if o.OnTailnet == nil {
+		o.OnTailnet = func(bool) {}
+	}
 	h := &Host{
 		o: o, store: st, web: newConnListener(), pickRegion: pickRegion,
 		sessions: map[*session]struct{}{}, handshakes: map[string]int{},
 		tc: TailcatStatus{State: StateOff}, di: DirectStatus{State: StateOff},
 	}
+	h.policy.Store(&policy{})
 	h.ctx, h.cancel = context.WithCancel(context.Background())
 	if o.Web != nil {
 		h.webWG.Go(func() { o.Web(h.ctx, h.web) })
@@ -129,8 +134,9 @@ func (h *Host) stop(r *runner, channel string) {
 	h.closeSessions(func(s *session) bool { return s.peer.Channel == channel })
 }
 
-// Apply 按配置开启或关闭通道，没有变化的通道不受影响。
-func (h *Host) Apply(cfg config.Channels) {
+// Apply 按配置开启或关闭通道，没有变化的通道不受影响。allowed 是 tailnet 允许清单。不再被允许的
+// 连接随即断开。
+func (h *Host) Apply(cfg config.Channels, allowed []string) {
 	h.opMu.Lock()
 	defer h.opMu.Unlock()
 	if h.ctx.Err() != nil {
@@ -138,9 +144,11 @@ func (h *Host) Apply(cfg config.Channels) {
 	}
 	old := h.cfg
 	h.cfg = cfg
-	h.open.Store(cfg.Tailcat.Open)
-	if old.Tailcat.Open && !cfg.Tailcat.Open {
-		h.closeSessions(func(s *session) bool { return s.peer.open })
+	h.policy.Store(&policy{channels: cfg, allowed: allowed})
+	h.closeSessions(func(s *session) bool { return s.peer.open && !h.trusted(s.peer) })
+	h.o.OnTailnet(cfg.Tailscale.Enabled)
+	if !cfg.Tailscale.Enabled {
+		h.closeSessions(func(s *session) bool { return s.peer.Channel == link.ChannelTailscale })
 	}
 	active := cfg.Tailcat.Enabled || cfg.Direct.Enabled
 	if active {
@@ -218,7 +226,7 @@ func (h *Host) Revoke(id string) error {
 	if err := h.store.remove(id); err != nil {
 		return err
 	}
-	n := h.closeSessions(func(s *session) bool { return s.peer.ID == id })
+	n := h.closeSessions(func(s *session) bool { return s.peer.ID == id || !h.trusted(s.peer) })
 	h.o.Log.Info("access revoked", "id", id, "closed", n)
 	h.o.OnChange()
 	return nil
@@ -301,6 +309,7 @@ type Grant struct {
 	ID       string    `json:"id"`
 	Name     string    `json:"name"`
 	Kind     string    `json:"kind"`
+	Channel  string    `json:"channel,omitempty"` // 令牌不限通道，为空
 	Key      string    `json:"key,omitempty"`
 	Blocked  bool      `json:"blocked,omitempty"`
 	Created  time.Time `json:"created"`
@@ -323,7 +332,7 @@ func (h *Host) Status() Status {
 	for _, e := range entries {
 		g := Grant{ID: e.ID, Name: e.Name, Kind: GrantToken, Blocked: e.Blocked, Created: e.Created, LastSeen: e.LastSeen}
 		if e.PeerKey != "" {
-			g.Kind, g.Key = GrantKey, link.ShortKey(e.PeerKey)
+			g.Kind, g.Channel, g.Key = GrantKey, link.ChannelOfKey(e.PeerKey), link.KeyLabel(e.PeerKey)
 		}
 		out.Grants = append(out.Grants, g)
 	}

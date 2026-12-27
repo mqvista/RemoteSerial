@@ -31,13 +31,40 @@ func PeerOf(c net.Conn) (Peer, bool) {
 
 func (s *session) Close() error {
 	err := s.Conn.Close()
+	s.forget()
+	return err
+}
+
+func (s *session) forget() {
 	s.once.Do(func() {
 		s.h.mu.Lock()
 		delete(s.h.sessions, s)
 		s.h.mu.Unlock()
 		s.h.o.OnChange()
 	})
-	return err
+}
+
+// 串口桥接要按需设置这几项，不能被外层挡住。
+
+func (s *session) SetNoDelay(on bool) error {
+	if c, ok := s.Conn.(interface{ SetNoDelay(bool) error }); ok {
+		return c.SetNoDelay(on)
+	}
+	return nil
+}
+
+func (s *session) SetKeepAlive(on bool) error {
+	if c, ok := s.Conn.(interface{ SetKeepAlive(bool) error }); ok {
+		return c.SetKeepAlive(on)
+	}
+	return nil
+}
+
+func (s *session) SetKeepAlivePeriod(d time.Duration) error {
+	if c, ok := s.Conn.(interface{ SetKeepAlivePeriod(time.Duration) error }); ok {
+		return c.SetKeepAlivePeriod(d)
+	}
+	return nil
 }
 
 // closeSessions 断开符合条件的连接，返回条数。
@@ -78,8 +105,8 @@ func (h *Host) leave(source string) {
 }
 
 // handle 认证一条连接并交给目标。source 用于限制同一来源的握手数；secure 完成通道自身的握手
-// （直连为 TLS），可为 nil。ctx 取消时中止。返回时连接已关闭或已由目标接管。
-func (h *Host) handle(ctx context.Context, c net.Conn, channel, peerKey, source string, secure func(context.Context) error) {
+// （直连为 TLS）并返回对方的身份，为 nil 时用 peerKey。ctx 取消时中止。返回时连接已关闭或已由目标接管。
+func (h *Host) handle(ctx context.Context, c net.Conn, channel, peerKey, source string, secure func(context.Context) (string, error)) {
 	if !h.enter(source) {
 		_ = c.Close()
 		return
@@ -88,7 +115,8 @@ func (h *Host) handle(ctx context.Context, c net.Conn, channel, peerKey, source 
 	defer context.AfterFunc(ctx, func() { _ = c.Close() })()
 	_ = c.SetDeadline(time.Now().Add(link.HandshakeTimeout))
 	if secure != nil {
-		if err := secure(ctx); err != nil {
+		var err error
+		if peerKey, err = secure(ctx); err != nil {
 			h.o.Log.Debug("channel handshake failed", "channel", channel, "remote", source, "err", err)
 			_ = c.Close()
 			return
@@ -100,7 +128,10 @@ func (h *Host) handle(ctx context.Context, c net.Conn, channel, peerKey, source 
 		_ = c.Close()
 		return
 	}
-	peer, code := h.store.authorize(channel, peerKey, hello.Token, hello.Name, channel == link.ChannelTailcat && h.open.Load())
+	peer, code := h.store.authorize(request{
+		channel: channel, peerKey: peerKey, token: hello.Token, name: hello.Name, source: source,
+		open: h.policy.Load().open(channel, nil),
+	})
 	if code != "" {
 		if code != link.CodePairingRequired && code != link.CodeRejected {
 			h.o.Log.Warn("connection refused", "channel", channel, "remote", source, "code", code)
@@ -112,26 +143,30 @@ func (h *Host) handle(ctx context.Context, c net.Conn, channel, peerKey, source 
 	h.admit(c, peer, hello)
 }
 
-// ServeTailnet 接管一条来自 tailnet、已由管理端口按白名单认证的连接，node 是对端的节点名。
-// 返回时连接已关闭或已由目标接管。
-func (h *Host) ServeTailnet(c net.Conn, node string) {
-	defer context.AfterFunc(h.ctx, func() { _ = c.Close() })()
-	_ = c.SetDeadline(time.Now().Add(link.HandshakeTimeout))
-	var hello link.Hello
-	if err := link.ReadFrame(c, &hello); err != nil {
-		_ = c.Close()
-		return
+// add 登记一条已通过认证的连接。
+func (h *Host) add(c net.Conn, peer Peer, target, device string) *session {
+	s := &session{Conn: c, h: h, peer: peer, target: target, device: device, since: time.Now()}
+	h.mu.Lock()
+	h.sessions[s] = struct{}{}
+	h.mu.Unlock()
+	return s
+}
+
+// register 登记后复查信任；已不被信任时关闭连接，返回 nil。
+func (h *Host) register(c net.Conn, peer Peer, target, device string) *session {
+	s := h.add(c, peer, target, device)
+	if h.ctx.Err() != nil || !h.trusted(peer) {
+		_ = s.Close()
+		return nil
 	}
-	h.admit(c, Peer{ID: "ts:" + node, Name: node, Channel: link.ChannelTailscale, tailnet: true}, hello)
+	h.o.OnChange()
+	return s
 }
 
 // admit 登记一条已通过认证的连接，复查信任后交给目标。
 func (h *Host) admit(c net.Conn, peer Peer, hello link.Hello) {
-	s := &session{Conn: c, h: h, peer: peer, target: hello.Target, device: hello.ID, since: time.Now()}
-	h.mu.Lock()
-	h.sessions[s] = struct{}{}
-	h.mu.Unlock()
-	if h.ctx.Err() != nil || !h.store.trusted(peer, h.open.Load()) {
+	s := h.add(c, peer, hello.Target, hello.ID)
+	if h.ctx.Err() != nil || !h.trusted(peer) {
 		refuse(s, link.CodeRejected)
 		return
 	}

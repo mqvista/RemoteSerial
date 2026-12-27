@@ -38,7 +38,7 @@ func (m *Manager) newDialer(address string) dialer {
 	case a.Channel == link.ChannelTailcat:
 		return &tailcatDialer{m: m, addr: tailcat.Addr(a.Tailcat)}
 	case a.Channel == link.ChannelDirect:
-		return directDialer{a}
+		return directDialer{m, a}
 	default:
 		return tailnetDialer{m, a}
 	}
@@ -55,12 +55,19 @@ func (failed) reset()                                          {}
 func (failed) close()                                          {}
 
 // directDialer：TLS，只认保存的证书指纹。
-type directDialer struct{ addr link.Address }
+type directDialer struct {
+	m    *Manager
+	addr link.Address
+}
 
 // 与被控端相同的保活，约 25 秒内发现断网。
 var directKeepAlive = net.KeepAliveConfig{Enable: true, Idle: 10 * time.Second, Interval: 5 * time.Second, Count: 3}
 
 func (d directDialer) dial(ctx context.Context) (net.Conn, error) {
+	cert, _, err := link.LoadCert(d.m.o.Dir)
+	if err != nil {
+		return nil, err
+	}
 	c, err := (&net.Dialer{KeepAliveConfig: directKeepAlive}).DialContext(ctx, "tcp", hostPort(d.addr))
 	if err != nil {
 		return nil, err
@@ -69,6 +76,8 @@ func (d directDialer) dial(ctx context.Context) (net.Conn, error) {
 	tc := tls.Client(c, &tls.Config{
 		MinVersion:         tls.VersionTLS13,
 		InsecureSkipVerify: true,
+		// 表明自己是哪一台，对方据此批准
+		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) { return &cert, nil },
 		VerifyConnection: func(cs tls.ConnectionState) error {
 			if sum := sha256.Sum256(cs.PeerCertificates[0].Raw); hex.EncodeToString(sum[:]) != d.addr.Fingerprint {
 				return msg.RemoteFingerprintMismatch()
@@ -89,7 +98,7 @@ func (directDialer) trackPath(_ context.Context, c net.Conn, report func(Path)) 
 func (directDialer) reset() {}
 func (directDialer) close() {}
 
-// tailnetDialer：连到对方的管理端口再升级，对方按 tailnet 白名单认证。
+// tailnetDialer：连到对方的管理端口再升级，对方按节点认证。
 type tailnetDialer struct {
 	m    *Manager
 	addr link.Address

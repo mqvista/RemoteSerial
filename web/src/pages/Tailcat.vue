@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import Page from '@/ui/Page.vue'
 import AlertBar from '@/ui/AlertBar.vue'
 import Btn from '@/ui/Btn.vue'
@@ -7,46 +7,24 @@ import CopyButton from '@/ui/CopyButton.vue'
 import Field from '@/ui/Field.vue'
 import Group from '@/ui/Group.vue'
 import SaveBar from '@/ui/SaveBar.vue'
-import Seg from '@/ui/Seg.vue'
-import SwitchBox from '@/ui/SwitchBox.vue'
 import Tag from '@/ui/Tag.vue'
 import TextBox from '@/ui/TextBox.vue'
-import { confirm, toast } from '@/ui/feedback'
+import SwitchBox from '@/ui/SwitchBox.vue'
+import { channelForm } from '@/channel/form'
+import { confirm } from '@/ui/feedback'
 import { api } from '@/api'
-import { refresh, status } from '@/stores/status'
+import { status } from '@/stores/status'
 import { channelLight, channelStateText, channelUsers } from '@/stores/devices'
 import { m } from '@/i18n/msg'
 
 const access = computed(() => status.value?.access)
 const state = computed(() => access.value?.tailcat)
 const online = computed(() => state.value?.state === 'online')
-const current = computed(() => {
-  const c = access.value?.channels.tailcat
-  return { enabled: !!c?.enabled, open: !!c?.open, derpMapURL: c?.derpMapURL ?? '' }
-})
-const form = ref({ ...current.value })
-const dirty = computed(() => JSON.stringify(form.value) !== JSON.stringify(current.value))
-const revert = () => (form.value = { ...current.value })
-// 别处改了设置时跟着更新，正在编辑的不动
-watch(current, (now, old) => JSON.stringify(form.value) === JSON.stringify(old) && (form.value = { ...now }))
-
-const busy = ref(false)
-async function run(fn: () => Promise<unknown>) {
-  busy.value = true
-  try {
-    await fn()
-    await refresh()
-  } catch (e) {
-    toast.fail(e)
-  } finally {
-    busy.value = false
-  }
-}
-const save = () =>
-  run(async () => {
-    await api.setChannels({ tailcat: { ...form.value, derpMapURL: form.value.derpMapURL.trim() } })
-    toast.ok(m('ui.saved'))
-  })
+const { form, dirty, busy, revert, run, save } = channelForm(
+  'tailcat',
+  (c) => ({ enabled: !!c?.enabled, derpMapURL: c?.derpMapURL ?? '' }),
+  (f) => ({ ...f, derpMapURL: f.derpMapURL.trim() }),
+)
 async function reset() {
   if (await confirm(m('tailcat.reset'), m('tailcat.resetText', { count: channelUsers('tailcat') }), m('tailcat.reset'))) await run(api.resetTailcat)
 }
@@ -61,7 +39,6 @@ const loadAddress = async () => (await api.channelAddress('tailcat')).addresses[
       <AlertBar v-if="state.state === 'error'" kind="err">{{ state.detail }}</AlertBar>
       <Group :title="m('channel.incoming')">
         <Field :label="m('channel.allow')"><SwitchBox v-model="form.enabled" /></Field>
-        <Field :label="m('channel.newDevices')"><Seg v-model="form.open" :options="[{ value: false, label: m('channel.needApproval') }, { value: true, label: m('channel.allowAtOnce') }]" /></Field>
       </Group>
       <Group :title="m('channel.localAddress')">
         <Field :label="m('ui.address')">

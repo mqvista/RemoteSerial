@@ -29,23 +29,23 @@ export const status = {
   bridges: bridges.map((b) => b.status),
   update: { available: true, latest: '0.8.0' },
   access: {
-    channels: { tailcat: { enabled: true }, direct: { enabled: true, port: 7891 } },
+    channels: { tailscale: { enabled: true }, tailcat: { enabled: true }, direct: { enabled: true, port: 7891 } },
     tailcat: { state: 'online', key: 'A41C-7F02', region: 'Sydney' },
     direct: { state: 'online', listen: '0.0.0.0:7891', fingerprint: '5B0E-C913' },
-    pending: [{ id: 'p1', name: 'Engineer laptop', key: '7C1E-90AB', since: ago(60) }, { id: 'p2', name: 'DESKTOP-4F2K', key: '03DD-51EE', since: ago(360) }],
+    pending: [{ id: 'p1', name: 'Engineer laptop', channel: 'tailcat', key: '7C1E-90AB', since: ago(60) }, { id: 'p2', name: 'desktop-4f2k.example.ts.net', channel: 'tailscale', since: ago(360) }],
     grants: [
-      { id: 'g1', name: 'engineering-workstation-with-a-long-name', kind: 'key', key: '90AC-1B2D', created: ago(900000), lastSeen: ago(5) },
+      { id: 'g1', name: 'engineering-workstation-with-a-long-name', kind: 'key', channel: 'tailcat', key: '90AC-1B2D', created: ago(900000), lastSeen: ago(5) },
       { id: 'g2', name: 'Office desktop', kind: 'token', created: ago(500000), lastSeen: ago(260000) },
       { id: 'g3', name: 'Spare tablet', kind: 'token', created: ago(300000) },
-      { id: 'g4', name: 'Unknown', kind: 'key', key: '11AA-22BB', blocked: true, created: ago(100000) },
+      { id: 'g4', name: 'Unknown', kind: 'key', channel: 'direct', key: '11AA-22BB', blocked: true, created: ago(100000) },
     ],
-    sessions: [{ id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'serial', device: 'b4', relay: 'Sydney', since: ago(95) }],
+    sessions: [{ id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'serial', device: 'b4', relay: 'Sydney', since: ago(95) }, { id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'web', relay: 'Sydney', since: ago(60) }, { id: 'ts:n1', name: 'office-pc.example.ts.net', channel: 'tailscale', target: 'serial', device: 'b1', remote: '100.64.0.12:50122', since: ago(3900) }],
   },
   virtualSerial: { supported: true, installed: true },
   firewallBlocks: true,
   remotes: [
     {
-      id: 'r1', name: 'Workshop 3', channel: 'tailcat', address: 'tc…GQEu', hasToken: false, enabled: true, state: 'online', since: ago(11520), rttMs: 4.2, path: { addr: '203.0.113.8:41641' },
+      id: 'r1', name: 'Workshop 3', channel: 'tailcat', address: 'tc…GQEu', key: '4E19-C02B', hasToken: false, enabled: true, state: 'online', since: ago(11520), rttMs: 4.2, path: { addr: '203.0.113.8:41641' },
       updateTo: '0.8.0', update: { phase: 'sending', version: '0.8.0', sent: 13000000, total: 31457280 },
       info: { name: 'WORKSHOP-3', version: '0.7.0', os: 'windows', update: 'remote', devices: [device('b1', 'PLC programming port', 'COM1', '19200 8E1'), device('b2', 'Temperature meter', 'COM4', '9600 8N1', { user: 'night shift' }), device('b3', 'Printer', 'COM5', '9600 8N1', { code: 'DEVICE_STOPPED' })] },
       forwards: [forward('b1', 'PLC programming port', 2230, { enabled: false, listening: false, virtual: true, virtualPort: 'COM5', virtualOpen: true }), forward('b2', 'Temperature meter', 2231, { problem: { code: 'link.BUSY' } })],
@@ -55,7 +55,7 @@ export const status = {
   ],
 }
 
-const config = { version: 1, listen: '127.0.0.1:7890', logLevel: 'info', tailscale: { hostname: 'line-a', controlURL: '', udpPort: 41641, webPort: 80, advertiseRoutes: ['192.0.2.0/24'], tags: ['tag:serial-agent'] }, access: { allowedLogins: ['tag:admin', 'you@example.com'] }, update: { url: 'https://example.com/releases/latest/download/manifest.json', autoCheck: true }, bridges: bridges.map((b) => b.config) }
+const config = { version: 1, listen: '127.0.0.1:7890', logLevel: 'info', tailscale: { hostname: 'line-a', controlURL: '', udpPort: 41641, webPort: 80, advertiseRoutes: ['192.0.2.0/24'], tags: ['tag:serial-agent'] }, access: { allowedLogins: ['*', 'tag:admin', 'you@example.com'] }, update: { url: 'https://example.com/releases/latest/download/manifest.json', autoCheck: true }, bridges: bridges.map((b) => b.config) }
 const peer = (name, ip, os, online, more) => ({ name: name + '.example.ts.net', hostName: name, ip, os, online, direct: false, lastHandshake: '', rxBytes: 0, txBytes: 0, ...more })
 const log = (sec, level, msg, attrs) => ({ time: ago(sec), level, msg, attrs })
 
@@ -88,7 +88,7 @@ const replies = {
 const fresh = structuredClone(status)
 Object.assign(fresh, { bridges: [], remotes: [], update: { available: false }, firewallBlocks: false })
 fresh.tailscale = { state: 'NeedsLogin', hostname: 'line-a', controlURL: '', hasState: false, since: ago(10), backend: 'embedded', authURL: 'https://login.tailscale.com/a/0123456789ab' }
-Object.assign(fresh.access, { channels: { tailcat: { enabled: false }, direct: { enabled: false, port: 7891 } }, tailcat: { state: 'off' }, direct: { state: 'off' }, pending: [], grants: [], sessions: [] })
+Object.assign(fresh.access, { channels: { tailscale: { enabled: false }, tailcat: { enabled: false }, direct: { enabled: false, port: 7891 } }, tailcat: { state: 'off' }, direct: { state: 'off' }, pending: [], grants: [], sessions: [] })
 const freshReplies = { 'status': fresh, 'access': fresh.access, 'bridges': { bridges: [] }, 'captures': { files: [] }, 'logs': { entries: [] }, 'tailscale/routes': { advertised: [], approved: [] }, 'settings': { ...config, access: { allowedLogins: [] }, bridges: [] } }
 
 /** README 配图用：去掉专为检查布局而设的极端内容。 */

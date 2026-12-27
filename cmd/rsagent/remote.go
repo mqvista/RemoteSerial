@@ -113,7 +113,7 @@ func (c *cli) remoteCmd() *cobra.Command {
 		&cobra.Command{
 			Use: "add [name]", Short: "Save a remote and connect; the address is read from stdin",
 			Long: `Save a remote and connect. The address, and the token of a direct address, are read
-from stdin because they are secrets. On the remote, "rsagent channel address" prints the address.
+from stdin because they are secrets; leave the token empty to ask for approval. On the remote, "rsagent channel address" prints the address.
 
   tc...                          Tailcat
   direct://host:port?fp=...      direct, followed by a line with the token
@@ -295,9 +295,12 @@ func (c *cli) remoteAdd(name string) error {
 	if a, err := link.ParseAddress(address); err != nil {
 		return err
 	} else if a.Channel == link.ChannelDirect && a.Token == "" {
-		if token, err = ask(in, "token"); err != nil {
-			return err
+		// 可以不填：由对方批准
+		if fi, err := os.Stdin.Stat(); err == nil && fi.Mode()&os.ModeCharDevice != 0 {
+			fmt.Fprint(os.Stderr, "token (optional): ")
 		}
+		line, _ := in.ReadString('\n')
+		token = strings.TrimSpace(line)
 	}
 	api, err := c.client()
 	if err != nil {

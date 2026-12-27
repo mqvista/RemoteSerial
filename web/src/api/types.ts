@@ -50,14 +50,6 @@ export interface Dependency {
   latest?: string
 }
 
-/** 本机已安装的 Tailscale 的概况。 */
-export interface LocalTailscale {
-  online: boolean
-  name?: string
-  ip?: string
-  version?: string
-}
-
 export type SystemAction = 'install' | 'start' | 'firewall' | 'service'
 
 export interface SystemJob {
@@ -189,12 +181,14 @@ export type ChannelState = 'off' | 'starting' | 'online' | 'error'
 /** 被控端：Tailcat 与直连通道的设置与状态、授权、当前接入。 */
 export interface AccessStatus {
   channels: {
-    tailcat: { enabled: boolean; open?: boolean; derpMapURL?: string }
+    open?: boolean // 新设备直接放行，不逐个批准
+    tailscale: { enabled: boolean }
+    tailcat: { enabled: boolean; derpMapURL?: string }
     direct: { enabled: boolean; bind?: string; port: number }
   }
   tailcat: { state: ChannelState; detail?: string; key?: string; region?: string }
   direct: { state: ChannelState; detail?: string; listen?: string; fingerprint?: string }
-  pending: { id: string; name: string; key: string; since: string }[]
+  pending: { id: string; name: string; channel: Channel; key?: string; since: string }[]
   grants: AccessGrant[]
   sessions: AccessSession[]
 }
@@ -203,6 +197,7 @@ export interface AccessGrant {
   id: string
   name: string
   kind: 'key' | 'token'
+  channel?: Channel // 令牌不限通道
   key?: string
   blocked?: boolean
   created: string
@@ -210,7 +205,7 @@ export interface AccessGrant {
 }
 
 export interface AccessSession {
-  id: string // 与授权的 id 相同；凭地址或 tailnet 白名单进来的没有对应的授权
+  id: string // 与授权的 id 相同；没有单独批准过的没有对应的授权
   name: string
   channel: Channel
   target: 'serial' | 'web' | 'watch'
@@ -228,6 +223,7 @@ export interface RemoteStatus {
   name: string
   channel: Channel
   address: string // 只供显示，不含秘密部分
+  key?: string // 本机的指纹，与对方待批准列表中的核对
   hasToken: boolean
   enabled: boolean
   state: RemoteState

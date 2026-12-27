@@ -16,32 +16,35 @@ import (
 	"rsagent/internal/link"
 	"rsagent/internal/msg"
 	"rsagent/internal/secret"
+	"rsagent/internal/tsnode"
 )
 
 const (
 	tokenPrefix    = "rst_"
 	rejectCooldown = time.Minute
-	pendingTTL     = 2 * time.Minute // 控制端每几秒重试一次，这么久没来就是走了
+	pendingTTL     = 2 * time.Minute  // 控制端每几秒重试一次，这么久没来就是走了
+	pendingOnceTTL = 10 * time.Minute // 浏览器与串口工具不会自己重试，留久一些
 	maxPending     = 32
+	maxPendingFrom = 4         // 同一来源最多列出几个，免得一个来源换着证书占满
 	lastSeenEvery  = time.Hour // 最近使用时间最多这么久写一次盘
 	maxNameLen     = 64
 )
 
-// Peer 是通过认证的控制端。
+// Peer 是通过认证的设备。
 type Peer struct {
 	ID      string `json:"id"` // 信任名单条目的编号；凭地址直接进来的为公钥
 	Name    string `json:"name"`
 	Channel string `json:"channel"`
 	peerKey string
-	open    bool // 凭「持有地址即可连接」进来的
-	tailnet bool // 由 tailnet 白名单认证，不在信任名单中
+	open    bool             // 因新设备直接放行，或在允许清单中而进来的，没有单独批准过
+	node    *tsnode.Identity // 来自 tailnet 时是谁
 }
 
-// Entry 是信任名单中的一条：一个 Tailcat 公钥，或一个令牌。
+// Entry 是信任名单中的一条：一台设备，或一个令牌。
 type Entry struct {
 	ID        string    `json:"id"`
 	Name      string    `json:"name"`
-	PeerKey   string    `json:"peerKey,omitempty"`   // Tailcat 公钥
+	PeerKey   string    `json:"peerKey,omitempty"`   // 设备的身份，写法见 link.ChannelOfKey
 	TokenHash string    `json:"tokenHash,omitempty"` // 令牌的 SHA-256，明文只在新建时返回一次
 	Blocked   bool      `json:"blocked,omitempty"`
 	Created   time.Time `json:"created"`
@@ -51,11 +54,13 @@ type Entry struct {
 // Pending 是等待批准的控制端，只在内存中。
 type Pending struct {
 	ID      string    `json:"id"`
-	Name    string    `json:"name"` // 对方自报的电脑名
-	Key     string    `json:"key"`  // 缩短的公钥，供核对
+	Name    string    `json:"name"` // 对方自报的电脑名；tailnet 的设备为节点名
+	Channel string    `json:"channel"`
+	Key     string    `json:"key,omitempty"` // 供核对的指纹
 	Since   time.Time `json:"since"`
 	peerKey string
-	last    time.Time
+	source  string
+	until   time.Time
 }
 
 // store 是信任名单与待批准列表。认证的全部规则都在 authorize。
@@ -110,10 +115,22 @@ func cleanName(s string) string {
 	return s
 }
 
-// authorize 决定一条连接能否通过。peerKey 是 Tailcat 隧道认定的公钥，直连为空；
-// open 表示持有 Tailcat 地址即可连接。返回的 Code 为空表示通过。
-func (s *store) authorize(channel, peerKey, token, name string, open bool) (Peer, link.Code) {
-	name = cleanName(name)
+// request 是一次连入的请求。
+type request struct {
+	channel string
+	peerKey string // 通道认定的身份；旧版本的直连控制端没有
+	token   string
+	name    string
+	node    *tsnode.Identity
+	open    bool   // 不必批准
+	once    bool   // 对方不会自己重试
+	source  string // 直连的来源地址，用于限制待批准的数量
+}
+
+// authorize 决定一条连接能否通过。返回的 Code 为空表示通过。
+func (s *store) authorize(q request) (Peer, link.Code) {
+	channel, peerKey, token, open := q.channel, q.peerKey, q.token, q.open
+	name := cleanName(q.name)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
@@ -129,13 +146,13 @@ func (s *store) authorize(channel, peerKey, token, name string, open bool) (Peer
 		if e == nil {
 			return Peer{}, link.CodeTokenInvalid
 		}
-		return s.passLocked(e, channel, peerKey, now)
+		return s.passLocked(e, q, now)
 	}
 	if peerKey == "" {
 		return Peer{}, link.CodeTokenRequired
 	}
 	if key != nil {
-		return s.passLocked(key, channel, peerKey, now)
+		return s.passLocked(key, q, now)
 	}
 	if name == "" {
 		name = link.ShortKey(peerKey)
@@ -144,28 +161,37 @@ func (s *store) authorize(channel, peerKey, token, name string, open bool) (Peer
 		return Peer{}, link.CodeRejected
 	}
 	if open {
-		return Peer{ID: peerKey, Name: name, Channel: channel, peerKey: peerKey, open: true}, ""
+		return Peer{ID: peerKey, Name: name, Channel: channel, peerKey: peerKey, node: q.node, open: true}, ""
 	}
 	s.expireLocked(now)
 	p := s.pending[peerKey]
 	if p == nil {
-		if len(s.pending) >= maxPending {
+		same := 0
+		for _, x := range s.pending {
+			if q.source != "" && x.source == q.source {
+				same++
+			}
+		}
+		if len(s.pending) >= maxPending || same >= maxPendingFrom {
 			return Peer{}, link.CodeBusy
 		}
-		p = &Pending{ID: randomID(), Key: link.ShortKey(peerKey), Since: now, peerKey: peerKey}
+		p = &Pending{ID: randomID(), Channel: channel, Key: link.KeyLabel(peerKey), Since: now, peerKey: peerKey, source: q.source}
 		s.pending[peerKey] = p
 	}
-	p.Name, p.last = name, now
+	p.Name, p.until = name, now.Add(pendingTTL)
+	if q.once {
+		p.until = now.Add(pendingOnceTTL)
+	}
 	return Peer{}, link.CodePairingRequired
 }
 
 // passLocked 放行信任名单中的一条；刚被手动断开的仍要等冷却结束。
-func (s *store) passLocked(e *Entry, channel, peerKey string, now time.Time) (Peer, link.Code) {
+func (s *store) passLocked(e *Entry, q request, now time.Time) (Peer, link.Code) {
 	if now.Before(s.cooldown[e.ID]) {
 		return Peer{}, link.CodeRejected
 	}
 	s.seenLocked(e, now)
-	return Peer{ID: e.ID, Name: e.Name, Channel: channel, peerKey: peerKey}, ""
+	return Peer{ID: e.ID, Name: e.Name, Channel: q.channel, peerKey: q.peerKey, node: q.node}, ""
 }
 
 // trusted 复查一个已通过认证的控制端现在是否仍被信任。
@@ -175,14 +201,12 @@ func (s *store) trusted(p Peer, open bool) bool {
 	if s.now().Before(s.cooldown[p.ID]) {
 		return false
 	}
-	if p.tailnet {
-		return true
-	}
 	if p.peerKey != "" && s.findLocked(func(e *Entry) bool { return e.PeerKey == p.peerKey && e.Blocked }) != nil {
 		return false
 	}
 	if p.open {
-		return open
+		// 改为需批准之后，已单独批准过的仍然有效
+		return open || s.findLocked(func(e *Entry) bool { return e.PeerKey == p.peerKey && !e.Blocked }) != nil
 	}
 	return s.findLocked(func(e *Entry) bool { return e.ID == p.ID && !e.Blocked }) != nil
 }
@@ -218,7 +242,7 @@ func (s *store) seenLocked(e *Entry, now time.Time) {
 
 func (s *store) expireLocked(now time.Time) {
 	for k, p := range s.pending {
-		if now.Sub(p.last) > pendingTTL {
+		if now.After(p.until) {
 			delete(s.pending, k)
 		}
 	}
@@ -233,6 +257,21 @@ func (s *store) isBlocked(peerKey string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.findLocked(func(e *Entry) bool { return e.PeerKey == peerKey && e.Blocked }) != nil
+}
+
+// trust 批准一台还没有单独批准过的设备；已在名单中的不变。
+func (s *store) trust(p Peer) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !p.open || s.findLocked(func(e *Entry) bool { return e.PeerKey == p.peerKey }) != nil {
+		return nil
+	}
+	s.entries = append(s.entries, Entry{ID: randomID(), Name: p.Name, PeerKey: p.peerKey, Created: s.now()})
+	if err := s.saveLocked(); err != nil {
+		s.entries = s.entries[:len(s.entries)-1]
+		return err
+	}
+	return nil
 }
 
 // 对待批准的控制端的决定。

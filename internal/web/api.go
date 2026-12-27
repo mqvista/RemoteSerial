@@ -46,7 +46,6 @@ func (s *Server) routes() {
 	api.HandleFunc("GET /api/tailscale/netcheck", s.handleTailscaleNetcheck)
 	api.HandleFunc("POST /api/tailscale/login-interactive", s.handleTailscaleLoginInteractive)
 	api.HandleFunc("PUT /api/tailscale/backend", s.handleTailscaleBackend)
-	api.HandleFunc("GET /api/tailscale/local", s.handleTailscaleLocal)
 	api.HandleFunc("POST /api/tailscale/system/{action}", s.handleSystemAction)
 	api.HandleFunc("GET /api/tailscale/system/job", s.handleSystemJob)
 
@@ -161,7 +160,7 @@ func (s *Server) buildStatus(r *http.Request) StatusResponse {
 	if s.deps.Node != nil {
 		resp.Tailscale = s.deps.Node.Snapshot()
 	}
-	resp.FirewallBlocks = s.firewallBlocks(resp.Tailscale.Backend == "system" && resp.Tailscale.State == "Running")
+	resp.FirewallBlocks = s.firewallBlocks(cfg.Channels.Tailscale.Enabled && resp.Tailscale.Backend == "system" && resp.Tailscale.State == "Running")
 	if s.deps.Bridges != nil {
 		resp.Bridges = s.deps.Bridges.Status()
 	}

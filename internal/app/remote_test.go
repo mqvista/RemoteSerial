@@ -120,13 +120,13 @@ func TestUseRemoteSerialOnLocalPort(t *testing.T) {
 	defer bridges.StopAll()
 	bridges.Apply([]config.Bridge{{ID: "b1", Name: "plc", Port: "COM9", Mode: "raw", Baud: 9600, DataBits: 8, Parity: "N", StopBits: 1, ClientPolicy: "replace", TCPPort: 1, Enabled: true}})
 	srv := web.New(web.Deps{Log: log, Config: config.Default(), Paths: paths, Bridges: bridges})
-	host, err := newAccess(paths, log, srv, bridges, "", nil)
+	host, err := newAccess(paths, log, srv, bridges, "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer host.Close()
 	direct := config.Channels{Direct: config.DirectChannel{Enabled: true, Bind: "127.0.0.1", Port: freeTCPPort(t)}}
-	host.Apply(direct)
+	host.Apply(direct, nil)
 	until(t, "direct channel", func() bool { return host.Status().Direct.State == access.StateOnline })
 	grant, token, err := host.NewToken("laptop")
 	if err != nil {
@@ -189,7 +189,7 @@ func TestUseRemoteSerialOnLocalPort(t *testing.T) {
 	})
 
 	// 通道中断：本机连接立即断开，恢复后自动重连，本机端口继续可用
-	host.Apply(config.Channels{})
+	host.Apply(config.Channels{}, nil)
 	_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
 	if _, err := io.Copy(io.Discard, c); err != nil {
 		if ne, ok := err.(net.Error); ok && ne.Timeout() {
@@ -197,13 +197,13 @@ func TestUseRemoteSerialOnLocalPort(t *testing.T) {
 		}
 	}
 	until(t, "the offline state", func() bool { return status().State == remote.StateOffline && status().Problem != nil })
-	host.Apply(direct)
+	host.Apply(direct, nil)
 	until(t, "the reconnection", func() bool { return status().State == remote.StateOnline })
 
 	// 控制端重启后按保存的内容恢复；地址与令牌不以明文落盘
 	ctl.Close()
 	files, _ := filepath.Glob(filepath.Join(dir, "*"))
-	if len(files) != 2 {
+	if len(files) != 3 { // 远端列表、Tailcat 身份、直连证书
 		t.Fatalf("files %v", files)
 	}
 	if ctl, err = remote.New(remote.Options{Dir: dir, Name: "laptop"}); err != nil {

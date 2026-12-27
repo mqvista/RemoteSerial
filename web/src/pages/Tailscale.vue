@@ -1,20 +1,22 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import Page from '@/ui/Page.vue'
 import AlertBar from '@/ui/AlertBar.vue'
-import Btn from '@/ui/Btn.vue'
 import CopyButton from '@/ui/CopyButton.vue'
 import Fact from '@/ui/Fact.vue'
 import Facts from '@/ui/Facts.vue'
+import SaveBar from '@/ui/SaveBar.vue'
 import Tag from '@/ui/Tag.vue'
+import Field from '@/ui/Field.vue'
+import Group from '@/ui/Group.vue'
+import SwitchBox from '@/ui/SwitchBox.vue'
+import { channelForm } from '@/channel/form'
 import Diagnosis from '@/tailscale/Diagnosis.vue'
 import NodeSettings from '@/tailscale/NodeSettings.vue'
 import Peers from '@/tailscale/Peers.vue'
 import SystemSetup from '@/tailscale/SystemSetup.vue'
-import { toast } from '@/ui/feedback'
-import { api } from '@/api'
-import { refresh, status } from '@/stores/status'
-import { tailscaleLight, tailscaleStateText } from '@/stores/devices'
+import { status } from '@/stores/status'
+import { tailscaleChannelText, tailscaleLight, tailscaleStateText } from '@/stores/devices'
 import { formatWhen } from '@/utils/format'
 import { m, payloadText } from '@/i18n/msg'
 
@@ -24,7 +26,8 @@ const LoginPanel = defineAsyncComponent(() => import('@/tailscale/LoginPanel.vue
 const props = defineProps<{ tab?: string }>()
 const snap = computed(() => status.value?.tailscale)
 const system = computed(() => snap.value?.backend === 'system')
-const isLocal = computed(() => status.value?.source === 'local')
+const access = computed(() => status.value?.access)
+const { form, dirty, busy, revert, save } = channelForm('tailscale', (c) => ({ enabled: !!c?.enabled }))
 const running = computed(() => snap.value?.state === 'Running')
 const tabs = computed(() => [
   { label: m('tailscale.overview'), to: { name: 'tailscale', params: { tab: '' } }, active: !props.tab },
@@ -35,7 +38,6 @@ const needsLogin = computed(() => {
   const s = snap.value?.state
   return system.value ? s === 'NeedsLogin' : s === 'NotConfigured' || s === 'NeedsLogin' || s === 'Error'
 })
-const started = computed(() => ['Running', 'Starting', 'NeedsMachineAuth'].includes(snap.value?.state ?? ''))
 const light = computed(() => tailscaleLight(snap.value))
 
 // 状态与下方的步骤已经说明的，不再重复
@@ -44,37 +46,22 @@ const problem = computed(() => {
   const p = snap.value?.problem
   return p && !said.includes(p.code ?? '') ? payloadText(p) : ''
 })
-
-const busy = ref(false)
-async function act(fn: () => Promise<unknown>) {
-  busy.value = true
-  try {
-    await fn()
-    await refresh()
-  } catch (e) {
-    toast.fail(e)
-  } finally {
-    busy.value = false
-  }
-}
-const whyFixed = computed(() => (system.value ? m('tailscale.managedElsewhere') : m('request.localOnly')))
 </script>
 
 <template>
   <Page title="Tailscale" :tabs="tabs">
-    <template #tag><Tag v-if="snap" :kind="light === 'on' ? 'ok' : light === 'bad' ? 'err' : ''">{{ tailscaleStateText(snap) }}</Tag></template>
-    <template #actions>
-      <Btn v-if="started" :busy="busy" :disabled="!isLocal || system" :why="whyFixed" @click="act(api.tailscaleStop)">{{ m('ui.stop') }}</Btn>
-      <Btn v-else :busy="busy" :disabled="snap?.state !== 'Stopped'" :why="snap ? tailscaleStateText(snap) : ''" @click="act(api.tailscaleStart)">{{ m('ui.start') }}</Btn>
-    </template>
+    <template #tag><Tag v-if="snap" :kind="light === 'on' ? 'ok' : light === 'bad' ? 'err' : ''">{{ tailscaleChannelText(snap) }}</Tag></template>
     <template v-if="snap">
       <Peers v-if="tab === 'peers'" />
       <NodeSettings v-else-if="tab === 'settings'" :snap="snap" />
       <div v-else class="split">
         <div class="mainc">
           <AlertBar v-if="problem" :kind="running ? 'info' : 'warn'">{{ problem }}</AlertBar>
+          <Group v-if="access" :title="m('channel.incoming')">
+            <Field :label="m('channel.allow')"><SwitchBox v-model="form.enabled" /></Field>
+          </Group>
           <SystemSetup v-if="system" :snap="snap" />
-          <LoginPanel v-if="needsLogin" :snap="snap" />
+          <LoginPanel v-if="needsLogin && access?.channels.tailscale.enabled !== false" :snap="snap" />
           <Diagnosis v-else :disabled="!running || system" :why="system ? m('tailscale.netcheckElsewhere') : tailscaleStateText(snap)" />
         </div>
         <aside class="info">
@@ -97,6 +84,7 @@ const whyFixed = computed(() => (system.value ? m('tailscale.managedElsewhere') 
           </Facts>
         </aside>
       </div>
+      <SaveBar v-if="access && !tab" :dirty="dirty" :busy="busy" @save="save" @revert="revert" />
     </template>
   </Page>
 </template>

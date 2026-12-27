@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -23,6 +24,11 @@ func (c *cli) accessCmd() *cobra.Command {
 	}
 	return group(&cobra.Command{Use: "access", Short: "Decide who may connect to this computer"},
 		&cobra.Command{Use: "list", Short: "Show requests, authorizations and connections", Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error { return c.accessList() }},
+		&cobra.Command{
+			Use: "new-devices [approve|allow]", Short: "Show or set whether new devices need approval, on every channel",
+			Args: cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs), ValidArgs: []string{"approve", "allow"},
+			RunE: func(_ *cobra.Command, args []string) error { return c.newDevices(args) },
+		},
 		act("approve", "Approve a request", "POST", "/api/access/pending/%s/"+access.DecideApprove),
 		act("reject", "Decline a request; it can be repeated after a minute", "POST", "/api/access/pending/%s/"+access.DecideReject),
 		act("block", "Decline a request and block the device", "POST", "/api/access/pending/%s/"+access.DecideBlock),
@@ -42,6 +48,29 @@ func (c *cli) accessDo(method, path string) error {
 	}
 	_, err = api.call(method, path, nil)
 	return err
+}
+
+// newDevices 显示或设置新设备要不要批准。
+func (c *cli) newDevices(args []string) error {
+	api, err := c.client()
+	if err != nil {
+		return err
+	}
+	var v web.AccessView
+	if len(args) == 0 {
+		err = api.do("GET", "/api/access", nil, &v)
+	} else {
+		err = api.do("PUT", "/api/access/channels", map[string]bool{"open": args[0] == "allow"}, &v)
+	}
+	if err != nil {
+		return err
+	}
+	if v.Channels.Open {
+		fmt.Println("allow")
+	} else {
+		fmt.Println("approve")
+	}
+	return nil
 }
 
 func (c *cli) newToken(name string) error {
@@ -69,14 +98,14 @@ func (c *cli) accessList() error {
 	}
 	rows := [][]string{}
 	for _, p := range v.Pending {
-		rows = append(rows, []string{p.ID, "request", p.Name, p.Key, ago(p.Since)})
+		rows = append(rows, []string{p.ID, "request", p.Name, strings.TrimSpace(p.Channel + " " + p.Key), ago(p.Since)})
 	}
 	for _, g := range v.Grants {
 		kind := g.Kind
 		if g.Blocked {
 			kind = "blocked"
 		}
-		rows = append(rows, []string{g.ID, kind, g.Name, g.Key, ago(g.LastSeen)})
+		rows = append(rows, []string{g.ID, kind, g.Name, strings.TrimSpace(g.Channel + " " + g.Key), ago(g.LastSeen)})
 	}
 	for _, s := range v.Sessions {
 		rows = append(rows, []string{s.ID, "connected", s.Name, s.Channel + " " + s.Target + " " + cmp.Or(s.Device, s.Remote, s.Relay), ago(s.Since)})

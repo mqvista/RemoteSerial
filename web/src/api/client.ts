@@ -11,7 +11,6 @@ import type {
   BridgeView,
   SerialPort,
   Status,
-  LocalTailscale,
   LogEntry,
   RouteStatus,
   PingResult,
@@ -31,6 +30,7 @@ import type {
   ConsoleInfo,
   Dependency,
   AccessStatus,
+  Channel,
   RemoteStatus,
   RemoteForwardConfig,
 } from './types'
@@ -91,7 +91,6 @@ export const api = {
   netcheck: () => request<NetcheckReport>('/api/tailscale/netcheck'),
   tailscaleLoginInteractive: () => request<TailscaleSnapshot>('/api/tailscale/login-interactive', { method: 'POST' }),
   setBackend: (backend: 'embedded' | 'system') => request<TailscaleSnapshot>('/api/tailscale/backend', json('PUT', { backend })),
-  tailscaleLocal: () => request<LocalTailscale>('/api/tailscale/local'),
   systemAction: (action: SystemAction) => request<SystemJob>(`/api/tailscale/system/${action}`, { method: 'POST' }),
   systemJob: () => request<SystemJob>('/api/tailscale/system/job'),
   captureStart: (id: string) => request<{ base: string; capture: CaptureStatus }>(`/api/bridges/${encodeURIComponent(id)}/capture/start`, { method: 'POST' }),
@@ -108,8 +107,7 @@ export const api = {
   routes: () => request<RouteStatus>('/api/tailscale/routes'),
   setRoutes: (routes: string[]) => request<RouteStatus>('/api/tailscale/routes', json('PUT', { routes })),
 
-  setChannels: (u: { tailcat?: { enabled?: boolean; open?: boolean; derpMapURL?: string }; direct?: { enabled?: boolean; bind?: string; port?: number } }) =>
-    request<AccessStatus>('/api/access/channels', json('PUT', { tailcat: u.tailcat ?? {}, direct: u.direct ?? {} })),
+  setChannels: (u: Partial<Record<Channel, object>> & { open?: boolean }) => request<AccessStatus>('/api/access/channels', json('PUT', u)),
   channelAddress: (c: 'tailcat' | 'direct') => request<{ addresses: string[] }>(`/api/access/channels/${c}/address`),
   resetTailcat: () => request<AccessStatus>('/api/access/channels/tailcat/reset', { method: 'POST' }),
   decide: (id: string, decision: 'approve' | 'reject' | 'block') => request<AccessStatus>(`/api/access/pending/${encodeURIComponent(id)}/${decision}`, { method: 'POST' }),

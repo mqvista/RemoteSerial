@@ -11,23 +11,28 @@
   },
   "access": {
     "account": "Account",
-    "allowlist": "Tailscale allowlist",
+    "allTailnet": "All Tailscale devices",
+    "allowAtOnce": "Allow at once",
+    "allowlist": "Tailscale devices that need no approval",
     "approve": "Approve",
     "authorized": "Authorized",
     "badDecision": "Unknown decision",
     "block": "Block",
     "blocked": "Blocked",
     "channelNotOnline": "The channel is not online",
+    "connected": "Connected",
     "credential": "Credential",
     "cutsSelf": "This would cut off your own connection",
-    "everyone": "Decided by the tailnet policy",
     "grantNotFound": "This authorization no longer exists",
     "identity": "Identity",
     "identityRequired": "Enter an account, tag or node name",
     "lastSeen": "Last seen",
+    "needApproval": "Need approval",
+    "newDevices": "New devices",
     "newToken": "New token",
-    "noGrant": "Not authorized individually",
+    "notApplied": "New devices are allowed at once",
     "notConnected": "The device is not connected",
+    "openText": "Every device that can reach this computer through an enabled channel can manage it and use its serial ports.",
     "pending": "Waiting for approval",
     "pendingExpired": "The request has expired",
     "reject": "Decline",
@@ -40,7 +45,8 @@
     "unavailable": "Remote access is unavailable; see the log",
     "unblock": "Unblock",
     "unblockText": "{name} can ask to connect again.",
-    "unused": "Not used yet"
+    "unused": "Not used yet",
+    "using": "In use"
   },
   "address": {
     "badDirect": "Invalid direct address",
@@ -69,7 +75,6 @@
   },
   "channel": {
     "allow": "Allow connections",
-    "allowAtOnce": "Allow at once",
     "badBind": "The address to listen on must be an IP address: {value}",
     "badDerpMap": "The DERP map must be an https address: {value}",
     "channel": "Channel",
@@ -80,8 +85,6 @@
     "fingerprint": "Fingerprint",
     "incoming": "Incoming",
     "localAddress": "Address of this computer",
-    "needApproval": "Need approval",
-    "newDevices": "New devices",
     "off": "Off",
     "online": "Online",
     "path": "Path",
@@ -132,6 +135,7 @@
     "stopRemoteText": "rsagent may no longer be reachable from here.",
     "stopService": "Stop the system service"
   },
+  "direct": {},
   "link": {
     "BAD_REQUEST": "The remote device did not understand the request",
     "BLOCKED": "This device is blocked by the remote device",
@@ -244,7 +248,7 @@
   "request": {
     "busy": "Another operation is in progress",
     "crossSite": "A request from another website was refused",
-    "denied": "This account is not on the allowlist",
+    "denied": "This device is not allowed to connect",
     "invalid": "The request is not valid",
     "localOnly": "Only available on the computer itself",
     "needsRoot": "This needs root privileges",
@@ -477,8 +481,7 @@
     "tags": "Tags",
     "timeout": "Not connected in time; the auth key may be invalid or the control server unreachable",
     "took": "Duration",
-    "udpPort": "UDP port",
-    "useLocal": "Use it"
+    "udpPort": "UDP port"
   },
   "time": {
     "daysHours": "{days} d {hours} h",

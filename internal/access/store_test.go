@@ -27,7 +27,7 @@ func testStore(t *testing.T) (*store, *time.Time) {
 
 func ask(t *testing.T, s *store, key string, want link.Code) Peer {
 	t.Helper()
-	p, code := s.authorize(link.ChannelTailcat, key, "", "laptop", false)
+	p, code := s.authorize(request{channel: link.ChannelTailcat, peerKey: key, name: "laptop"})
 	if code != want {
 		t.Fatalf("code %q, want %q", code, want)
 	}
@@ -75,7 +75,7 @@ func TestRejectCoolsDownThenAsksAgain(t *testing.T) {
 	ask(t, s, keyA, link.CodePairingRequired)
 }
 
-// 拉黑优先于一切：即使持有有效令牌，或打开了「持有地址即可连接」。
+// 拉黑优先于一切：即使持有有效令牌，或新设备已设为直接放行。
 func TestBlockWins(t *testing.T) {
 	s, _ := testStore(t)
 	_, token, err := s.newToken("spare")
@@ -86,7 +86,7 @@ func TestBlockWins(t *testing.T) {
 	if _, err := s.decide(pendingID(t, s), DecideBlock); err != nil {
 		t.Fatal(err)
 	}
-	if _, code := s.authorize(link.ChannelTailcat, keyA, token, "x", true); code != link.CodeBlocked {
+	if _, code := s.authorize(request{channel: link.ChannelTailcat, peerKey: keyA, token: token, open: true}); code != link.CodeBlocked {
 		t.Fatalf("code %q", code)
 	}
 	if !s.isBlocked(keyA) || s.isBlocked(keyB) {
@@ -98,8 +98,8 @@ func TestBlockWins(t *testing.T) {
 func TestTrustedAfterChanges(t *testing.T) {
 	s, _ := testStore(t)
 	e, token, _ := s.newToken("patrol")
-	byToken, _ := s.authorize(link.ChannelTailcat, keyA, token, "x", false)
-	byAddress, _ := s.authorize(link.ChannelTailcat, keyB, "", "x", true)
+	byToken, _ := s.authorize(request{channel: link.ChannelTailcat, peerKey: keyA, token: token})
+	byAddress, _ := s.authorize(request{channel: link.ChannelTailcat, peerKey: keyB, open: true})
 	if !s.trusted(byToken, false) || !s.trusted(byAddress, true) {
 		t.Fatal("freshly authorized peers are not trusted")
 	}
@@ -136,5 +136,34 @@ func TestNamesAreCleaned(t *testing.T) {
 	// 控制字符，以及能把后面的文字倒过来显示的方向控制符
 	if got := cleanName("a" + string(rune(27)) + "[31mb" + string(rune(0x202e)) + "c"); got != "a[31mbc" {
 		t.Errorf("cleanName = %q", got)
+	}
+}
+
+// 收紧为需批准时，先批准自己的不会被挡在外面。
+func TestTrustKeepsOpenPeer(t *testing.T) {
+	s, _ := testStore(t)
+	p, _ := s.authorize(request{channel: link.ChannelTailcat, peerKey: keyA, name: "laptop", open: true})
+	for range 2 {
+		if err := s.trust(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if e, _ := s.snapshot(); len(e) != 1 || !s.trusted(p, false) {
+		t.Fatalf("entries %+v", e)
+	}
+	ask(t, s, keyA, "")
+}
+
+// 一个来源换着证书来，不能占满待批准的名额。
+func TestPendingLimitPerSource(t *testing.T) {
+	s, _ := testStore(t)
+	for i := range maxPendingFrom + 1 {
+		_, code := s.authorize(request{channel: link.ChannelDirect, peerKey: "tls:" + string(rune('a'+i)), source: "192.0.2.1"})
+		if want := map[bool]link.Code{true: link.CodePairingRequired, false: link.CodeBusy}[i < maxPendingFrom]; code != want {
+			t.Errorf("request %d: %s", i, code)
+		}
+	}
+	if _, code := s.authorize(request{channel: link.ChannelDirect, peerKey: "tls:z", source: "192.0.2.2"}); code != link.CodePairingRequired {
+		t.Errorf("another source: %s", code)
 	}
 }

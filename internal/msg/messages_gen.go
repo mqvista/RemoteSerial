@@ -47,7 +47,17 @@ func AccessAccount() Msg {
 	return Msg{Code: "access.account"}
 }
 
-// AccessAllowlist: Tailscale allowlist
+// AccessAllTailnet: All Tailscale devices
+func AccessAllTailnet() Msg {
+	return Msg{Code: "access.allTailnet"}
+}
+
+// AccessAllowAtOnce: Allow at once
+func AccessAllowAtOnce() Msg {
+	return Msg{Code: "access.allowAtOnce"}
+}
+
+// AccessAllowlist: Tailscale devices that need no approval
 func AccessAllowlist() Msg {
 	return Msg{Code: "access.allowlist"}
 }
@@ -82,6 +92,11 @@ func AccessChannelNotOnline() Msg {
 	return Msg{Code: "access.channelNotOnline"}
 }
 
+// AccessConnected: Connected
+func AccessConnected() Msg {
+	return Msg{Code: "access.connected"}
+}
+
 // AccessCredential: Credential
 func AccessCredential() Msg {
 	return Msg{Code: "access.credential"}
@@ -90,11 +105,6 @@ func AccessCredential() Msg {
 // AccessCutsSelf: This would cut off your own connection
 func AccessCutsSelf() Msg {
 	return Msg{Code: "access.cutsSelf"}
-}
-
-// AccessEveryone: Decided by the tailnet policy
-func AccessEveryone() Msg {
-	return Msg{Code: "access.everyone"}
 }
 
 // AccessGrantNotFound: This authorization no longer exists
@@ -117,19 +127,34 @@ func AccessLastSeen() Msg {
 	return Msg{Code: "access.lastSeen"}
 }
 
+// AccessNeedApproval: Need approval
+func AccessNeedApproval() Msg {
+	return Msg{Code: "access.needApproval"}
+}
+
+// AccessNewDevices: New devices
+func AccessNewDevices() Msg {
+	return Msg{Code: "access.newDevices"}
+}
+
 // AccessNewToken: New token
 func AccessNewToken() Msg {
 	return Msg{Code: "access.newToken"}
 }
 
-// AccessNoGrant: Not authorized individually
-func AccessNoGrant() Msg {
-	return Msg{Code: "access.noGrant"}
+// AccessNotApplied: New devices are allowed at once
+func AccessNotApplied() Msg {
+	return Msg{Code: "access.notApplied"}
 }
 
 // AccessNotConnected: The device is not connected
 func AccessNotConnected() Msg {
 	return Msg{Code: "access.notConnected"}
+}
+
+// AccessOpenText: Every device that can reach this computer through an enabled channel can manage it and use its serial ports.
+func AccessOpenText() Msg {
+	return Msg{Code: "access.openText"}
 }
 
 // AccessPending: Waiting for approval
@@ -195,6 +220,11 @@ func AccessUnblockText(name any) Msg {
 // AccessUnused: Not used yet
 func AccessUnused() Msg {
 	return Msg{Code: "access.unused"}
+}
+
+// AccessUsing: In use
+func AccessUsing() Msg {
+	return Msg{Code: "access.using"}
 }
 
 // AddressBadDirect: Invalid direct address
@@ -297,11 +327,6 @@ func ChannelAllow() Msg {
 	return Msg{Code: "channel.allow"}
 }
 
-// ChannelAllowAtOnce: Allow at once
-func ChannelAllowAtOnce() Msg {
-	return Msg{Code: "channel.allowAtOnce"}
-}
-
 // ChannelBadBind: The address to listen on must be an IP address: {value}
 func ChannelBadBind(value any) Msg {
 	return Msg{Code: "channel.badBind", Args: map[string]any{"value": value}}
@@ -350,16 +375,6 @@ func ChannelIncoming() Msg {
 // ChannelLocalAddress: Address of this computer
 func ChannelLocalAddress() Msg {
 	return Msg{Code: "channel.localAddress"}
-}
-
-// ChannelNeedApproval: Need approval
-func ChannelNeedApproval() Msg {
-	return Msg{Code: "channel.needApproval"}
-}
-
-// ChannelNewDevices: New devices
-func ChannelNewDevices() Msg {
-	return Msg{Code: "channel.newDevices"}
 }
 
 // ChannelOff: Off
@@ -1062,7 +1077,7 @@ func RequestCrossSite() Msg {
 	return Msg{Code: "request.crossSite"}
 }
 
-// RequestDenied: This account is not on the allowlist
+// RequestDenied: This device is not allowed to connect
 func RequestDenied() Msg {
 	return Msg{Code: "request.denied"}
 }
@@ -2160,11 +2175,6 @@ func TailscaleTook() Msg {
 // TailscaleUdpPort: UDP port
 func TailscaleUdpPort() Msg {
 	return Msg{Code: "tailscale.udpPort"}
-}
-
-// TailscaleUseLocal: Use it
-func TailscaleUseLocal() Msg {
-	return Msg{Code: "tailscale.useLocal"}
 }
 
 // TimeDaysHours: {days} d {hours} h

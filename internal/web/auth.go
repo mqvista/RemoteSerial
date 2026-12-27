@@ -3,15 +3,16 @@ package web
 import (
 	"context"
 	"net/http"
-	"rsagent/internal/msg"
-	"strings"
 
+	"rsagent/internal/link"
+	"rsagent/internal/msg"
 	"rsagent/internal/tsnode"
 )
 
 const (
 	identityKey ctxKey = iota + 10
 	peerKey
+	connKey
 )
 
 // IdentityOf 返回 tailnet 请求方身份，本机请求返回 nil。
@@ -20,7 +21,7 @@ func IdentityOf(r *http.Request) *tsnode.Identity {
 	return id
 }
 
-// authMiddleware 拒绝跨站请求，再对 tailnet 来源做 WhoIs 校验与白名单检查，局域网来源要求登录，本机来源直接放行。
+// authMiddleware 拒绝跨站请求，再对 tailnet 来源做 WhoIs 校验与授权（R-013），局域网来源要求登录，本机来源直接放行。
 func (s *Server) authMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if crossSite(r) || (SourceOf(r) == SourceLocal && !localName(r.Host)) {
@@ -52,54 +53,16 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			writeErr(w, http.StatusForbidden, msg.RequestUnknownIdentity())
 			return
 		}
-		if !s.identityAllowed(id) {
-			s.deps.Log.Warn("login name not in the allowlist, access denied", "login", id.LoginName, "node", id.Node, "tags", id.Tags, "path", r.URL.Path)
-			writeErr(w, http.StatusForbidden, msg.RequestDenied())
+		ctx := context.WithValue(r.Context(), identityKey, id)
+		if r.URL.Path == link.UpgradePath && link.IsUpgrade(r) {
+			next.ServeHTTP(w, r.WithContext(ctx)) // 由 handleLink 认证
 			return
 		}
-		ctx := context.WithValue(r.Context(), identityKey, id)
+		peer, ok := s.admitTailnet(w, r, id)
+		if !ok {
+			return
+		}
+		ctx = context.WithValue(ctx, peerKey, peer)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
-}
-
-func (s *Server) identityAllowed(id *tsnode.Identity) bool {
-	return identityAllowed(s.deps.Config.Snapshot().Access.AllowedLogins, id)
-}
-
-// identityAllowed 检查 tailnet 请求方身份是否在白名单内。
-// 白名单支持三种规则（不区分大小写）：
-//   - 个人登录名，如 you@gmail.com（也兼容 tagged-devices）
-//   - 标签，如 tag:mqvista
-//   - 节点名，如 mq-router 或 mq-router.tail859833.ts.net
-func identityAllowed(allowed []string, id *tsnode.Identity) bool {
-	if len(allowed) == 0 {
-		return true
-	}
-	if id == nil {
-		return false
-	}
-	login := strings.ToLower(strings.TrimSpace(id.LoginName))
-	node := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(id.Node), "."))
-	shortNode, _, _ := strings.Cut(node, ".")
-	for _, raw := range allowed {
-		a := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(raw), "."))
-		if a == "" {
-			continue
-		}
-		if strings.HasPrefix(a, "tag:") {
-			for _, t := range id.Tags {
-				if strings.ToLower(strings.TrimSpace(t)) == a {
-					return true
-				}
-			}
-			continue
-		}
-		if login != "" && a == login {
-			return true
-		}
-		if node != "" && (a == node || a == shortNode) {
-			return true
-		}
-	}
-	return false
 }

@@ -1,7 +1,7 @@
 // Package web 提供 HTTP 管理界面：REST API、WebSocket 推送和内嵌的前端静态文件。
 //
 // 同一个 handler 挂在两个监听上：本机 127.0.0.1 监听完全信任，
-// tailnet 监听经过 WhoIs 白名单校验。请求来源通过 context 传递。
+// tailnet 监听由 WhoIs 认定设备，再经 internal/access 授权。请求来源通过 context 传递。
 package web
 
 import (
@@ -139,17 +139,15 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener, src Source) error {
 		Handler:           s.Handler(src),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
-		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
-			if p, ok := access.PeerOf(c); ok {
-				return context.WithValue(ctx, peerKey, p)
-			}
-			return ctx
-		},
+		ConnContext:       withConn,
 		ConnState: func(c net.Conn, st http.ConnState) {
 			if st == http.StateNew && s.deps.Log != nil {
 				s.deps.Log.Debug("new HTTP connection", "source", src, "remote", c.RemoteAddr().String())
 			}
 		},
+	}
+	if src != SourceRemote { // 经其他通道来的在 access 里登记过了
+		ln = trackedListener{ln}
 	}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()

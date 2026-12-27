@@ -11,23 +11,28 @@
   },
   "access": {
     "account": "帳號",
-    "allowlist": "Tailscale 允許清單",
+    "allTailnet": "所有 Tailscale 裝置",
+    "allowAtOnce": "直接允許",
+    "allowlist": "不需核准的 Tailscale 裝置",
     "approve": "核准",
     "authorized": "已授權",
     "badDecision": "未知的操作",
     "block": "封鎖",
     "blocked": "已封鎖",
     "channelNotOnline": "通道尚未上線",
+    "connected": "目前連線",
     "credential": "憑據",
     "cutsSelf": "此操作會中斷您自己的連線",
-    "everyone": "由 tailnet 的存取規則決定",
     "grantNotFound": "此授權已不存在",
     "identity": "身分",
     "identityRequired": "請輸入帳號、標籤或節點名稱",
     "lastSeen": "上次連線",
+    "needApproval": "需要核准",
+    "newDevices": "新裝置",
     "newToken": "新增權杖",
-    "noGrant": "未個別授權",
+    "notApplied": "新裝置已設為直接允許",
     "notConnected": "此裝置未連線",
+    "openText": "能經已開啟的通道連到此電腦的所有裝置，都能管理此電腦並使用序列埠。",
     "pending": "待核准",
     "pendingExpired": "連線請求已失效",
     "reject": "拒絕",
@@ -40,7 +45,8 @@
     "unavailable": "遠端接入無法使用，請查看記錄",
     "unblock": "解除封鎖",
     "unblockText": "{name} 可以再次請求連線。",
-    "unused": "尚未使用"
+    "unused": "尚未使用",
+    "using": "使用中"
   },
   "address": {
     "badDirect": "直連位址無效",
@@ -69,7 +75,6 @@
   },
   "channel": {
     "allow": "允許連入",
-    "allowAtOnce": "直接允許",
     "badBind": "監聽位址必須是 IP 位址：{value}",
     "badDerpMap": "DERP map 必須是 https 位址：{value}",
     "channel": "通道",
@@ -80,8 +85,6 @@
     "fingerprint": "指紋",
     "incoming": "連入",
     "localAddress": "本機位址",
-    "needApproval": "需要核准",
-    "newDevices": "新裝置",
     "off": "未開啟",
     "online": "線上",
     "path": "路徑",
@@ -132,6 +135,7 @@
     "stopRemoteText": "可能無法再從此處連上 rsagent。",
     "stopService": "停止系統服務"
   },
+  "direct": {},
   "link": {
     "BAD_REQUEST": "遠端無法辨識此請求",
     "BLOCKED": "遠端已封鎖此裝置",
@@ -244,7 +248,7 @@
   "request": {
     "busy": "另一項操作正在進行",
     "crossSite": "已拒絕其他網站發出的請求",
-    "denied": "此帳號不在允許清單中",
+    "denied": "此裝置未獲准連入",
     "invalid": "請求格式錯誤",
     "localOnly": "僅限在本機操作",
     "needsRoot": "需要 root 權限",
@@ -477,8 +481,7 @@
     "tags": "標籤",
     "timeout": "連線逾時；驗證金鑰可能無效，或無法連上控制伺服器",
     "took": "耗時",
-    "udpPort": "UDP 連接埠",
-    "useLocal": "使用"
+    "udpPort": "UDP 連接埠"
   },
   "time": {
     "daysHours": "{days} 天 {hours} 小時",

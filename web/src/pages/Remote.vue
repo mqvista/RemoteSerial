@@ -213,6 +213,7 @@ async function remove() {
         <aside class="info">
           <Facts :title="m('remote.connection')">
             <Fact :label="m('channel.channel')" :value="channelNames[remote.channel]()" />
+            <Fact :label="m('channel.fingerprint')" :value="remote.key" />
             <Fact :label="m('channel.path')" :value="online ? pathText(remote.path.addr, remote.path.relay) : ''" />
             <Fact :label="m('ui.latency')" :value="online && remote.rttMs ? `${Math.max(1, Math.round(remote.rttMs))} ms` : ''" />
             <Fact :label="m('ui.duration')" :value="online ? sinceText(remote.since) : ''" />

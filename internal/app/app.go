@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"sync/atomic"
 	"time"
 
+	"rsagent/internal/access"
 	"rsagent/internal/bridge"
 	"rsagent/internal/buildinfo"
 	"rsagent/internal/config"
@@ -91,34 +93,24 @@ func Run(ctx context.Context, o Options) error {
 
 	hub := web.NewHub()
 	var srv *web.Server
-	var node *tsnode.Node
 
-	bridges := bridge.NewManager(lg.Logger.With("mod", "bridge"), func(ctx context.Context, addr string) string {
-		if node == nil {
-			return ""
-		}
-		id, err := node.WhoIs(ctx, addr)
-		if err != nil || id == nil {
-			return ""
-		}
-		if id.LoginName != "" && len(id.Tags) == 0 {
-			return id.LoginName + "@" + id.Node
-		}
-		return id.Node
-	}, hub.Notify)
-
+	var host atomic.Pointer[access.Host]
 	con := &consoleNet{ctx: ctx, log: lg.Logger, webPort: cfg.Tailscale.WebPort}
-	node = tsnode.New(nodeConfig(cfg, paths), lg.Logger.With("mod", "tsnode"), tsnode.Hooks{
-		OnStarted: func(n *tsnode.Node) {
-			con.nodeStarted()
-			bridges.SetListener(n.Listen)
-		},
-		OnStopped: func() {
-			con.nodeStopped()
-			bridges.ClearListener()
-		},
-		OnChange: func(tsnode.Snapshot) { hub.Notify() },
+	in := &tailnetIn{on: cfg.Channels.Tailscale.Enabled}
+	node := tsnode.New(nodeConfig(cfg, paths), lg.Logger.With("mod", "tsnode"), tsnode.Hooks{
+		OnStarted: func(*tsnode.Node) { in.started() },
+		OnStopped: in.stopped,
+		OnChange:  func(tsnode.Snapshot) { hub.Notify() },
 	})
+	bridges := bridge.NewManager(lg.Logger.With("mod", "bridge"), admitSerial(node, host.Load, cfg, lg.Logger.With("mod", "bridge")), hub.Notify)
+	in.open = func() {
+		con.nodeStarted()
+		bridges.SetListener(node.Listen)
+	}
+	in.close = func() {
+		con.nodeStopped()
+		bridges.ClearListener()
+	}
 	con.node = node
 	bridges.Apply(cfg.Bridges)
 	prx := newProxyCtl(ctx, lg.Logger.With("mod", "proxy"), node, cfg.Proxy)
@@ -160,14 +152,22 @@ func Run(ctx context.Context, o Options) error {
 		Proxy:       prx,
 	})
 	con.srv = srv
-	host, err := newAccess(paths, lg.Logger.With("mod", "access"), srv, bridges, updateWay, hub.Notify)
+	if os.Getenv("RSAGENT_AUTH_KEY") != "" && !node.HasState() {
+		if err := openTailnet(cfg, paths.ConfigFile); err != nil {
+			lg.Error("failed to save config", "err", err)
+		}
+		in.allow(cfg.Snapshot().Channels.Tailscale.Enabled)
+	}
+	h, err := newAccess(paths, lg.Logger.With("mod", "access"), srv, bridges, updateWay, in.allow, hub.Notify)
 	if err != nil {
 		// 信任名单读不出来时不开放通道，其余功能照常
 		lg.Error("remote access unavailable", "err", err)
 	} else {
-		defer host.Close()
-		host.Apply(cfg.Snapshot().Channels)
-		srv.SetAccess(host)
+		defer h.Close()
+		host.Store(h)
+		c := cfg.Snapshot()
+		h.Apply(c.Channels, c.Access.AllowedLogins)
+		srv.SetAccess(h)
 	}
 	remotes, err := remote.New(remote.Options{
 		Dir: paths.RemoteDir, Log: lg.Logger.With("mod", "remote"), Name: hostName(),

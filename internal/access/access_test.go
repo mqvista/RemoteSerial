@@ -86,14 +86,14 @@ func (f *fixture) startDirect(t *testing.T) {
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	_ = ln.Close()
-	f.Apply(config.Channels{Direct: config.DirectChannel{Enabled: true, Bind: "127.0.0.1", Port: port}})
+	f.Apply(config.Channels{Direct: config.DirectChannel{Enabled: true, Bind: "127.0.0.1", Port: port}}, nil)
 	waitUntil(t, "direct channel", func() bool { return f.Status().Direct.State == StateOnline })
 }
 
-func (f *fixture) dialDirect(t *testing.T, h link.Hello) (net.Conn, error) {
+func (f *fixture) dialDirect(t *testing.T, h link.Hello, certs ...tls.Certificate) (net.Conn, error) {
 	t.Helper()
 	st := f.Status().Direct
-	c, err := tls.Dial("tcp", st.Listen, &tls.Config{InsecureSkipVerify: true, VerifyConnection: func(cs tls.ConnectionState) error {
+	c, err := tls.Dial("tcp", st.Listen, &tls.Config{Certificates: certs, InsecureSkipVerify: true, VerifyConnection: func(cs tls.ConnectionState) error {
 		if sum := sha256.Sum256(cs.PeerCertificates[0].Raw); hex.EncodeToString(sum[:]) != st.Fingerprint {
 			return errors.New("fingerprint mismatch")
 		}
@@ -209,6 +209,42 @@ func TestDirectTokenThenRevoke(t *testing.T) {
 	wantCode(t, err, link.CodeTokenInvalid)
 }
 
+// 控制端带着自己的证书来，批准后不需要令牌；没有证书的旧版本仍要令牌。
+func TestDirectApproval(t *testing.T) {
+	f := newFixture(t, t.TempDir())
+	f.startDirect(t)
+	cert, fp, err := link.LoadCert(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.dialDirect(t, serialHello, cert)
+	wantCode(t, err, link.CodePairingRequired)
+	p := f.Status().Pending
+	if len(p) != 1 || p[0].Key != link.ShortKey(fp) || p[0].Channel != link.ChannelDirect {
+		t.Fatalf("pending %+v", p)
+	}
+	if err := f.Decide(p[0].ID, DecideApprove); err != nil {
+		t.Fatal(err)
+	}
+	c, err := f.dialDirect(t, serialHello, cert)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantEcho(t, c)
+	other, _, _ := link.LoadCert(t.TempDir())
+	_, err = f.dialDirect(t, serialHello, other)
+	wantCode(t, err, link.CodePairingRequired)
+
+	// 改为直接放行时，已有的连接不受影响
+	cfg := f.cfg
+	cfg.Open = true
+	f.Apply(cfg, nil)
+	wantEcho(t, c)
+	if _, err = f.dialDirect(t, serialHello, other); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestDirectWeb(t *testing.T) {
 	f := newFixture(t, t.TempDir())
 	f.startDirect(t)
@@ -276,7 +312,7 @@ func TestTurningChannelOffClosesEverything(t *testing.T) {
 	}
 	defer idle.Close()
 	begin := time.Now()
-	f.Apply(config.Channels{})
+	f.Apply(config.Channels{}, nil)
 	if d := time.Since(begin); d > 3*time.Second {
 		t.Errorf("took %s to turn off", d)
 	}

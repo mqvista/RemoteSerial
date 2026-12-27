@@ -63,12 +63,10 @@ func (s *Server) handleSettingsPut(w http.ResponseWriter, r *http.Request) {
 					clean = append(clean, l)
 				}
 			}
-			if SourceOf(r) == SourceTailnet {
-				if id := IdentityOf(r); id != nil && !identityAllowed(clean, id) {
-					return httpError{http.StatusBadRequest, msg.AccessCutsSelf()}
-				}
-			}
 			cfg.Access.AllowedLogins = clean
+			if err := s.keepSelf(r, cfg); err != nil {
+				return err
+			}
 		}
 		if u.Listen != nil && strings.TrimSpace(*u.Listen) != cfg.Listen {
 			cfg.Listen = strings.TrimSpace(*u.Listen)
@@ -166,6 +164,9 @@ func (s *Server) handleSettingsPut(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if u.AllowedLogins != nil {
+		if s.access != nil {
+			s.access.Apply(saved.Channels, saved.Access.AllowedLogins)
+		}
 		resp.Applied = append(resp.Applied, "allowedLogins")
 	}
 	if u.Language != nil {

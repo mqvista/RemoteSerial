@@ -29,7 +29,7 @@ func TestDirectChannelReachesAdminAndBridges(t *testing.T) {
 	bridges.Apply([]config.Bridge{{ID: "b1", Port: "none", Mode: "raw", Baud: 9600, DataBits: 8, Parity: "N", StopBits: 1, ClientPolicy: "replace", TCPPort: 1}})
 	cfg := config.Default()
 	srv := web.New(web.Deps{Log: log, Config: cfg, Paths: paths, Bridges: bridges})
-	h, err := newAccess(paths, log, srv, bridges, "", nil)
+	h, err := newAccess(paths, log, srv, bridges, "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestDirectChannelReachesAdminAndBridges(t *testing.T) {
 	port := free.Addr().(*net.TCPAddr).Port
 	_ = free.Close()
 	cfg.Channels.Direct = config.DirectChannel{Enabled: true, Bind: "127.0.0.1", Port: port}
-	h.Apply(cfg.Channels)
+	h.Apply(cfg.Channels, nil)
 	for i := 0; h.Status().Direct.State != access.StateOnline; i++ {
 		if i > 500 {
 			t.Fatalf("direct channel: %+v", h.Status().Direct)

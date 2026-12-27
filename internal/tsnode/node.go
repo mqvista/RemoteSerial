@@ -98,6 +98,7 @@ type Peer struct {
 
 // Identity 是通过 WhoIs 查到的请求方身份。
 type Identity struct {
+	ID          string   `json:"id,omitempty"` // 节点编号，改名不变
 	LoginName   string   `json:"loginName"`
 	DisplayName string   `json:"displayName"`
 	Node        string   `json:"node"`
@@ -455,6 +456,7 @@ func (n *Node) WhoIs(ctx context.Context, remoteAddr string) (*Identity, error) 
 		id.DisplayName = who.UserProfile.DisplayName
 	}
 	if who.Node != nil {
+		id.ID = string(who.Node.StableID)
 		id.Node = strings.TrimSuffix(who.Node.Name, ".")
 		if who.Node.Tags != nil {
 			id.Tags = append([]string(nil), who.Node.Tags...)

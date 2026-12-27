@@ -24,6 +24,7 @@ import (
 	"rsagent/internal/config"
 	"rsagent/internal/link"
 	"rsagent/internal/msg"
+	"rsagent/internal/tsnode"
 )
 
 func newManager(t *testing.T, dir string, dial func(context.Context, string, string) (net.Conn, error)) *Manager {
@@ -109,7 +110,7 @@ func TestTailcatConnectsAfterApproval(t *testing.T) {
 	maps := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(dm) }))
 	defer maps.Close()
 	h := newHost(t)
-	h.Apply(config.Channels{Tailcat: config.TailcatChannel{Enabled: true, DERPMapURL: maps.URL}})
+	h.Apply(config.Channels{Tailcat: config.TailcatChannel{Enabled: true, DERPMapURL: maps.URL}}, nil)
 	var addr string
 	for end := time.Now().Add(40 * time.Second); addr == ""; time.Sleep(20 * time.Millisecond) {
 		addr, _ = h.TailcatAddress()
@@ -132,9 +133,10 @@ func TestTailcatConnectsAfterApproval(t *testing.T) {
 	waitUntil(t, m, "the connection", func(s Status) bool { return s.State == StateOnline && s.Name == "site" && s.Path != (Path{}) })
 }
 
-// 经 Tailscale：升级后身份来自节点名；不在白名单时停下，对方版本太旧时继续重试。
+// 经 Tailscale：升级后身份来自节点名；对方拒绝时停下，对方版本太旧时继续重试。
 func TestTailnetChannel(t *testing.T) {
 	h := newHost(t)
+	h.Apply(config.Channels{Open: true, Tailscale: config.TailscaleChannel{Enabled: true}}, nil)
 	var status atomic.Int32
 	status.Store(http.StatusForbidden)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -143,7 +145,7 @@ func TestTailnetChannel(t *testing.T) {
 			return
 		}
 		if c, err := link.AcceptUpgrade(w); err == nil {
-			h.ServeTailnet(c, "laptop.example.ts.net")
+			h.ServeTailnet(c, &tsnode.Identity{ID: "n1", Node: "laptop.example.ts.net"})
 		}
 	}))
 	defer srv.Close()
@@ -169,7 +171,7 @@ func TestTailnetChannel(t *testing.T) {
 	if s := h.Status().Sessions; len(s) != 1 || s[0].Channel != link.ChannelTailscale || s[0].Name != "laptop.example.ts.net" {
 		t.Fatalf("sessions %+v", s)
 	}
-	if err := h.Disconnect("ts:laptop.example.ts.net"); err != nil {
+	if err := h.Disconnect("ts:n1"); err != nil {
 		t.Fatal(err)
 	}
 	waitUntil(t, m, "the disconnection", inState(StateRefused, "link."+string(link.CodeRejected)))

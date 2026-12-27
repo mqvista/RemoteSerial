@@ -58,7 +58,7 @@ wget -qO- https://raw.githubusercontent.com/mqvista/RemoteSerial/main/deploy/ins
 
 1. 打开 rsagent。Linux 上用浏览器打开 `http://127.0.0.1:7890/`。
 2. 点“本机设备”旁的加号，选“串口”，选择端口与波特率。
-3. 在“网络”下开启一个通道：登录 Tailscale，或在 Tailcat、直连中开启“允许连入”并复制本机位址。
+3. 在“网络”下开启一个通道：在 Tailscale、Tailcat 或直连中开启“允许连入”。Tailscale 按提示登录，另两个复制本机位址。首次连来的设备在“授权”页核准。
 
 **使用的一侧**
 
@@ -77,8 +77,8 @@ rsagent ui           托盘 + 窗口；本机已有 core 时只唤起窗口或�
 rsagent run          前台运行 core，不带界面，适合 Linux 与 systemd
 rsagent service      run | install | uninstall | start | stop | restart | status
 rsagent deploy       task-install 等部署动作，需要时以管理员身份调用
-rsagent channel      status | enable | disable | address | reset-address  Tailcat 与直连通道（被控端）
-rsagent access       list | approve | reject | block | revoke | disconnect | token  谁可以连接（被控端）
+rsagent channel      status | enable | disable | address | reset-address  三个通道的开关与地址（被控端）
+rsagent access       list | approve | reject | block | revoke | disconnect | token | new-devices  谁可以连接（被控端）
 rsagent remote       list | add | edit | enable | disable | retry | remove | open | close  使用其他电脑的串口（控制端）
 rsagent provision    --auth-key <key> --tags tag:x [--hostname 名]  无人值守入网（支持 OAuth client secret）
 rsagent tailscale    status | backend <embedded|system>  内置节点或本机已装的 Tailscale；install | start | firewall 仅 OpenWrt

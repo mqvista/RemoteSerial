@@ -60,16 +60,26 @@ type Proxy struct {
 	Tailscale bool   `json:"tailscale,omitempty"` // Tailscale 连接控制服务器与中继服务器时使用
 }
 
-// Channels 是 Tailscale 之外的接入通道。密钥、证书与信任名单不在配置里，见 internal/access。
+// AllTailnet 写在允许清单里，代表 tailnet 的全部设备：由 tailnet 的访问策略决定谁能连入。
+const AllTailnet = "*"
+
+// Channels 是谁能经哪个通道连入（R-013）。Open 为新设备直接放行、不逐个批准，对全部通道有效；各通道的
+// Enabled 为允许经它连入。密钥、证书与信任名单不在配置里，见 internal/access。
 type Channels struct {
-	Tailcat TailcatChannel `json:"tailcat"`
-	Direct  DirectChannel  `json:"direct"`
+	Open      bool             `json:"open,omitempty"`
+	Tailscale TailscaleChannel `json:"tailscale"`
+	Tailcat   TailcatChannel   `json:"tailcat"`
+	Direct    DirectChannel    `json:"direct"`
+}
+
+// TailscaleChannel 只管连入；节点的登录与参数在 Tailscale 里。
+type TailscaleChannel struct {
+	Enabled bool `json:"enabled"`
 }
 
 // TailcatChannel 是免账号的 Tailcat 通道。
 type TailcatChannel struct {
 	Enabled    bool   `json:"enabled"`
-	Open       bool   `json:"open,omitempty"`       // 持有地址即可连接，不逐个批准
 	DERPMapURL string `json:"derpMapURL,omitempty"` // 自建中继的 DERP map；空为 Tailcat 的公共中继
 }
 
@@ -153,7 +163,7 @@ func DefaultWebPort() int {
 
 // Access 是管理界面的访问控制。
 type Access struct {
-	AllowedLogins []string `json:"allowedLogins"` // 允许访问管理界面的 tailnet 登录名，空表示不另加限制，由 tailnet 的访问策略决定
+	AllowedLogins []string `json:"allowedLogins"` // 不必批准的 tailnet 账号、标签或节点，或 AllTailnet
 	// LAN 为 true 时本机管理界面监听所有地址，局域网可以访问（需登录：LuCI 一次性令牌或密码）。
 	LAN bool `json:"lan,omitempty"`
 	// PasswordHash 是局域网登录密码的 bcrypt 哈希，空表示未设置。GET /api/settings 不返回它。
@@ -255,10 +265,11 @@ func Default() *Config {
 			AdvertiseRoutes: []string{},
 			Tags:            []string{},
 		},
-		Access:   Access{AllowedLogins: []string{}},
-		Update:   Update{URL: DefaultUpdateURL, AutoCheck: true},
-		Bridges:  []Bridge{},
-		Channels: Channels{Direct: DirectChannel{Port: DefaultDirectPort}},
+		Access:  Access{AllowedLogins: []string{}},
+		Update:  Update{URL: DefaultUpdateURL, AutoCheck: true},
+		Bridges: []Bridge{},
+		// OpenWrt 上 Tailscale 是主要的连入方式，装好即用；其他系统由使用者打开
+		Channels: Channels{Tailscale: TailscaleChannel{Enabled: platform.OpenWrt()}, Direct: DirectChannel{Port: DefaultDirectPort}},
 	}
 }
 
@@ -284,6 +295,18 @@ func Load(path string) (cfg *Config, created bool, err error) {
 	}
 	cfg.Version = CurrentVersion
 	cfg.normalize()
+	// 有这些设置之前，tailnet 节点在线就能连入，填了允许清单才限制；升级后照旧，但不因此放宽其他通道
+	var old struct {
+		Channels struct {
+			Tailscale *TailscaleChannel `json:"tailscale"`
+		} `json:"channels"`
+	}
+	if _ = json.Unmarshal(data, &old); old.Channels.Tailscale == nil {
+		cfg.Channels.Tailscale.Enabled = true
+		if len(cfg.Access.AllowedLogins) == 0 {
+			cfg.Access.AllowedLogins = []string{AllTailnet}
+		}
+	}
 	if cfg.Update.URL == "" {
 		cfg.Update.URL = DefaultUpdateURL
 	}

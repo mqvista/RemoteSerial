@@ -7,17 +7,19 @@ import Btn from '@/ui/Btn.vue'
 import CopyButton from '@/ui/CopyButton.vue'
 import DataGrid, { type Column } from '@/ui/DataGrid.vue'
 import Field from '@/ui/Field.vue'
+import Group from '@/ui/Group.vue'
 import Icon from '@/ui/Icon.vue'
 import IconButton from '@/ui/IconButton.vue'
 import Modal from '@/ui/Modal.vue'
 import SectionHead from '@/ui/SectionHead.vue'
+import Seg from '@/ui/Seg.vue'
 import TextBox from '@/ui/TextBox.vue'
 import { confirm, toast } from '@/ui/feedback'
 import { api } from '@/api'
-import type { AccessSession } from '@/api'
+import type { AccessGrant, AccessSession } from '@/api'
 import { refresh, status } from '@/stores/status'
-import { channelNames, pathText } from '@/stores/devices'
-import { formatWhen, listText, sinceText } from '@/utils/format'
+import { bridgeName, channelNames, pathText } from '@/stores/devices'
+import { formatWhen, sinceText } from '@/utils/format'
 import { m } from '@/i18n/msg'
 
 const route = useRoute()
@@ -38,66 +40,75 @@ async function run(fn: () => Promise<unknown>): Promise<boolean> {
   }
 }
 
+// ---- 新设备 ----
+const allowAll = computed(() => !!access.value?.channels.open)
+async function setOpen(open?: boolean) {
+  if (open === undefined || open === allowAll.value) return
+  if (open && !(await confirm(m('access.allowAtOnce'), m('access.openText'), m('access.allowAtOnce'), false))) return
+  await run(() => api.setChannels({ open }))
+}
+
 // ---- 待批准 ----
 type Pending = NonNullable<typeof access.value>['pending'][number]
 const pendingColumns = computed<Column<Pending>[]>(() => [
   { key: 'name', title: m('ui.name'), width: '24%', text: (p) => p.name },
-  { key: 'kind', title: m('access.credential'), width: '104px', text: () => 'Tailcat' },
+  { key: 'kind', title: m('channel.channel'), width: '104px', text: (p) => channelNames[p.channel]() },
   { key: 'key', title: m('channel.fingerprint'), width: '120px', text: (p) => p.key },
   { key: 'time', title: m('ui.time'), wide: true, text: (p) => formatWhen(p.since) },
   { key: 'act', title: '', width: '260px', kind: 'act' },
 ])
 
-// ---- 已授权与正在连接 ----
-interface Row {
+// ---- 目前连接 ----
+interface Live {
   id: string
   name: string
-  icon: 'pc' | 'key'
-  kind: string
-  key: string
-  time: string
-  state: string
-  online: boolean
-  grant: boolean
-  blocked: boolean
+  channel: string
+  using: string
+  path: string
+  since: string
 }
-const rows = computed<Row[]>(() => {
-  const a = access.value
-  if (!a) return []
-  // 同一台可以有几条连接（清单、串口、管理界面），合成一行
-  const live = new Map<string, AccessSession>()
-  for (const s of a.sessions) if (!live.has(s.id)) live.set(s.id, s)
-  const online = (s?: AccessSession) => (s ? listText(m('ui.online'), pathText(s.remote, s.relay), sinceText(s.since)) : '')
-  const list = a.grants.map((g): Row => {
-    const s = live.get(g.id)
-    live.delete(g.id)
-    return {
-      id: g.id,
-      name: g.name,
-      icon: g.kind === 'token' ? 'key' : 'pc',
-      kind: g.kind === 'token' ? m('access.token') : 'Tailcat',
-      key: g.key ?? '',
-      time: formatWhen(g.lastSeen || g.created),
-      state: g.blocked ? m('access.blocked') : online(s) || (g.lastSeen ? m('ui.offline') : m('access.unused')),
-      online: !!s,
-      grant: true,
-      blocked: !!g.blocked,
-    }
-  })
-  for (const s of live.values()) list.push({ id: s.id, name: s.name, icon: 'pc', kind: channelNames[s.channel](), key: '', time: formatWhen(s.since), state: online(s), online: true, grant: false, blocked: false })
-  return list
+// 同一台设备可以有几条连接（清单、串口、管理界面），合成一行
+const live = computed<Live[]>(() => {
+  const by = new Map<string, AccessSession[]>()
+  for (const s of access.value?.sessions ?? []) by.set(s.id, [...(by.get(s.id) ?? []), s])
+  return [...by.values()].map((all) => ({
+    id: all[0].id,
+    name: all[0].name,
+    channel: channelNames[all[0].channel](),
+    using: [...new Set(all.map(target).filter(Boolean))].join(', ') || '–',
+    path: pathText(all[0].remote, all[0].relay),
+    since: sinceText(all[0].since),
+  }))
 })
-const columns = computed<Column<Row>[]>(() => [
+function target(s: AccessSession): string {
+  if (s.target === 'web') return m('settings.console')
+  if (s.target !== 'serial') return ''
+  const b = status.value?.bridges.find((x) => x.id === s.device)
+  return b ? bridgeName(b) : (s.device ?? '')
+}
+const liveColumns = computed<Column<Live>[]>(() => [
   { key: 'name', title: m('ui.name'), width: '24%', text: (r) => r.name },
-  { key: 'kind', title: m('access.credential'), width: '104px', text: (r) => r.kind },
-  { key: 'key', title: m('channel.fingerprint'), width: '120px', wide: true, text: (r) => r.key },
-  { key: 'time', title: m('access.lastSeen'), width: '14%', wide: true, text: (r) => r.time },
-  { key: 'state', title: m('ui.state'), text: (r) => r.state },
-  { key: 'act', title: '', width: '190px', kind: 'act' },
+  { key: 'channel', title: m('channel.channel'), width: '104px', text: (r) => r.channel },
+  { key: 'using', title: m('access.using'), text: (r) => r.using },
+  { key: 'path', title: m('channel.path'), width: '14%', wide: true, text: (r) => r.path },
+  { key: 'since', title: m('ui.duration'), width: '96px', wide: true, text: (r) => r.since },
+  { key: 'act', title: '', width: '120px', kind: 'act' },
 ])
-async function revoke(r: Row) {
-  const [title, text] = r.blocked ? [m('access.unblock'), m('access.unblockText', { name: r.name })] : [m('access.revoke'), m('access.revokeText', { name: r.name })]
-  if (await confirm(title, text, title, !r.blocked)) await run(() => api.revokeGrant(r.id))
+
+// ---- 已授权 ----
+const online = computed(() => new Set(access.value?.sessions.map((s) => s.id)))
+const grantState = (g: AccessGrant) => (g.blocked ? m('access.blocked') : online.value.has(g.id) ? m('ui.online') : g.lastSeen ? m('ui.offline') : m('access.unused'))
+const columns = computed<Column<AccessGrant>[]>(() => [
+  { key: 'name', title: m('ui.name'), width: '24%', text: (g) => g.name },
+  { key: 'kind', title: m('access.credential'), width: '104px', text: (g) => (g.channel ? channelNames[g.channel]() : m('access.token')) },
+  { key: 'state', title: m('ui.state'), text: grantState },
+  { key: 'key', title: m('channel.fingerprint'), width: '14%', wide: true, text: (g) => g.key },
+  { key: 'time', title: m('access.lastSeen'), width: '150px', wide: true, text: (g) => formatWhen(g.lastSeen) },
+  { key: 'act', title: '', width: '120px', kind: 'act' },
+])
+async function revoke(g: AccessGrant) {
+  const [title, text] = g.blocked ? [m('access.unblock'), m('access.unblockText', { name: g.name })] : [m('access.revoke'), m('access.revokeText', { name: g.name })]
+  if (await confirm(title, text, title, !g.blocked)) await run(() => api.revokeGrant(g.id))
 }
 
 // ---- 令牌 ----
@@ -124,7 +135,7 @@ watch(
   { immediate: true },
 )
 
-// ---- Tailscale 白名单 ----
+// ---- 不需批准的 Tailscale 设备 ----
 const allowed = ref<string[] | null>(null)
 const adding = ref(false)
 const entry = ref('')
@@ -139,7 +150,7 @@ const saveAllowed = (list: string[]) =>
   run(async () => {
     allowed.value = (await api.saveSettings({ allowedLogins: list })).config.access.allowedLogins ?? []
   })
-/** 经 tailnet 打开时，先填上自己的身份，免得加了别人把自己挡在外面。 */
+/** 经 tailnet 打开时，先填上自己的身份。 */
 function addAllowed() {
   const id = status.value?.source === 'tailnet' ? status.value.identity : undefined
   const mine = id ? (id.tags?.[0] ?? id.loginName) : ''
@@ -150,9 +161,10 @@ async function submitAllowed() {
   const v = entry.value.trim()
   if (v && (await saveAllowed([...new Set([...(allowed.value ?? []), v])]))) adding.value = false
 }
+const ALL = '*' // 代表 tailnet 的全部设备
 const allowedColumns = computed<Column<string>[]>(() => [
-  { key: 'name', title: m('ui.name'), width: '36%', text: (v) => v },
-  { key: 'type', title: m('access.type'), text: (v) => (v.startsWith('tag:') ? m('tailscale.tag') : v.includes('@') ? m('access.account') : m('tailscale.node')) },
+  { key: 'name', title: m('ui.name'), width: '36%', text: (v) => (v === ALL ? m('access.allTailnet') : v) },
+  { key: 'type', title: m('access.type'), text: (v) => (v === ALL ? '–' : v.startsWith('tag:') ? m('tailscale.tag') : v.includes('@') ? m('access.account') : m('tailscale.node')) },
   { key: 'act', title: '', width: '96px', kind: 'act' },
 ])
 </script>
@@ -162,6 +174,9 @@ const allowedColumns = computed<Column<string>[]>(() => [
     <template #actions><Btn :disabled="!access" :why="m('access.unavailable')" @click="newToken">{{ m('access.newToken') }}</Btn></template>
     <AlertBar v-if="status && !access" kind="err">{{ m('access.unavailable') }}</AlertBar>
     <template v-if="access">
+      <Group :title="m('channel.incoming')">
+        <Field :label="m('access.newDevices')"><Seg :model-value="allowAll" :disabled="busy" :options="[{ value: false, label: m('access.needApproval') }, { value: true, label: m('access.allowAtOnce') }]" @update:model-value="setOpen" /></Field>
+      </Group>
       <SectionHead :title="m('access.pending')" :count="access.pending.length" />
       <DataGrid :label="m('access.pending')" :columns="pendingColumns" :rows="access.pending" :row-key="(p) => p.id" :empty="m('ui.none')">
         <template #lead><Icon name="pc" /></template>
@@ -173,20 +188,24 @@ const allowedColumns = computed<Column<string>[]>(() => [
           </span>
         </template>
       </DataGrid>
-      <SectionHead :title="m('access.authorized')" :count="rows.length" />
-      <DataGrid :label="m('access.authorized')" :columns="columns" :rows="rows" :row-key="(r) => r.id" :off="(r) => r.blocked" :empty="m('ui.none')">
-        <template #lead="{ row }"><Icon :name="row.icon" /></template>
+      <SectionHead :title="m('access.connected')" :count="live.length" />
+      <DataGrid :label="m('access.connected')" :columns="liveColumns" :rows="live" :row-key="(r) => r.id" :empty="m('ui.none')">
+        <template #lead><Icon name="pc" /></template>
         <template #act="{ row }">
-          <span class="set">
-            <Btn :disabled="!row.online || busy" :why="m('ui.offline')" @click="run(() => api.disconnectPeer(row.id))">{{ m('remote.disconnect') }}</Btn>
-            <Btn :kind="row.blocked ? undefined : 'danger'" :disabled="!row.grant || busy" :why="m('access.noGrant')" @click="revoke(row)">{{ row.blocked ? m('access.unblock') : m('access.revoke') }}</Btn>
-          </span>
+          <span class="set"><Btn :disabled="busy" @click="run(() => api.disconnectPeer(row.id))">{{ m('remote.disconnect') }}</Btn></span>
+        </template>
+      </DataGrid>
+      <SectionHead :title="m('access.authorized')" :count="access.grants.length" />
+      <DataGrid :label="m('access.authorized')" :columns="columns" :rows="access.grants" :row-key="(g) => g.id" :off="(g) => !!g.blocked" :empty="m('ui.none')">
+        <template #lead="{ row }"><Icon :name="row.kind === 'token' ? 'key' : 'pc'" /></template>
+        <template #act="{ row }">
+          <span class="set"><Btn :kind="row.blocked ? undefined : 'danger'" :disabled="busy" @click="revoke(row)">{{ row.blocked ? m('access.unblock') : m('access.revoke') }}</Btn></span>
         </template>
       </DataGrid>
     </template>
     <template v-if="allowed">
-      <SectionHead :title="m('access.allowlist')" :count="allowed.length"><Btn @click="addAllowed">{{ m('ui.add') }}</Btn></SectionHead>
-      <DataGrid :label="m('access.allowlist')" :columns="allowedColumns" :rows="allowed" :row-key="(v) => v" :empty="m('access.everyone')">
+      <SectionHead :title="m('access.allowlist')" :count="allowed.length"><Btn :disabled="allowAll" :why="m('access.notApplied')" @click="addAllowed">{{ m('ui.add') }}</Btn></SectionHead>
+      <DataGrid :label="m('access.allowlist')" :columns="allowedColumns" :rows="allowed" :row-key="(v) => v" :off="() => allowAll" :empty="m('ui.none')">
         <template #lead><Icon name="key" /></template>
         <template #act="{ row }">
           <span class="set"><IconButton icon="del" :label="m('ui.remove')" danger :disabled="busy" @click="saveAllowed(allowed!.filter((v) => v !== row))" /></span>

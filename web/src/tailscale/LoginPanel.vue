@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// 登录：用本机已装的 Tailscale、浏览器登录，或验证密钥。
-import { onMounted, ref, watch } from 'vue'
+// 登录：浏览器登录，或验证密钥。本机已装 Tailscale 的，打开「允许连入」时直接用它，不到这一步。
+import { ref } from 'vue'
 import { NQrCode } from 'naive-ui'
 import Btn from '@/ui/Btn.vue'
 import CopyButton from '@/ui/CopyButton.vue'
@@ -9,8 +9,8 @@ import Group from '@/ui/Group.vue'
 import TextBox from '@/ui/TextBox.vue'
 import { toast } from '@/ui/feedback'
 import { api } from '@/api'
-import type { LocalTailscale, TailscaleSnapshot } from '@/api'
-import { refresh, status } from '@/stores/status'
+import type { TailscaleSnapshot } from '@/api'
+import { refresh } from '@/stores/status'
 import { m } from '@/i18n/msg'
 
 const props = defineProps<{ snap: TailscaleSnapshot }>()
@@ -38,31 +38,9 @@ const login = () =>
     })
     form.value.authKey = ''
   })
-
-// 内置节点还没登录时，看看本机已装的能不能直接用
-const localNode = ref<LocalTailscale | null>(null)
-async function findLocal() {
-  localNode.value = null
-  if (props.snap.backend !== 'embedded' || status.value?.source !== 'local') return
-  try {
-    const n = await api.tailscaleLocal()
-    if (n.online) localNode.value = n
-  } catch {
-    // 查不到就不显示
-  }
-}
-onMounted(findLocal)
-watch(() => props.snap.backend, findLocal)
 </script>
 
 <template>
-  <Group v-if="localNode" :title="m('tailscale.localFound')">
-    <Field :label="m('ui.name')">{{ localNode.name }}</Field>
-    <Field label="IPv4">
-      {{ localNode.ip }}
-      <Btn kind="primary" :busy="busy" @click="run(() => api.setBackend('system'))">{{ m('tailscale.useLocal') }}</Btn>
-    </Field>
-  </Group>
   <Group :title="m('tailscale.browserLogin')">
     <Field :label="m('tailscale.loginLink')">
       <template v-if="snap.authURL">

@@ -129,11 +129,6 @@ func (s *Server) handleTailscaleLoginInteractive(w http.ResponseWriter, r *http.
 	writeJSON(w, http.StatusAccepted, s.deps.Node.Snapshot())
 }
 
-// GET /api/tailscale/local：本机已安装的 Tailscale 能不能用，只读。
-func (s *Server) handleTailscaleLocal(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, s.deps.Node.ProbeLocal(r.Context()))
-}
-
 // PUT /api/tailscale/backend {"backend":"system"|"embedded"}：切换网络后端并保存。
 func (s *Server) handleTailscaleBackend(w http.ResponseWriter, r *http.Request) {
 	if channelOf(r) == link.ChannelTailscale {
@@ -152,18 +147,24 @@ func (s *Server) handleTailscaleBackend(w http.ResponseWriter, r *http.Request) 
 		writeErr(w, http.StatusBadRequest, msg.TailscaleBadBackend(req.Backend))
 		return
 	}
-	if err := s.deps.Node.SetBackend(context.WithoutCancel(r.Context()), req.Backend); err != nil {
-		writeErr(w, http.StatusConflict, err)
+	if err := s.setBackend(r, req.Backend); err != nil {
+		fail(w, err)
 		return
+	}
+	writeJSON(w, http.StatusOK, s.deps.Node.Snapshot())
+}
+
+func (s *Server) setBackend(r *http.Request, backend string) error {
+	if err := s.deps.Node.SetBackend(context.WithoutCancel(r.Context()), backend); err != nil {
+		return httpError{http.StatusConflict, err}
 	}
 	if _, err := s.deps.Config.Modify(s.deps.Paths.ConfigFile, func(cfg *config.Config) error {
-		cfg.Tailscale.Backend = req.Backend
+		cfg.Tailscale.Backend = backend
 		return nil
 	}); err != nil {
-		writeErr(w, http.StatusInternalServerError, msg.ConfigSaveFailed().With(err))
-		return
+		return msg.ConfigSaveFailed().With(err)
 	}
-	s.deps.Log.Info("switched network backend", "backend", req.Backend, "by", requesterLabel(r))
+	s.deps.Log.Info("switched network backend", "backend", backend, "by", requesterLabel(r))
 	s.hub.Notify()
-	writeJSON(w, http.StatusOK, s.deps.Node.Snapshot())
+	return nil
 }

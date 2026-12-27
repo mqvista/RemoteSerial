@@ -96,6 +96,9 @@ func Provision(ctx context.Context, o ProvisionOptions) (ProvisionResult, error)
 		}
 	}
 
+	if err := openTailnet(cfg, paths.ConfigFile); err != nil {
+		return ProvisionResult{}, fmt.Errorf("save config: %w", err)
+	}
 	netproxy.Set(cfg.Proxy)
 	node := tsnode.New(nodeConfig(cfg, paths), o.Log.With("mod", "tsnode"), tsnode.Hooks{})
 	if err := node.Start(ctx, o.AuthKey, o.Tags); err != nil {
@@ -129,8 +132,39 @@ func Provision(ctx context.Context, o ProvisionOptions) (ProvisionResult, error)
 	}
 }
 
+// openTailnetViaCore 与 openTailnet 相同，由运行中的 core 保存并套用。
+func openTailnetViaCore(client *http.Client, listen string) error {
+	url := "http://" + listen + "/api/access"
+	resp, err := client.Get(url)
+	if err != nil {
+		return fmt.Errorf("call the running core: %w", err)
+	}
+	var v struct{ Channels config.Channels }
+	err = json.NewDecoder(resp.Body).Decode(&v)
+	resp.Body.Close()
+	if err != nil || resp.StatusCode != http.StatusOK || v.Channels.Tailscale.Enabled {
+		return nil // 通道不可用时照样入网
+	}
+	req, err := http.NewRequest(http.MethodPut, url+"/channels", strings.NewReader(`{"tailscale":{"enabled":true,"open":true}}`))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if resp, err = client.Do(req); err != nil {
+		return fmt.Errorf("call the running core: %w", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("cannot let the tailnet in: HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
 func provisionViaCore(ctx context.Context, listen string, o ProvisionOptions, hostname, controlURL string) (ProvisionResult, error) {
 	client := &http.Client{Timeout: 15 * time.Second}
+	if err := openTailnetViaCore(client, listen); err != nil {
+		return ProvisionResult{}, err
+	}
 	body, _ := json.Marshal(map[string]any{
 		"authKey":    o.AuthKey,
 		"hostname":   strings.TrimSpace(o.Hostname),
@@ -189,6 +223,22 @@ func provisionViaCore(ctx context.Context, listen string, o ProvisionOptions, ho
 		case <-time.After(time.Second):
 		}
 	}
+}
+
+// openTailnet 用于无人值守的入网：没有人能去批准，所以打开连入，并由 tailnet 的访问策略决定谁能进来。
+// 已经打开过的不变。
+func openTailnet(cfg *config.Config, path string) error {
+	if cfg.Snapshot().Channels.Tailscale.Enabled {
+		return nil
+	}
+	_, err := cfg.Modify(path, func(c *config.Config) error {
+		c.Channels.Tailscale.Enabled = true
+		if len(c.Access.AllowedLogins) == 0 {
+			c.Access.AllowedLogins = []string{config.AllTailnet}
+		}
+		return nil
+	})
+	return err
 }
 
 // SplitTags 把 "tag:a, tag:b" 拆成列表，去空去重。

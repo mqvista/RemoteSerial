@@ -2,16 +2,18 @@ package main
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"rsagent/internal/access"
 	"rsagent/internal/link"
+	"rsagent/internal/tsnode"
 	"rsagent/internal/web"
 )
 
-// channelCmd 开关 Tailcat 与直连通道，给出交给控制端的地址。
+// channelCmd 开关三个通道，给出交给控制端的地址。
 func (c *cli) channelCmd() *cobra.Command {
 	enable := func(cmd *cobra.Command, name string, body func() map[string]any) *cobra.Command {
 		cmd.Use, cmd.Args = name, cobra.NoArgs
@@ -23,16 +25,14 @@ func (c *cli) channelCmd() *cobra.Command {
 		return cmd
 	}
 
-	var open bool
+	tailscale := &cobra.Command{Short: "Devices in your tailnet; uses the Tailscale on this computer when it is online"}
+	enable(tailscale, link.ChannelTailscale, func() map[string]any { return map[string]any{} })
+
 	var derpMap string
 	tailcat := &cobra.Command{Short: "No account needed; direct or relayed"}
-	tailcat.Flags().BoolVar(&open, "open", false, "let anyone who has the address connect without approval")
 	tailcat.Flags().StringVar(&derpMap, "derp-map", "", "DERP map URL of your own relays; empty for the public ones")
 	enable(tailcat, link.ChannelTailcat, func() map[string]any {
 		b := map[string]any{}
-		if tailcat.Flags().Changed("open") {
-			b["open"] = open
-		}
 		if tailcat.Flags().Changed("derp-map") {
 			b["derpMapURL"] = derpMap
 		}
@@ -41,7 +41,7 @@ func (c *cli) channelCmd() *cobra.Command {
 
 	var bind string
 	var port int
-	direct := &cobra.Command{Short: "TLS port on this computer; needs a token"}
+	direct := &cobra.Command{Short: "TLS port on this computer"}
 	direct.Flags().StringVar(&bind, "bind", "", "local IP to listen on; empty for all")
 	direct.Flags().IntVar(&port, "port", 0, "TCP port (default 7891)")
 	enable(direct, link.ChannelDirect, func() map[string]any {
@@ -55,12 +55,12 @@ func (c *cli) channelCmd() *cobra.Command {
 		return b
 	})
 
-	names := []string{link.ChannelTailcat, link.ChannelDirect}
+	names := []string{link.ChannelTailscale, link.ChannelTailcat, link.ChannelDirect}
 	return group(&cobra.Command{Use: "channel", Short: "Let other rsagent computers connect to this one"},
 		&cobra.Command{Use: "status", Short: "Show the channels", Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error { return c.showChannels("GET", "/api/access", nil) }},
-		group(&cobra.Command{Use: "enable", Short: "Turn a channel on or change its settings"}, tailcat, direct),
+		group(&cobra.Command{Use: "enable", Short: "Turn a channel on or change its settings"}, tailscale, tailcat, direct),
 		&cobra.Command{
-			Use: "disable tailcat|direct", Short: "Turn a channel off and disconnect everyone using it",
+			Use: "disable tailscale|tailcat|direct", Short: "Turn a channel off and disconnect everyone using it",
 			Args: cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs), ValidArgs: names,
 			RunE: func(_ *cobra.Command, args []string) error {
 				return c.setChannel(args[0], map[string]any{"enabled": false})
@@ -69,7 +69,7 @@ func (c *cli) channelCmd() *cobra.Command {
 		&cobra.Command{
 			Use: "address tailcat|direct", Short: "Print the address to enter on the other computer",
 			Long: "Print the address to enter on the other computer. A Tailcat address is a secret.",
-			Args: cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs), ValidArgs: names,
+			Args: cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs), ValidArgs: names[1:],
 			RunE: func(_ *cobra.Command, args []string) error { return c.printAddresses(args[0]) },
 		},
 		&cobra.Command{
@@ -101,13 +101,18 @@ func (c *cli) showChannels(method, path string, body any) error {
 			return err
 		}
 	}
-	approval := "approve each"
-	if v.Channels.Tailcat.Open {
-		approval = "address only"
+	var ts tsnode.Snapshot
+	if err := api.do("GET", "/api/tailscale/status", nil, &ts); err != nil {
+		return err
 	}
-	return table("CHANNEL STATE LOCATION AUTHORIZATION DETAIL", [][]string{
-		{link.ChannelTailcat, v.Tailcat.State, v.Tailcat.Region, approval, v.Tailcat.Detail},
-		{link.ChannelDirect, v.Direct.State, v.Direct.Listen, "token", v.Direct.Detail},
+	state := "off"
+	if v.Channels.Tailscale.Enabled {
+		state = strings.ToLower(string(ts.State))
+	}
+	return table("CHANNEL STATE LOCATION DETAIL", [][]string{
+		{link.ChannelTailscale, state, ts.IP, ""},
+		{link.ChannelTailcat, v.Tailcat.State, v.Tailcat.Region, v.Tailcat.Detail},
+		{link.ChannelDirect, v.Direct.State, v.Direct.Listen, v.Direct.Detail},
 	})
 }
 

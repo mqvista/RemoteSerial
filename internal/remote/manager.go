@@ -66,10 +66,11 @@ type Options struct {
 
 // Manager 管理全部远端。
 type Manager struct {
-	o      Options
-	key    key.NodePrivate // 本机的 Tailcat 身份，远端按它授权
-	ctx    context.Context
-	cancel context.CancelFunc
+	o       Options
+	key     key.NodePrivate // 本机的 Tailcat 身份，远端按它授权
+	certKey string          // 直连证书的指纹，缩短的
+	ctx     context.Context
+	cancel  context.CancelFunc
 
 	opMu sync.Mutex // 串行化改动、落盘与启停；持有它时可以再取 mu，反过来不行
 
@@ -97,6 +98,11 @@ func New(o Options) (*Manager, error) {
 	if m.key, err = loadKey(filepath.Join(o.Dir, "client.dat")); err != nil {
 		return nil, err
 	}
+	_, fp, err := link.LoadCert(o.Dir)
+	if err != nil {
+		return nil, err
+	}
+	m.certKey = link.ShortKey(fp)
 	m.ctx, m.cancel = context.WithCancel(context.Background())
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
@@ -427,6 +433,7 @@ type Status struct {
 	Name     string          `json:"name"`
 	Channel  string          `json:"channel"`
 	Address  string          `json:"address"`
+	Key      string          `json:"key,omitempty"` // 本机在这个通道上的指纹，与对方待批准列表中的核对
 	HasToken bool            `json:"hasToken"`
 	Enabled  bool            `json:"enabled"`
 	State    string          `json:"state"`
@@ -465,6 +472,12 @@ func (m *Manager) Status() []Status {
 		s := Status{ID: r.ID, Name: r.Name, HasToken: r.Token != "", Enabled: r.Enabled, State: StateOff, Forwards: []ForwardStatus{}}
 		if a, err := link.ParseAddress(r.Address); err == nil {
 			s.Channel, s.Address = a.Channel, a.Display()
+			switch a.Channel {
+			case link.ChannelTailcat:
+				s.Key = m.PublicKey()
+			case link.ChannelDirect:
+				s.Key = m.certKey
+			}
 		}
 		l := m.link(r.ID)
 		if l != nil {
