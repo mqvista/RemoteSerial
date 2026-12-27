@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Page from '@/ui/Page.vue'
 import AlertBar from '@/ui/AlertBar.vue'
@@ -9,7 +9,6 @@ import DataGrid, { type Column } from '@/ui/DataGrid.vue'
 import Field from '@/ui/Field.vue'
 import Group from '@/ui/Group.vue'
 import Icon from '@/ui/Icon.vue'
-import IconButton from '@/ui/IconButton.vue'
 import Modal from '@/ui/Modal.vue'
 import SectionHead from '@/ui/SectionHead.vue'
 import Seg from '@/ui/Seg.vue'
@@ -19,7 +18,7 @@ import { api } from '@/api'
 import type { AccessGrant, AccessSession } from '@/api'
 import { refresh, status } from '@/stores/status'
 import { bridgeName, channelNames, pathText } from '@/stores/devices'
-import { formatWhen, sinceText } from '@/utils/format'
+import { formatWhen, listText, sinceText } from '@/utils/format'
 import { m } from '@/i18n/msg'
 
 const route = useRoute()
@@ -55,7 +54,7 @@ const pendingColumns = computed<Column<Pending>[]>(() => [
   { key: 'kind', title: m('channel.channel'), width: '104px', text: (p) => channelNames[p.channel]() },
   { key: 'key', title: m('channel.fingerprint'), width: '120px', text: (p) => p.key },
   { key: 'time', title: m('ui.time'), wide: true, text: (p) => formatWhen(p.since) },
-  { key: 'act', title: '', width: '260px', kind: 'act' },
+  { key: 'act', title: '', width: '356px', kind: 'act' },
 ])
 
 // ---- 目前连接 ----
@@ -97,7 +96,7 @@ const liveColumns = computed<Column<Live>[]>(() => [
 
 // ---- 已授权 ----
 const online = computed(() => new Set(access.value?.sessions.map((s) => s.id)))
-const grantState = (g: AccessGrant) => (g.blocked ? m('access.blocked') : online.value.has(g.id) ? m('ui.online') : g.lastSeen ? m('ui.offline') : m('access.unused'))
+const grantState = (g: AccessGrant) => (g.blocked ? m('access.blocked') : listText(g.once ? m('access.once') : '', online.value.has(g.id) ? m('ui.online') : g.lastSeen ? m('ui.offline') : m('access.unused')))
 const columns = computed<Column<AccessGrant>[]>(() => [
   { key: 'name', title: m('ui.name'), width: '24%', text: (g) => g.name },
   { key: 'kind', title: m('access.credential'), width: '104px', text: (g) => (g.channel ? channelNames[g.channel]() : m('access.token')) },
@@ -134,39 +133,6 @@ watch(
   },
   { immediate: true },
 )
-
-// ---- 不需批准的 Tailscale 设备 ----
-const allowed = ref<string[] | null>(null)
-const adding = ref(false)
-const entry = ref('')
-onMounted(async () => {
-  try {
-    allowed.value = (await api.settings()).access.allowedLogins ?? []
-  } catch (e) {
-    toast.fail(e)
-  }
-})
-const saveAllowed = (list: string[]) =>
-  run(async () => {
-    allowed.value = (await api.saveSettings({ allowedLogins: list })).config.access.allowedLogins ?? []
-  })
-/** 经 tailnet 打开时，先填上自己的身份。 */
-function addAllowed() {
-  const id = status.value?.source === 'tailnet' ? status.value.identity : undefined
-  const mine = id ? (id.tags?.[0] ?? id.loginName) : ''
-  entry.value = mine && !allowed.value?.includes(mine) ? mine : ''
-  adding.value = true
-}
-async function submitAllowed() {
-  const v = entry.value.trim()
-  if (v && (await saveAllowed([...new Set([...(allowed.value ?? []), v])]))) adding.value = false
-}
-const ALL = '*' // 代表 tailnet 的全部设备
-const allowedColumns = computed<Column<string>[]>(() => [
-  { key: 'name', title: m('ui.name'), width: '36%', text: (v) => (v === ALL ? m('access.allTailnet') : v) },
-  { key: 'type', title: m('access.type'), text: (v) => (v === ALL ? '–' : v.startsWith('tag:') ? m('tailscale.tag') : v.includes('@') ? m('access.account') : m('tailscale.node')) },
-  { key: 'act', title: '', width: '96px', kind: 'act' },
-])
 </script>
 
 <template>
@@ -183,6 +149,7 @@ const allowedColumns = computed<Column<string>[]>(() => [
         <template #act="{ row }">
           <span class="set">
             <Btn kind="primary" :disabled="busy" @click="run(() => api.decide(row.id, 'approve'))">{{ m('access.approve') }}</Btn>
+            <Btn :disabled="busy" @click="run(() => api.decide(row.id, 'once'))">{{ m('access.approveOnce') }}</Btn>
             <Btn :disabled="busy" @click="run(() => api.decide(row.id, 'reject'))">{{ m('access.reject') }}</Btn>
             <Btn kind="danger" :disabled="busy" @click="run(() => api.decide(row.id, 'block'))">{{ m('access.block') }}</Btn>
           </span>
@@ -203,15 +170,6 @@ const allowedColumns = computed<Column<string>[]>(() => [
         </template>
       </DataGrid>
     </template>
-    <template v-if="allowed">
-      <SectionHead :title="m('access.allowlist')" :count="allowed.length"><Btn :disabled="allowAll" :why="m('access.notApplied')" @click="addAllowed">{{ m('ui.add') }}</Btn></SectionHead>
-      <DataGrid :label="m('access.allowlist')" :columns="allowedColumns" :rows="allowed" :row-key="(v) => v" :off="() => allowAll" :empty="m('ui.none')">
-        <template #lead><Icon name="key" /></template>
-        <template #act="{ row }">
-          <span class="set"><IconButton icon="del" :label="m('ui.remove')" danger :disabled="busy" @click="saveAllowed(allowed!.filter((v) => v !== row))" /></span>
-        </template>
-      </DataGrid>
-    </template>
   </Page>
 
   <Modal v-if="naming" :title="m('access.newToken')" @close="naming = false" @submit="createToken">
@@ -225,13 +183,6 @@ const allowedColumns = computed<Column<string>[]>(() => [
     <div class="set"><code class="mono token">{{ token }}</code><CopyButton :text="token" /></div>
     <p>{{ m('access.tokenOnce') }}</p>
     <template #actions><Btn submit kind="primary">{{ m('ui.close') }}</Btn></template>
-  </Modal>
-  <Modal v-if="adding" :title="m('access.allowlist')" @close="adding = false" @submit="submitAllowed">
-    <Field :label="m('access.identity')"><TextBox v-model="entry" placeholder="tag:admin" autofocus /></Field>
-    <template #actions>
-      <Btn @click="adding = false">{{ m('ui.cancel') }}</Btn>
-      <Btn submit kind="primary" :busy="busy" :disabled="!entry.trim()" :why="m('access.identityRequired')">{{ m('ui.add') }}</Btn>
-    </template>
   </Modal>
 </template>
 

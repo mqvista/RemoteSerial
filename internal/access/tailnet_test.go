@@ -3,41 +3,12 @@ package access
 import (
 	"net"
 	"testing"
+	"time"
 
 	"rsagent/internal/config"
 	"rsagent/internal/link"
 	"rsagent/internal/tsnode"
 )
-
-func TestListed(t *testing.T) {
-	user := &tsnode.Identity{LoginName: "alice@example.com", Node: "alice-mac.tail123.ts.net"}
-	router := &tsnode.Identity{LoginName: "tagged-devices", Node: "mq-router.tail859833.ts.net", Tags: []string{"tag:mqvista", "tag:router"}}
-	for _, tc := range []struct {
-		name    string
-		allowed []string
-		id      *tsnode.Identity
-		want    bool
-	}{
-		{"empty list", nil, router, false},
-		{"login match case-insensitive", []string{"ALICE@example.com"}, user, true},
-		{"login mismatch", []string{"bob@example.com"}, user, false},
-		{"tag match", []string{"tag:mqvista"}, router, true},
-		{"tag match case-insensitive", []string{"TAG:ROUTER"}, router, true},
-		{"tag mismatch", []string{"tag:serial-agent"}, router, false},
-		{"fqdn node match", []string{"mq-router.tail859833.ts.net"}, router, true},
-		{"fqdn trailing dot match", []string{"mq-router.tail859833.ts.net."}, router, true},
-		{"short node match", []string{"mq-router"}, router, true},
-		{"node mismatch", []string{"other-router"}, router, false},
-		{"tagged-devices", []string{"tagged-devices"}, router, true},
-		{"unknown identity", []string{"alice@example.com"}, nil, false},
-		{"all devices", []string{"*"}, router, true},
-		{"all devices, unknown identity", []string{"*"}, nil, false},
-	} {
-		if got := listed(tc.allowed, tc.id); got != tc.want {
-			t.Errorf("%s: %v", tc.name, got)
-		}
-	}
-}
 
 func tailnet(open bool) config.Channels {
 	return config.Channels{Open: open, Tailscale: config.TailscaleChannel{Enabled: true}}
@@ -60,7 +31,7 @@ func (f *fixture) raw(t *testing.T, want link.Code) (net.Conn, net.Conn) {
 func TestTailnetNeedsApproval(t *testing.T) {
 	f := newFixture(t, t.TempDir())
 	f.raw(t, link.CodeRejected) // 没有打开连入
-	f.Apply(tailnet(false), nil)
+	f.Apply(tailnet(false))
 	f.raw(t, link.CodePairingRequired)
 	if _, code := f.CheckTailnet(laptop); code != link.CodePairingRequired {
 		t.Fatalf("admin page: %q", code)
@@ -94,24 +65,73 @@ func TestTailnetNeedsApproval(t *testing.T) {
 	f.raw(t, link.CodePairingRequired)
 }
 
-// 收紧设置、清单移除、关闭通道，都立即断开不再被允许的连接。
+// 收紧设置、关闭通道，都立即断开不再被允许的连接。
 func TestTailnetSettingsApplyAtOnce(t *testing.T) {
 	var listening []bool
 	f := newFixture(t, t.TempDir())
 	f.o.OnTailnet = func(on bool) { listening = append(listening, on) }
-	f.Apply(tailnet(true), nil)
+	f.Apply(tailnet(true))
 	c, _ := f.raw(t, "")
-	f.Apply(tailnet(false), []string{"tag:ops"})
-	if n := len(f.Status().Sessions); n != 1 {
-		t.Fatalf("a listed device was disconnected: %d sessions", n)
-	}
-	f.Apply(tailnet(false), nil)
+	f.Apply(tailnet(false))
 	wantClosed(t, c)
-	f.Apply(tailnet(true), nil)
+	f.Apply(tailnet(true))
 	c, _ = f.raw(t, "")
-	f.Apply(config.Channels{}, nil)
+	f.Apply(config.Channels{})
 	wantClosed(t, c)
-	if len(listening) != 5 || !listening[3] || listening[4] {
+	if len(listening) != 4 || !listening[2] || listening[3] {
 		t.Errorf("listening %v", listening)
+	}
+}
+
+// 单次授权在设备全部断开后失效，不写入名单文件；同一台设备经另一个通道连来，要另外授权。
+func TestAuthorizeOnce(t *testing.T) {
+	dir := t.TempDir()
+	f := newFixture(t, dir)
+	f.Apply(tailnet(false))
+	now := time.Now()
+	f.store.now = func() time.Time { return now }
+	f.raw(t, link.CodePairingRequired)
+	if err := f.Decide(f.Status().Pending[0].ID, DecideOnce); err != nil {
+		t.Fatal(err)
+	}
+	c, _ := f.raw(t, "")
+	c2, _ := f.raw(t, "")
+	if g := f.Status().Grants; len(g) != 1 || !g[0].Once {
+		t.Fatalf("grants %+v", g)
+	}
+	now = now.Add(time.Hour) // 连着的时候一直有效
+	_ = c.Close()
+	now = now.Add(time.Hour) // 还有另一条
+	c, _ = f.raw(t, "")
+	again, err := openStore(dir)
+	if err != nil || len(again.entries) != 0 {
+		t.Fatalf("written to disk: %+v %v", again.entries, err)
+	}
+	_ = c.Close()
+	_ = c2.Close()
+	c, _ = f.raw(t, "") // 刚断开就重连，仍算同一次
+	_ = c.Close()
+	now = now.Add(onceGrace + time.Second)
+	if g := f.Status().Grants; len(g) != 0 {
+		t.Fatalf("still listed: %+v", g)
+	}
+	f.raw(t, link.CodePairingRequired)
+}
+
+// 手动断开的单次授权立即结束。
+func TestDisconnectEndsOnce(t *testing.T) {
+	f := newFixture(t, t.TempDir())
+	f.Apply(tailnet(false))
+	f.raw(t, link.CodePairingRequired)
+	if err := f.Decide(f.Status().Pending[0].ID, DecideOnce); err != nil {
+		t.Fatal(err)
+	}
+	c, _ := f.raw(t, "")
+	if err := f.Disconnect(f.Status().Sessions[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	wantClosed(t, c)
+	if g := f.Status().Grants; len(g) != 0 {
+		t.Fatalf("still authorized: %+v", g)
 	}
 }

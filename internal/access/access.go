@@ -52,13 +52,13 @@ const (
 
 // Host 管理两个通道的监听与全部接入。
 type Host struct {
-	o      Options
-	store  *store
-	ctx    context.Context
-	cancel context.CancelFunc
-	web    *connListener
-	webWG  sync.WaitGroup
-	policy atomic.Pointer[policy]
+	o        Options
+	store    *store
+	ctx      context.Context
+	cancel   context.CancelFunc
+	web      *connListener
+	webWG    sync.WaitGroup
+	channels atomic.Pointer[config.Channels]
 
 	pickRegion regionPicker // 测试时替换
 
@@ -100,7 +100,7 @@ func New(o Options) (*Host, error) {
 		sessions: map[*session]struct{}{}, handshakes: map[string]int{},
 		tc: TailcatStatus{State: StateOff}, di: DirectStatus{State: StateOff},
 	}
-	h.policy.Store(&policy{})
+	h.channels.Store(&config.Channels{})
 	h.ctx, h.cancel = context.WithCancel(context.Background())
 	if o.Web != nil {
 		h.webWG.Go(func() { o.Web(h.ctx, h.web) })
@@ -134,9 +134,8 @@ func (h *Host) stop(r *runner, channel string) {
 	h.closeSessions(func(s *session) bool { return s.peer.Channel == channel })
 }
 
-// Apply 按配置开启或关闭通道，没有变化的通道不受影响。allowed 是 tailnet 允许清单。不再被允许的
-// 连接随即断开。
-func (h *Host) Apply(cfg config.Channels, allowed []string) {
+// Apply 按配置开启或关闭通道，没有变化的通道不受影响。不再被允许的连接随即断开。
+func (h *Host) Apply(cfg config.Channels) {
 	h.opMu.Lock()
 	defer h.opMu.Unlock()
 	if h.ctx.Err() != nil {
@@ -144,7 +143,7 @@ func (h *Host) Apply(cfg config.Channels, allowed []string) {
 	}
 	old := h.cfg
 	h.cfg = cfg
-	h.policy.Store(&policy{channels: cfg, allowed: allowed})
+	h.channels.Store(&cfg)
 	h.closeSessions(func(s *session) bool { return s.peer.open && !h.trusted(s.peer) })
 	h.o.OnTailnet(cfg.Tailscale.Enabled)
 	if !cfg.Tailscale.Enabled {
@@ -195,7 +194,7 @@ func (h *Host) Close() {
 	h.webWG.Wait()
 }
 
-// Decide 处理一条待批准的请求：DecideApprove、DecideReject 或 DecideBlock。
+// Decide 处理一条待批准的请求：DecideApprove、DecideOnce、DecideReject 或 DecideBlock。
 func (h *Host) Decide(id, decision string) error {
 	peerKey, err := h.store.decide(id, decision)
 	if err != nil {
@@ -235,6 +234,7 @@ func (h *Host) Revoke(id string) error {
 // Disconnect 断开一个控制端的全部连接，并在一分钟内拒绝它：控制端会自动重连，只断开没有意义。
 func (h *Host) Disconnect(peerID string) error {
 	h.store.hold(peerID)
+	h.store.endOnce(peerID)
 	if h.closeSessions(func(s *session) bool { return s.peer.ID == peerID }) == 0 {
 		h.store.release(peerID)
 		return msg.AccessNotConnected()
@@ -312,6 +312,7 @@ type Grant struct {
 	Channel  string    `json:"channel,omitempty"` // 令牌不限通道，为空
 	Key      string    `json:"key,omitempty"`
 	Blocked  bool      `json:"blocked,omitempty"`
+	Once     bool      `json:"once,omitempty"` // 单次授权，断开后失效
 	Created  time.Time `json:"created"`
 	LastSeen time.Time `json:"lastSeen,omitzero"`
 }
@@ -330,7 +331,7 @@ func (h *Host) Status() Status {
 	entries, pending := h.store.snapshot()
 	out := Status{Pending: pending, Grants: []Grant{}, Sessions: []Session{}}
 	for _, e := range entries {
-		g := Grant{ID: e.ID, Name: e.Name, Kind: GrantToken, Blocked: e.Blocked, Created: e.Created, LastSeen: e.LastSeen}
+		g := Grant{ID: e.ID, Name: e.Name, Kind: GrantToken, Blocked: e.Blocked, Once: e.Once, Created: e.Created, LastSeen: e.LastSeen}
 		if e.PeerKey != "" {
 			g.Kind, g.Channel, g.Key = GrantKey, link.ChannelOfKey(e.PeerKey), link.KeyLabel(e.PeerKey)
 		}

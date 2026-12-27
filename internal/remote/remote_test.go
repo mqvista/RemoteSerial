@@ -110,7 +110,7 @@ func TestTailcatConnectsAfterApproval(t *testing.T) {
 	maps := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(dm) }))
 	defer maps.Close()
 	h := newHost(t)
-	h.Apply(config.Channels{Tailcat: config.TailcatChannel{Enabled: true, DERPMapURL: maps.URL}}, nil)
+	h.Apply(config.Channels{Tailcat: config.TailcatChannel{Enabled: true, DERPMapURL: maps.URL}})
 	var addr string
 	for end := time.Now().Add(40 * time.Second); addr == ""; time.Sleep(20 * time.Millisecond) {
 		addr, _ = h.TailcatAddress()
@@ -136,7 +136,7 @@ func TestTailcatConnectsAfterApproval(t *testing.T) {
 // 经 Tailscale：升级后身份来自节点名；对方拒绝时停下，对方版本太旧时继续重试。
 func TestTailnetChannel(t *testing.T) {
 	h := newHost(t)
-	h.Apply(config.Channels{Open: true, Tailscale: config.TailscaleChannel{Enabled: true}}, nil)
+	h.Apply(config.Channels{Open: true, Tailscale: config.TailscaleChannel{Enabled: true}})
 	var status atomic.Int32
 	status.Store(http.StatusForbidden)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

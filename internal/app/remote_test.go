@@ -126,7 +126,7 @@ func TestUseRemoteSerialOnLocalPort(t *testing.T) {
 	}
 	defer host.Close()
 	direct := config.Channels{Direct: config.DirectChannel{Enabled: true, Bind: "127.0.0.1", Port: freeTCPPort(t)}}
-	host.Apply(direct, nil)
+	host.Apply(direct)
 	until(t, "direct channel", func() bool { return host.Status().Direct.State == access.StateOnline })
 	grant, token, err := host.NewToken("laptop")
 	if err != nil {
@@ -189,7 +189,7 @@ func TestUseRemoteSerialOnLocalPort(t *testing.T) {
 	})
 
 	// 通道中断：本机连接立即断开，恢复后自动重连，本机端口继续可用
-	host.Apply(config.Channels{}, nil)
+	host.Apply(config.Channels{})
 	_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
 	if _, err := io.Copy(io.Discard, c); err != nil {
 		if ne, ok := err.(net.Error); ok && ne.Timeout() {
@@ -197,7 +197,7 @@ func TestUseRemoteSerialOnLocalPort(t *testing.T) {
 		}
 	}
 	until(t, "the offline state", func() bool { return status().State == remote.StateOffline && status().Problem != nil })
-	host.Apply(direct, nil)
+	host.Apply(direct)
 	until(t, "the reconnection", func() bool { return status().State == remote.StateOnline })
 
 	// 控制端重启后按保存的内容恢复；地址与令牌不以明文落盘

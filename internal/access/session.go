@@ -2,7 +2,9 @@ package access
 
 import (
 	"context"
+	"maps"
 	"net"
+	"slices"
 	"sync"
 	"time"
 
@@ -39,6 +41,10 @@ func (s *session) forget() {
 	s.once.Do(func() {
 		s.h.mu.Lock()
 		delete(s.h.sessions, s)
+		last := !slices.ContainsFunc(slices.Collect(maps.Keys(s.h.sessions)), func(o *session) bool { return o.peer.ID == s.peer.ID })
+		if last && s.h.store.idle(s.peer.ID) {
+			time.AfterFunc(onceGrace+time.Second, s.h.o.OnChange) // 单次授权到期后从名单中消失
+		}
 		s.h.mu.Unlock()
 		s.h.o.OnChange()
 	})
@@ -130,7 +136,7 @@ func (h *Host) handle(ctx context.Context, c net.Conn, channel, peerKey, source 
 	}
 	peer, code := h.store.authorize(request{
 		channel: channel, peerKey: peerKey, token: hello.Token, name: hello.Name, source: source,
-		open: h.policy.Load().open(channel, nil),
+		open: h.channels.Load().Open,
 	})
 	if code != "" {
 		if code != link.CodePairingRequired && code != link.CodeRejected {
@@ -148,6 +154,7 @@ func (h *Host) add(c net.Conn, peer Peer, target, device string) *session {
 	s := &session{Conn: c, h: h, peer: peer, target: target, device: device, since: time.Now()}
 	h.mu.Lock()
 	h.sessions[s] = struct{}{}
+	h.store.busy(peer.ID)
 	h.mu.Unlock()
 	return s
 }

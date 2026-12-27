@@ -71,7 +71,7 @@ func TestCommandsUsedElsewhere(t *testing.T) {
 		"channel enable tailcat --derp-map https://a",
 		"channel enable direct --bind 10.0.0.1 --port 7891",
 		"channel disable direct",
-		"access approve x",
+		"access approve x --once",
 		"access new-devices allow",
 		"remote open site plc --raw --port 7000",
 	} {

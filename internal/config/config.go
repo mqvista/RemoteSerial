@@ -60,10 +60,7 @@ type Proxy struct {
 	Tailscale bool   `json:"tailscale,omitempty"` // Tailscale 连接控制服务器与中继服务器时使用
 }
 
-// AllTailnet 写在允许清单里，代表 tailnet 的全部设备：由 tailnet 的访问策略决定谁能连入。
-const AllTailnet = "*"
-
-// Channels 是谁能经哪个通道连入（R-013）。Open 为新设备直接放行、不逐个批准，对全部通道有效；各通道的
+// Channels 是谁能经哪个通道连入（R-013）。Open 为新设备不需授权，对全部通道有效，没有例外；各通道的
 // Enabled 为允许经它连入。密钥、证书与信任名单不在配置里，见 internal/access。
 type Channels struct {
 	Open      bool             `json:"open,omitempty"`
@@ -163,7 +160,6 @@ func DefaultWebPort() int {
 
 // Access 是管理界面的访问控制。
 type Access struct {
-	AllowedLogins []string `json:"allowedLogins"` // 不必批准的 tailnet 账号、标签或节点，或 AllTailnet
 	// LAN 为 true 时本机管理界面监听所有地址，局域网可以访问（需登录：LuCI 一次性令牌或密码）。
 	LAN bool `json:"lan,omitempty"`
 	// PasswordHash 是局域网登录密码的 bcrypt 哈希，空表示未设置。GET /api/settings 不返回它。
@@ -219,9 +215,6 @@ type PortMatch struct {
 
 // normalize 把为 nil 的列表换成空列表：配置文件里写成 null 时，界面拿到的也是 []。
 func (c *Config) normalize() {
-	if c.Access.AllowedLogins == nil {
-		c.Access.AllowedLogins = []string{}
-	}
 	if c.Tailscale.AdvertiseRoutes == nil {
 		c.Tailscale.AdvertiseRoutes = []string{}
 	}
@@ -265,7 +258,6 @@ func Default() *Config {
 			AdvertiseRoutes: []string{},
 			Tags:            []string{},
 		},
-		Access:  Access{AllowedLogins: []string{}},
 		Update:  Update{URL: DefaultUpdateURL, AutoCheck: true},
 		Bridges: []Bridge{},
 		// OpenWrt 上 Tailscale 是主要的连入方式，装好即用；其他系统由使用者打开
@@ -295,7 +287,7 @@ func Load(path string) (cfg *Config, created bool, err error) {
 	}
 	cfg.Version = CurrentVersion
 	cfg.normalize()
-	// 有这些设置之前，tailnet 节点在线就能连入，填了允许清单才限制；升级后照旧，但不因此放宽其他通道
+	// 有「允许连入」之前，tailnet 节点在线就能连入；升级后仍然开着，新设备与其他通道一样要授权
 	var old struct {
 		Channels struct {
 			Tailscale *TailscaleChannel `json:"tailscale"`
@@ -303,9 +295,6 @@ func Load(path string) (cfg *Config, created bool, err error) {
 	}
 	if _ = json.Unmarshal(data, &old); old.Channels.Tailscale == nil {
 		cfg.Channels.Tailscale.Enabled = true
-		if len(cfg.Access.AllowedLogins) == 0 {
-			cfg.Access.AllowedLogins = []string{AllTailnet}
-		}
 	}
 	if cfg.Update.URL == "" {
 		cfg.Update.URL = DefaultUpdateURL
@@ -332,7 +321,6 @@ func (c *Config) cloneLocked() *Config {
 	}
 	cp.Tailscale.AdvertiseRoutes = append([]string{}, c.Tailscale.AdvertiseRoutes...)
 	cp.Tailscale.Tags = append([]string{}, c.Tailscale.Tags...)
-	cp.Access.AllowedLogins = append([]string{}, c.Access.AllowedLogins...)
 	cp.Bridges = make([]Bridge, len(c.Bridges))
 	for i, b := range c.Bridges {
 		if b.Match != nil {

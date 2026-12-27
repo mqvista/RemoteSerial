@@ -36,8 +36,7 @@ func (s *Server) handleLink(w http.ResponseWriter, r *http.Request) {
 func (s *Server) admitTailnet(w http.ResponseWriter, r *http.Request, id *tsnode.Identity) (access.Peer, bool) {
 	if s.access == nil {
 		// 信任名单读不出来：只按设置判断
-		c := s.deps.Config.Snapshot()
-		if !access.TailnetOpen(c.Channels, c.Access.AllowedLogins, id) {
+		if !access.TailnetOpen(s.deps.Config.Snapshot().Channels) {
 			writeErr(w, http.StatusForbidden, msg.RequestDenied())
 			return access.Peer{}, false
 		}

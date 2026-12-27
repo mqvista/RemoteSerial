@@ -29,7 +29,7 @@ func TestConfigConcurrentSnapshotAndUpdate(t *testing.T) {
 			defer wg.Done()
 			for j := 0; j < 20; j++ {
 				snap := cfg.Snapshot()
-				_ = len(snap.Access.AllowedLogins)
+				_ = len(snap.Tailscale.Tags)
 				_ = snap.ConsolePort()
 			}
 		}()
@@ -40,7 +40,7 @@ func TestConfigConcurrentSnapshotAndUpdate(t *testing.T) {
 			defer wg.Done()
 			for j := 0; j < 5; j++ {
 				_, err := cfg.Modify(path, func(c *Config) error {
-					c.Access.AllowedLogins = []string{"user@example.com", "tag:admin"}
+					c.Tailscale.Tags = []string{"tag:serial", "tag:admin"}
 					return nil
 				})
 				if err != nil {
@@ -51,7 +51,7 @@ func TestConfigConcurrentSnapshotAndUpdate(t *testing.T) {
 	}
 	wg.Wait()
 
-	if len(cfg.Snapshot().Access.AllowedLogins) != 2 {
-		t.Fatalf("unexpected AllowedLogins: %v", cfg.Snapshot().Access.AllowedLogins)
+	if len(cfg.Snapshot().Tailscale.Tags) != 2 {
+		t.Fatalf("unexpected Tags: %v", cfg.Snapshot().Tailscale.Tags)
 	}
 }

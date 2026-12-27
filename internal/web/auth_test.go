@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -20,60 +19,37 @@ import (
 	"rsagent/internal/tsnode"
 )
 
-// 收紧允许清单的人不会把自己挡在外面：不在新清单中时，先单独批准这台设备。
-func TestSettingsAntiLockout(t *testing.T) {
-	cfg := config.Default()
-	srv := New(Deps{
-		Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Config: cfg,
-		Paths:  config.Paths{ConfigFile: filepath.Join(t.TempDir(), "config.json")},
-	})
-
-	cfg.Channels.Tailscale.Enabled = true
-	cfg.Access.AllowedLogins = []string{config.AllTailnet}
+// 改为需要授权的人不会把自己挡在外面：先授权这台设备，其他没有授权的随即进不来。
+func TestTighteningKeepsSelf(t *testing.T) {
+	srv := testServer(t)
+	cfg := srv.deps.Config
+	cfg.Channels.Open, cfg.Channels.Tailscale.Enabled = true, true
 	h, err := access.New(access.Options{Dir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer h.Close()
-	h.Apply(cfg.Channels, cfg.Access.AllowedLogins)
+	h.Apply(cfg.Channels)
 	srv.SetAccess(h)
-	me := &tsnode.Identity{ID: "n1", LoginName: "tagged-devices", Node: "mq-router.tail859833.ts.net", Tags: []string{"tag:mqvista"}}
+	me := &tsnode.Identity{ID: "n1", Node: "laptop"}
 	peer, code := h.CheckTailnet(me)
 	if code != "" {
 		t.Fatal(code)
 	}
-	send := func(allowed []string) *httptest.ResponseRecorder {
-		body, _ := json.Marshal(map[string]any{"allowedLogins": allowed})
-		req := httptest.NewRequest(http.MethodPut, "/api/settings", bytes.NewReader(body))
-		ctx := context.WithValue(req.Context(), sourceKey, SourceTailnet)
-		ctx = context.WithValue(ctx, peerKey, peer)
-		rec := httptest.NewRecorder()
-		srv.handleSettingsPut(rec, req.WithContext(ctx))
-		return rec
+	req := httptest.NewRequest(http.MethodPut, "/api/access/channels", strings.NewReader(`{"open":false}`))
+	ctx := context.WithValue(req.Context(), sourceKey, SourceTailnet)
+	ctx = context.WithValue(ctx, peerKey, peer)
+	if _, err := srv.putChannels(httptest.NewRecorder(), req.WithContext(ctx)); err != nil {
+		t.Fatal(err)
 	}
-
-	for _, tc := range []struct {
-		allowed []string
-		grants  int
-	}{
-		{[]string{"tag:mqvista"}, 0},
-		{[]string{"mq-router"}, 0},
-		{[]string{"someone-else@example.com"}, 1},
-		{nil, 1},
-	} {
-		if rec := send(tc.allowed); rec.Code != http.StatusOK {
-			t.Fatalf("%v: %d %s", tc.allowed, rec.Code, rec.Body.String())
-		}
-		if n := len(h.Status().Grants); n != tc.grants {
-			t.Fatalf("%v: %d grants, want %d", tc.allowed, n, tc.grants)
-		}
-		if _, code := h.CheckTailnet(me); code != "" {
-			t.Fatalf("%v: locked out: %s", tc.allowed, code)
-		}
+	if cfg.Snapshot().Channels.Open || len(h.Status().Grants) != 1 {
+		t.Fatalf("open %v, grants %+v", cfg.Snapshot().Channels.Open, h.Status().Grants)
 	}
-	if _, code := h.CheckTailnet(&tsnode.Identity{ID: "n2", Node: "other"}); code == "" {
-		t.Fatal("others are still let in")
+	if _, code := h.CheckTailnet(me); code != "" {
+		t.Fatalf("locked out: %s", code)
+	}
+	if _, code := h.CheckTailnet(&tsnode.Identity{ID: "n2", Node: "other"}); code != link.CodePairingRequired {
+		t.Fatalf("another device: %q", code)
 	}
 }
 
@@ -85,7 +61,7 @@ func TestTailnetVisitorWaitsForApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer h.Close()
-	h.Apply(config.Channels{Tailscale: config.TailscaleChannel{Enabled: true}}, nil)
+	h.Apply(config.Channels{Tailscale: config.TailscaleChannel{Enabled: true}})
 	srv.SetAccess(h)
 	near, far := net.Pipe()
 	defer far.Close()

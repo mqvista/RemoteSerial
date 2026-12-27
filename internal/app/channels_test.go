@@ -42,7 +42,7 @@ func TestDirectChannelReachesAdminAndBridges(t *testing.T) {
 	port := free.Addr().(*net.TCPAddr).Port
 	_ = free.Close()
 	cfg.Channels.Direct = config.DirectChannel{Enabled: true, Bind: "127.0.0.1", Port: port}
-	h.Apply(cfg.Channels, nil)
+	h.Apply(cfg.Channels)
 	for i := 0; h.Status().Direct.State != access.StateOnline; i++ {
 		if i > 500 {
 			t.Fatalf("direct channel: %+v", h.Status().Direct)

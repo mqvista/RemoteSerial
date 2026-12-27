@@ -86,7 +86,7 @@ func admitSerial(node *tsnode.Node, host func() *access.Host, cfg *config.Config
 		label += " (" + remote + ")"
 		h, code := host(), link.Code("")
 		if h == nil {
-			if s := cfg.Snapshot(); !access.TailnetOpen(s.Channels, s.Access.AllowedLogins, id) {
+			if !access.TailnetOpen(cfg.Snapshot().Channels) {
 				code = link.CodeRejected
 			}
 		} else if s, why := h.Raw(c, id, serial); why == "" {

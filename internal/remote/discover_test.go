@@ -17,7 +17,7 @@ import (
 // 只列出答复本协议的设备；询问不留下待批准的记录。
 func TestDiscover(t *testing.T) {
 	h := newHost(t)
-	h.Apply(config.Channels{Tailscale: config.TailscaleChannel{Enabled: true}}, nil)
+	h.Apply(config.Channels{Tailscale: config.TailscaleChannel{Enabled: true}})
 	agent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if c, err := link.AcceptUpgrade(w); err == nil {
 			h.ServeTailnet(c, &tsnode.Identity{ID: "n1", Node: "asker"})

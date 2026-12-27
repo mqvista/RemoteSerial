@@ -19,10 +19,10 @@ func TestNullListsNormalized(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Access.AllowedLogins == nil || cfg.Tailscale.Tags == nil || cfg.Tailscale.AdvertiseRoutes == nil || cfg.Bridges == nil {
+	if cfg.Tailscale.Tags == nil || cfg.Tailscale.AdvertiseRoutes == nil || cfg.Bridges == nil {
 		t.Fatalf("null 列表没有换成空列表: %+v", cfg)
 	}
-	cfg.Access.AllowedLogins = nil
+	cfg.Bridges = nil
 	if err := cfg.Save(p); err != nil {
 		t.Fatal(err)
 	}

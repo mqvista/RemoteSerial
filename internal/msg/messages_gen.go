@@ -42,29 +42,19 @@ func AboutUptime() Msg {
 	return Msg{Code: "about.uptime"}
 }
 
-// AccessAccount: Account
-func AccessAccount() Msg {
-	return Msg{Code: "access.account"}
-}
-
-// AccessAllTailnet: All Tailscale devices
-func AccessAllTailnet() Msg {
-	return Msg{Code: "access.allTailnet"}
-}
-
-// AccessAllowAtOnce: Allow at once
+// AccessAllowAtOnce: No approval needed
 func AccessAllowAtOnce() Msg {
 	return Msg{Code: "access.allowAtOnce"}
-}
-
-// AccessAllowlist: Tailscale devices that need no approval
-func AccessAllowlist() Msg {
-	return Msg{Code: "access.allowlist"}
 }
 
 // AccessApprove: Approve
 func AccessApprove() Msg {
 	return Msg{Code: "access.approve"}
+}
+
+// AccessApproveOnce: Approve once
+func AccessApproveOnce() Msg {
+	return Msg{Code: "access.approveOnce"}
 }
 
 // AccessAuthorized: Authorized
@@ -112,16 +102,6 @@ func AccessGrantNotFound() Msg {
 	return Msg{Code: "access.grantNotFound"}
 }
 
-// AccessIdentity: Identity
-func AccessIdentity() Msg {
-	return Msg{Code: "access.identity"}
-}
-
-// AccessIdentityRequired: Enter an account, tag or node name
-func AccessIdentityRequired() Msg {
-	return Msg{Code: "access.identityRequired"}
-}
-
 // AccessLastSeen: Last seen
 func AccessLastSeen() Msg {
 	return Msg{Code: "access.lastSeen"}
@@ -142,29 +122,24 @@ func AccessNewToken() Msg {
 	return Msg{Code: "access.newToken"}
 }
 
-// AccessNotApplied: New devices are allowed at once
-func AccessNotApplied() Msg {
-	return Msg{Code: "access.notApplied"}
-}
-
 // AccessNotConnected: The device is not connected
 func AccessNotConnected() Msg {
 	return Msg{Code: "access.notConnected"}
 }
 
+// AccessOnce: Once
+func AccessOnce() Msg {
+	return Msg{Code: "access.once"}
+}
+
+// AccessOpenBanner: New devices can connect without approval
+func AccessOpenBanner() Msg {
+	return Msg{Code: "access.openBanner"}
+}
+
 // AccessOpenText: Every device that can reach this computer through an enabled channel can manage it and use its serial ports.
 func AccessOpenText() Msg {
 	return Msg{Code: "access.openText"}
-}
-
-// AccessOpenToAll: New devices can connect without approval
-func AccessOpenToAll() Msg {
-	return Msg{Code: "access.openToAll"}
-}
-
-// AccessOpenToTailnet: New Tailscale devices can connect without approval
-func AccessOpenToTailnet() Msg {
-	return Msg{Code: "access.openToTailnet"}
 }
 
 // AccessPending: Waiting for approval
@@ -205,11 +180,6 @@ func AccessTokenNameRequired() Msg {
 // AccessTokenOnce: The token cannot be shown again after closing.
 func AccessTokenOnce() Msg {
 	return Msg{Code: "access.tokenOnce"}
-}
-
-// AccessType: Type
-func AccessType() Msg {
-	return Msg{Code: "access.type"}
 }
 
 // AccessUnavailable: Remote access is unavailable; see the log
@@ -1062,7 +1032,7 @@ func RemoteSearching() Msg {
 	return Msg{Code: "remote.searching"}
 }
 
-// RemoteTailnetDenied: This node is not on the allowlist of the remote device
+// RemoteTailnetDenied: The remote device refused this computer
 func RemoteTailnetDenied() Msg {
 	return Msg{Code: "remote.tailnetDenied"}
 }
@@ -2180,11 +2150,6 @@ func TailscaleSwitch() Msg {
 // TailscaleSwitchText: Connections over Tailscale are interrupted.
 func TailscaleSwitchText() Msg {
 	return Msg{Code: "tailscale.switchText"}
-}
-
-// TailscaleTag: Tag
-func TailscaleTag() Msg {
-	return Msg{Code: "tailscale.tag"}
 }
 
 // TailscaleTagRequired: An OAuth client secret needs a tag, such as tag:serial-agent

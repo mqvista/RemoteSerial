@@ -182,9 +182,8 @@ export type ChannelState = 'off' | 'starting' | 'online' | 'error'
 
 /** 被控端：Tailcat 与直连通道的设置与状态、授权、当前接入。 */
 export interface AccessStatus {
-  openTo?: 'all' | 'tailnet' // 不需批准就能连入的范围
   channels: {
-    open?: boolean // 新设备直接放行，不逐个批准
+    open?: boolean // 新设备不需授权
     tailscale: { enabled: boolean }
     tailcat: { enabled: boolean; derpMapURL?: string }
     direct: { enabled: boolean; bind?: string; port: number }
@@ -203,6 +202,7 @@ export interface AccessGrant {
   channel?: Channel // 令牌不限通道
   key?: string
   blocked?: boolean
+  once?: boolean // 单次授权，断开后失效
   created: string
   lastSeen?: string
 }
@@ -351,7 +351,7 @@ export interface Config {
   listen: string
   logLevel: string
   tailscale: { hostname: string; controlURL: string; udpPort: number; webPort: number; advertiseRoutes: string[]; tags?: string[] }
-  access: { allowedLogins: string[]; lan?: boolean }
+  access: { lan?: boolean }
   update: { url: string; autoCheck: boolean }
   bridges: BridgeConfig[]
 }
@@ -405,7 +405,6 @@ export interface ProxyInfo {
 
 export interface SettingsUpdate {
   logLevel?: string
-  allowedLogins?: string[]
   listen?: string
   webPort?: number
   udpPort?: number

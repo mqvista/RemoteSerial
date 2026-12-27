@@ -5,7 +5,6 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
-	"slices"
 	"strconv"
 
 	"rsagent/internal/access"
@@ -21,7 +20,6 @@ import (
 // AccessView 是通道设置与接入状态，不含任何秘密。
 type AccessView struct {
 	Channels config.Channels `json:"channels"`
-	OpenTo   string          `json:"openTo,omitempty"` // 不需批准就能连入的范围：all | tailnet
 	access.Status
 }
 
@@ -32,19 +30,7 @@ func (s *Server) accessView() *AccessView {
 	if s.access == nil {
 		return nil
 	}
-	cfg := s.deps.Config.Snapshot()
-	return &AccessView{Channels: cfg.Channels, OpenTo: openTo(cfg), Status: s.access.Status()}
-}
-
-func openTo(cfg *config.Config) string {
-	c := cfg.Channels
-	switch {
-	case c.Open && (c.Tailscale.Enabled || c.Tailcat.Enabled || c.Direct.Enabled):
-		return "all"
-	case c.Tailscale.Enabled && slices.Contains(cfg.Access.AllowedLogins, config.AllTailnet):
-		return "tailnet"
-	}
-	return ""
+	return &AccessView{Channels: s.deps.Config.Snapshot().Channels, Status: s.access.Status()}
 }
 
 // withAccess 包装需要被控端的接口。run 返回的内容写给对方，nil 时返回最新的接入状态。
@@ -184,7 +170,7 @@ func (s *Server) putChannels(w http.ResponseWriter, r *http.Request) (any, error
 	if saved.Channels.Tailscale.Enabled && !was && SourceOf(r) == SourceLocal {
 		s.useLocalTailscale(r)
 	}
-	s.access.Apply(saved.Channels, saved.Access.AllowedLogins)
+	s.access.Apply(saved.Channels)
 	s.deps.Log.Info("access channels changed", "open", saved.Channels.Open, "tailscale", saved.Channels.Tailscale.Enabled, "tailcat", saved.Channels.Tailcat.Enabled, "direct", saved.Channels.Direct.Enabled, "by", requesterLabel(r))
 	s.hub.Notify()
 	return nil, nil
@@ -192,7 +178,7 @@ func (s *Server) putChannels(w http.ResponseWriter, r *http.Request) (any, error
 
 // keepSelf 在收紧设置的人自己也会因此被挡住时，先批准这台设备。
 func (s *Server) keepSelf(r *http.Request, cfg *config.Config) error {
-	if s.access == nil || channelOf(r) == "" || s.access.Keeps(peerOf(r), cfg.Channels, cfg.Access.AllowedLogins) {
+	if s.access == nil || channelOf(r) == "" || s.access.Keeps(peerOf(r), cfg.Channels) {
 		return nil
 	}
 	return s.access.Trust(peerOf(r))

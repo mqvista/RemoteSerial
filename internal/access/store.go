@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -16,7 +17,6 @@ import (
 	"rsagent/internal/link"
 	"rsagent/internal/msg"
 	"rsagent/internal/secret"
-	"rsagent/internal/tsnode"
 )
 
 const (
@@ -25,8 +25,10 @@ const (
 	pendingTTL     = 2 * time.Minute  // 控制端每几秒重试一次，这么久没来就是走了
 	pendingOnceTTL = 10 * time.Minute // 浏览器与串口工具不会自己重试，留久一些
 	maxPending     = 32
-	maxPendingFrom = 4         // 同一来源最多列出几个，免得一个来源换着证书占满
-	lastSeenEvery  = time.Hour // 最近使用时间最多这么久写一次盘
+	maxPendingFrom = 4                // 同一来源最多列出几个，免得一个来源换着证书占满
+	onceUnused     = 10 * time.Minute // 单次授权后这么久没有连来就失效
+	onceGrace      = time.Minute      // 单次授权的设备全部断开后留这么久，网络闪断、浏览器换连接不算结束
+	lastSeenEvery  = time.Hour        // 最近使用时间最多这么久写一次盘
 	maxNameLen     = 64
 )
 
@@ -36,8 +38,7 @@ type Peer struct {
 	Name    string `json:"name"`
 	Channel string `json:"channel"`
 	peerKey string
-	open    bool             // 因新设备直接放行，或在允许清单中而进来的，没有单独批准过
-	node    *tsnode.Identity // 来自 tailnet 时是谁
+	open    bool // 因新设备不需授权而进来的，没有单独授权过
 }
 
 // Entry 是信任名单中的一条：一台设备，或一个令牌。
@@ -49,6 +50,9 @@ type Entry struct {
 	Blocked   bool      `json:"blocked,omitempty"`
 	Created   time.Time `json:"created"`
 	LastSeen  time.Time `json:"lastSeen,omitzero"`
+
+	Once  bool      `json:"-"` // 单次授权：只在内存中，断开后失效
+	until time.Time // 单次授权失效的时间；正连着时为零值
 }
 
 // Pending 是等待批准的控制端，只在内存中。
@@ -87,7 +91,8 @@ func (s *store) dir() string { return filepath.Dir(s.path) }
 
 func (s *store) saveLocked() error {
 	s.savedAt = s.now()
-	return secret.WriteJSON(s.path, s.entries)
+	kept := slices.DeleteFunc(slices.Clone(s.entries), func(e Entry) bool { return e.Once })
+	return secret.WriteJSON(s.path, kept)
 }
 
 func randomID() string {
@@ -121,7 +126,6 @@ type request struct {
 	peerKey string // 通道认定的身份；旧版本的直连控制端没有
 	token   string
 	name    string
-	node    *tsnode.Identity
 	open    bool   // 不必批准
 	once    bool   // 对方不会自己重试
 	source  string // 直连的来源地址，用于限制待批准的数量
@@ -134,6 +138,7 @@ func (s *store) authorize(q request) (Peer, link.Code) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
+	s.expireLocked(now)
 	key := s.findLocked(func(e *Entry) bool { return peerKey != "" && e.PeerKey == peerKey })
 	if key != nil && key.Blocked {
 		return Peer{}, link.CodeBlocked
@@ -161,9 +166,8 @@ func (s *store) authorize(q request) (Peer, link.Code) {
 		return Peer{}, link.CodeRejected
 	}
 	if open {
-		return Peer{ID: peerKey, Name: name, Channel: channel, peerKey: peerKey, node: q.node, open: true}, ""
+		return Peer{ID: peerKey, Name: name, Channel: channel, peerKey: peerKey, open: true}, ""
 	}
-	s.expireLocked(now)
 	p := s.pending[peerKey]
 	if p == nil {
 		same := 0
@@ -191,13 +195,14 @@ func (s *store) passLocked(e *Entry, q request, now time.Time) (Peer, link.Code)
 		return Peer{}, link.CodeRejected
 	}
 	s.seenLocked(e, now)
-	return Peer{ID: e.ID, Name: e.Name, Channel: q.channel, peerKey: q.peerKey, node: q.node}, ""
+	return Peer{ID: e.ID, Name: e.Name, Channel: q.channel, peerKey: q.peerKey}, ""
 }
 
 // trusted 复查一个已通过认证的控制端现在是否仍被信任。
 func (s *store) trusted(p Peer, open bool) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.expireLocked(s.now())
 	if s.now().Before(s.cooldown[p.ID]) {
 		return false
 	}
@@ -209,6 +214,28 @@ func (s *store) trusted(p Peer, open bool) bool {
 		return open || s.findLocked(func(e *Entry) bool { return e.PeerKey == p.peerKey && !e.Blocked }) != nil
 	}
 	return s.findLocked(func(e *Entry) bool { return e.ID == p.ID && !e.Blocked }) != nil
+}
+
+// busy 与 idle 在一台设备有连接、全部断开时调用，单次授权据此计时。idle 返回它是不是单次授权。
+func (s *store) busy(id string)      { s.onceUntil(id, time.Time{}) }
+func (s *store) idle(id string) bool { return s.onceUntil(id, s.now().Add(onceGrace)) }
+
+// endOnce 立即结束单次授权：手动断开的，再连要重新授权。
+func (s *store) endOnce(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.entries = slices.DeleteFunc(s.entries, func(e Entry) bool { return e.Once && e.ID == id })
+}
+
+func (s *store) onceUntil(id string, until time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e := s.findLocked(func(e *Entry) bool { return e.ID == id && e.Once })
+	if e == nil {
+		return false
+	}
+	e.until = until
+	return true
 }
 
 // hold 在冷却时间内拒绝一个控制端。
@@ -241,6 +268,7 @@ func (s *store) seenLocked(e *Entry, now time.Time) {
 }
 
 func (s *store) expireLocked(now time.Time) {
+	s.entries = slices.DeleteFunc(s.entries, func(e Entry) bool { return e.Once && !e.until.IsZero() && now.After(e.until) })
 	for k, p := range s.pending {
 		if now.After(p.until) {
 			delete(s.pending, k)
@@ -277,6 +305,7 @@ func (s *store) trust(p Peer) error {
 // 对待批准的控制端的决定。
 const (
 	DecideApprove = "approve"
+	DecideOnce    = "once"   // 只放行这一次，断开后失效
 	DecideReject  = "reject" // 冷却一分钟后可以再次请求
 	DecideBlock   = "block"
 )
@@ -299,6 +328,8 @@ func (s *store) decide(id, decision string) (string, error) {
 	switch decision {
 	case DecideReject:
 		s.cooldown[p.peerKey] = now.Add(rejectCooldown)
+	case DecideOnce:
+		s.entries = append(s.entries, Entry{ID: randomID(), Name: p.Name, PeerKey: p.peerKey, Created: now, Once: true, until: now.Add(onceUnused)})
 	case DecideApprove, DecideBlock:
 		s.entries = append(s.entries, Entry{ID: randomID(), Name: p.Name, PeerKey: p.peerKey, Created: now, Blocked: decision == DecideBlock})
 		if err := s.saveLocked(); err != nil {

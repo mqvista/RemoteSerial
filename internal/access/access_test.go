@@ -86,7 +86,7 @@ func (f *fixture) startDirect(t *testing.T) {
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	_ = ln.Close()
-	f.Apply(config.Channels{Direct: config.DirectChannel{Enabled: true, Bind: "127.0.0.1", Port: port}}, nil)
+	f.Apply(config.Channels{Direct: config.DirectChannel{Enabled: true, Bind: "127.0.0.1", Port: port}})
 	waitUntil(t, "direct channel", func() bool { return f.Status().Direct.State == StateOnline })
 }
 
@@ -238,7 +238,7 @@ func TestDirectApproval(t *testing.T) {
 	// 改为直接放行时，已有的连接不受影响
 	cfg := f.cfg
 	cfg.Open = true
-	f.Apply(cfg, nil)
+	f.Apply(cfg)
 	wantEcho(t, c)
 	if _, err = f.dialDirect(t, serialHello, other); err != nil {
 		t.Fatal(err)
@@ -312,7 +312,7 @@ func TestTurningChannelOffClosesEverything(t *testing.T) {
 	}
 	defer idle.Close()
 	begin := time.Now()
-	f.Apply(config.Channels{}, nil)
+	f.Apply(config.Channels{})
 	if d := time.Since(begin); d > 3*time.Second {
 		t.Errorf("took %s to turn off", d)
 	}

@@ -17,18 +17,17 @@ import (
 
 // settingsUpdate 的每个字段都是可选的，只更新提供的项。
 type settingsUpdate struct {
-	LogLevel      *string   `json:"logLevel"`
-	AllowedLogins *[]string `json:"allowedLogins"`
-	Listen        *string   `json:"listen"`
-	WebPort       *int      `json:"webPort"`
-	UDPPort       *int      `json:"udpPort"`
-	Hostname      *string   `json:"hostname"`
-	ControlURL    *string   `json:"controlURL"`
-	Tags          *[]string `json:"tags"`
-	UpdateURL     *string   `json:"updateURL"`
-	UpdateAuto    *bool     `json:"updateAutoCheck"`
-	Language      *string   `json:"language"`   // en | zh-TW | ""（跟随系统）
-	StatusFile    *string   `json:"statusFile"` // 状态文件路径，"" 表示不写
+	LogLevel   *string   `json:"logLevel"`
+	Listen     *string   `json:"listen"`
+	WebPort    *int      `json:"webPort"`
+	UDPPort    *int      `json:"udpPort"`
+	Hostname   *string   `json:"hostname"`
+	ControlURL *string   `json:"controlURL"`
+	Tags       *[]string `json:"tags"`
+	UpdateURL  *string   `json:"updateURL"`
+	UpdateAuto *bool     `json:"updateAutoCheck"`
+	Language   *string   `json:"language"`   // en | zh-TW | ""（跟随系统）
+	StatusFile *string   `json:"statusFile"` // 状态文件路径，"" 表示不写
 }
 
 type settingsResponse struct {
@@ -55,18 +54,6 @@ func (s *Server) handleSettingsPut(w http.ResponseWriter, r *http.Request) {
 
 		if u.LogLevel != nil {
 			cfg.LogLevel = strings.ToLower(strings.TrimSpace(*u.LogLevel))
-		}
-		if u.AllowedLogins != nil {
-			clean := make([]string, 0, len(*u.AllowedLogins))
-			for _, l := range *u.AllowedLogins {
-				if l = strings.TrimSpace(l); l != "" {
-					clean = append(clean, l)
-				}
-			}
-			cfg.Access.AllowedLogins = clean
-			if err := s.keepSelf(r, cfg); err != nil {
-				return err
-			}
 		}
 		if u.Listen != nil && strings.TrimSpace(*u.Listen) != cfg.Listen {
 			cfg.Listen = strings.TrimSpace(*u.Listen)
@@ -162,12 +149,6 @@ func (s *Server) handleSettingsPut(w http.ResponseWriter, r *http.Request) {
 		if err := s.deps.SetLogLevel(saved.LogLevel); err == nil {
 			resp.Applied = append(resp.Applied, "logLevel")
 		}
-	}
-	if u.AllowedLogins != nil {
-		if s.access != nil {
-			s.access.Apply(saved.Channels, saved.Access.AllowedLogins)
-		}
-		resp.Applied = append(resp.Applied, "allowedLogins")
 	}
 	if u.Language != nil {
 		i18n.SetLang(i18n.Resolve(saved.Language))

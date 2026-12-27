@@ -167,3 +167,24 @@ func TestPendingLimitPerSource(t *testing.T) {
 		t.Errorf("another source: %s", code)
 	}
 }
+
+// 同一台电脑经三个通道连来，是三条授权，互不相干。
+func TestEachChannelIsAuthorizedSeparately(t *testing.T) {
+	s, _ := testStore(t)
+	keys := map[string]string{link.ChannelTailscale: link.TailnetKey("n1"), link.ChannelTailcat: keyA, link.ChannelDirect: "tls:aaaa"}
+	for channel, key := range keys {
+		q := request{channel: channel, peerKey: key, name: "laptop"}
+		if _, code := s.authorize(q); code != link.CodePairingRequired {
+			t.Fatalf("%s: %q", channel, code)
+		}
+		if _, err := s.decide(pendingID(t, s), DecideApprove); err != nil {
+			t.Fatal(err)
+		}
+		if _, code := s.authorize(q); code != "" {
+			t.Fatalf("%s after approval: %q", channel, code)
+		}
+	}
+	if e, _ := s.snapshot(); len(e) != 3 {
+		t.Fatalf("%d entries", len(e))
+	}
+}

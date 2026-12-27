@@ -3,7 +3,6 @@ package access
 import (
 	"context"
 	"net"
-	"strings"
 	"time"
 
 	"rsagent/internal/config"
@@ -14,77 +13,27 @@ import (
 // tailnet 来的设备有三种进法：另一台 rsagent（ServeTailnet）、浏览器（CheckTailnet）、直接连串口端口的
 // 工具（Raw）。身份都由 tailnet 认定，授权与登记和其他通道一样（R-013）。
 
-// policy 是配置里决定谁能连入的部分。
-type policy struct {
-	channels config.Channels
-	allowed  []string // tailnet 允许清单：其中的设备不必批准
-}
-
-// open 判断一台没有单独批准过的设备能不能直接进来。
-func (p *policy) open(channel string, node *tsnode.Identity) bool {
-	return p.channels.Open || channel == link.ChannelTailscale && listed(p.allowed, node)
-}
-
-// TailnetOpen 判断只凭设置，一台 tailnet 设备能不能进来。信任名单读不出来时用它。
-func TailnetOpen(c config.Channels, allowed []string, node *tsnode.Identity) bool {
-	return c.Tailscale.Enabled && (&policy{channels: c, allowed: allowed}).open(link.ChannelTailscale, node)
-}
-
-// listed 检查一台 tailnet 设备是否在允许清单内。清单支持四种写法（不区分大小写）：
-//   - config.AllTailnet：全部设备
-//   - 个人登录名，如 you@gmail.com（也兼容 tagged-devices）
-//   - 标签，如 tag:mqvista
-//   - 节点名，如 mq-router 或 mq-router.tail859833.ts.net
-func listed(allowed []string, id *tsnode.Identity) bool {
-	if id == nil {
-		return false
-	}
-	login := strings.ToLower(strings.TrimSpace(id.LoginName))
-	node := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(id.Node), "."))
-	shortNode, _, _ := strings.Cut(node, ".")
-	for _, raw := range allowed {
-		a := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(raw), "."))
-		if a == "" {
-			continue
-		}
-		if a == config.AllTailnet {
-			return true
-		}
-		if strings.HasPrefix(a, "tag:") {
-			for _, t := range id.Tags {
-				if strings.ToLower(strings.TrimSpace(t)) == a {
-					return true
-				}
-			}
-			continue
-		}
-		if (login != "" && a == login) || (node != "" && (a == node || a == shortNode)) {
-			return true
-		}
-	}
-	return false
-}
+// TailnetOpen 判断只凭设置，tailnet 设备能不能进来。信任名单读不出来时用它。
+func TailnetOpen(c config.Channels) bool { return c.Tailscale.Enabled && c.Open }
 
 func (h *Host) trusted(p Peer) bool {
-	return h.store.trusted(p, h.policy.Load().open(p.Channel, p.node))
+	return h.store.trusted(p, h.channels.Load().Open)
 }
 
-// Trust 单独批准一台因「直接放行」而进来的设备。收紧设置的人不应因此把自己挡在外面。
+// Trust 授权一台因「不需授权」而进来的设备。收紧设置的人不应因此把自己挡在外面。
 func (h *Host) Trust(p Peer) error { return h.store.trust(p) }
 
 // Keeps 判断换成新的设置后，p 还能不能连入。
-func (h *Host) Keeps(p Peer, c config.Channels, allowed []string) bool {
-	return h.store.trusted(p, (&policy{channels: c, allowed: allowed}).open(p.Channel, p.node))
-}
+func (h *Host) Keeps(p Peer, c config.Channels) bool { return h.store.trusted(p, c.Open) }
 
 func (h *Host) authorizeTailnet(id *tsnode.Identity, once bool) (Peer, link.Code) {
-	p := h.policy.Load()
-	if !p.channels.Tailscale.Enabled || id == nil || id.ID == "" {
+	c := h.channels.Load()
+	if !c.Tailscale.Enabled || id == nil || id.ID == "" {
 		return Peer{}, link.CodeRejected
 	}
 	peer, code := h.store.authorize(request{
-		channel: link.ChannelTailscale, peerKey: link.TailnetKey(id.ID), name: id.Node, node: id,
-		open: p.open(link.ChannelTailscale, id), once: once,
+		channel: link.ChannelTailscale, peerKey: link.TailnetKey(id.ID), name: id.Node,
+		open: c.Open, once: once,
 	})
 	if code != "" {
 		h.o.OnChange()

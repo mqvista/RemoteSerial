@@ -22,7 +22,7 @@ import (
 func (f *fixture) startTailcat(t *testing.T, region *tailcfg.DERPRegion) string {
 	t.Helper()
 	f.pickRegion = func(context.Context, string, tailcfg.DERPRegionID) (*tailcfg.DERPRegion, error) { return region, nil }
-	f.Apply(config.Channels{Tailcat: config.TailcatChannel{Enabled: true}}, nil)
+	f.Apply(config.Channels{Tailcat: config.TailcatChannel{Enabled: true}})
 	waitUntil(t, "tailcat channel", func() bool { return f.Status().Tailcat.State == StateOnline })
 	addr, err := f.TailcatAddress()
 	if err != nil {
@@ -118,7 +118,7 @@ func TestTailcatStartFailure(t *testing.T) {
 	f.pickRegion = func(context.Context, string, tailcfg.DERPRegionID) (*tailcfg.DERPRegion, error) {
 		return nil, errors.New("no network")
 	}
-	f.Apply(config.Channels{Tailcat: config.TailcatChannel{Enabled: true}}, nil)
+	f.Apply(config.Channels{Tailcat: config.TailcatChannel{Enabled: true}})
 	waitUntil(t, "error state", func() bool { return f.Status().Tailcat.State == StateError })
 	if d := f.Status().Tailcat.Detail; d != "no network" {
 		t.Errorf("detail %q", d)
@@ -127,7 +127,7 @@ func TestTailcatStartFailure(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 	begin := time.Now()
-	f.Apply(config.Channels{}, nil)
+	f.Apply(config.Channels{})
 	if time.Since(begin) > time.Second || f.Status().Tailcat.State != StateOff {
 		t.Error("could not be turned off while retrying")
 	}

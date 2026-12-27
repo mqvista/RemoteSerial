@@ -225,7 +225,7 @@ func provisionViaCore(ctx context.Context, listen string, o ProvisionOptions, ho
 	}
 }
 
-// openTailnet 用于无人值守的入网：没有人能去批准，所以打开连入，并由 tailnet 的访问策略决定谁能进来。
+// openTailnet 用于无人值守的入网：没有人能去批准，所以打开连入，并设为新设备不需授权。
 // 已经打开过的不变。
 func openTailnet(cfg *config.Config, path string) error {
 	if cfg.Snapshot().Channels.Tailscale.Enabled {
@@ -233,8 +233,8 @@ func openTailnet(cfg *config.Config, path string) error {
 	}
 	_, err := cfg.Modify(path, func(c *config.Config) error {
 		c.Channels.Tailscale.Enabled = true
-		if len(c.Access.AllowedLogins) == 0 {
-			c.Access.AllowedLogins = []string{config.AllTailnet}
+		if !c.Channels.Tailcat.Enabled && !c.Channels.Direct.Enabled {
+			c.Channels.Open = true // 另两个通道已在用时，可以经它们授权，不去放宽
 		}
 		return nil
 	})

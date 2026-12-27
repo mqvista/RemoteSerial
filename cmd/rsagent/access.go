@@ -22,6 +22,15 @@ func (c *cli) accessCmd() *cobra.Command {
 			return c.accessDo(method, fmt.Sprintf(path, url.PathEscape(args[0])))
 		}}
 	}
+	approve := act("approve", "Approve a request", "POST", "/api/access/pending/%s/"+access.DecideApprove)
+	once := approve.Flags().Bool("once", false, "only until the device disconnects")
+	approve.RunE = func(_ *cobra.Command, args []string) error {
+		decision := access.DecideApprove
+		if *once {
+			decision = access.DecideOnce
+		}
+		return c.accessDo("POST", "/api/access/pending/"+url.PathEscape(args[0])+"/"+decision)
+	}
 	return group(&cobra.Command{Use: "access", Short: "Decide who may connect to this computer"},
 		&cobra.Command{Use: "list", Short: "Show requests, authorizations and connections", Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error { return c.accessList() }},
 		&cobra.Command{
@@ -29,7 +38,7 @@ func (c *cli) accessCmd() *cobra.Command {
 			Args: cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs), ValidArgs: []string{"approve", "allow"},
 			RunE: func(_ *cobra.Command, args []string) error { return c.newDevices(args) },
 		},
-		act("approve", "Approve a request", "POST", "/api/access/pending/%s/"+access.DecideApprove),
+		approve,
 		act("reject", "Decline a request; it can be repeated after a minute", "POST", "/api/access/pending/%s/"+access.DecideReject),
 		act("block", "Decline a request and block the device", "POST", "/api/access/pending/%s/"+access.DecideBlock),
 		act("revoke", "Remove an authorization, token or block and disconnect it", "DELETE", "/api/access/grants/%s"),
@@ -104,6 +113,8 @@ func (c *cli) accessList() error {
 		kind := g.Kind
 		if g.Blocked {
 			kind = "blocked"
+		} else if g.Once {
+			kind = "once"
 		}
 		rows = append(rows, []string{g.ID, kind, g.Name, strings.TrimSpace(g.Channel + " " + g.Key), ago(g.LastSeen)})
 	}

@@ -29,13 +29,13 @@ export const status = {
   bridges: bridges.map((b) => b.status),
   update: { available: true, latest: '0.8.0' },
   access: {
-    openTo: 'tailnet',
     channels: { tailscale: { enabled: true }, tailcat: { enabled: true }, direct: { enabled: true, port: 7891 } },
     tailcat: { state: 'online', key: 'A41C-7F02', region: 'Sydney' },
     direct: { state: 'online', listen: '0.0.0.0:7891', fingerprint: '5B0E-C913' },
     pending: [{ id: 'p1', name: 'Engineer laptop', channel: 'tailcat', key: '7C1E-90AB', since: ago(60) }, { id: 'p2', name: 'desktop-4f2k.example.ts.net', channel: 'tailscale', since: ago(360) }],
     grants: [
       { id: 'g1', name: 'engineering-workstation-with-a-long-name', kind: 'key', channel: 'tailcat', key: '90AC-1B2D', created: ago(900000), lastSeen: ago(5) },
+      { id: 'ts:n1', name: 'office-pc.example.ts.net', kind: 'key', channel: 'tailscale', once: true, created: ago(3900), lastSeen: ago(8) },
       { id: 'g2', name: 'Office desktop', kind: 'token', created: ago(500000), lastSeen: ago(260000) },
       { id: 'g3', name: 'Spare tablet', kind: 'token', created: ago(300000) },
       { id: 'g4', name: 'Unknown', kind: 'key', channel: 'direct', key: '11AA-22BB', blocked: true, created: ago(100000) },
@@ -56,7 +56,7 @@ export const status = {
   ],
 }
 
-const config = { version: 1, listen: '127.0.0.1:7890', logLevel: 'info', tailscale: { hostname: 'line-a', controlURL: '', udpPort: 41641, webPort: 80, advertiseRoutes: ['192.0.2.0/24'], tags: ['tag:serial-agent'] }, access: { allowedLogins: ['*', 'tag:admin', 'you@example.com'] }, update: { url: 'https://example.com/releases/latest/download/manifest.json', autoCheck: true }, bridges: bridges.map((b) => b.config) }
+const config = { version: 1, listen: '127.0.0.1:7890', logLevel: 'info', tailscale: { hostname: 'line-a', controlURL: '', udpPort: 41641, webPort: 80, advertiseRoutes: ['192.0.2.0/24'], tags: ['tag:serial-agent'] }, access: {}, update: { url: 'https://example.com/releases/latest/download/manifest.json', autoCheck: true }, bridges: bridges.map((b) => b.config) }
 const peer = (name, ip, os, online, more) => ({ name: name + '.example.ts.net', hostName: name, ip, os, online, direct: false, lastHandshake: '', rxBytes: 0, txBytes: 0, ...more })
 const log = (sec, level, msg, attrs) => ({ time: ago(sec), level, msg, attrs })
 
@@ -90,7 +90,7 @@ const fresh = structuredClone(status)
 Object.assign(fresh, { bridges: [], remotes: [], update: { available: false }, firewallBlocks: false })
 fresh.tailscale = { state: 'NeedsLogin', hostname: 'line-a', controlURL: '', hasState: false, since: ago(10), backend: 'embedded', authURL: 'https://login.tailscale.com/a/0123456789ab' }
 Object.assign(fresh.access, { channels: { tailscale: { enabled: false }, tailcat: { enabled: false }, direct: { enabled: false, port: 7891 } }, tailcat: { state: 'off' }, direct: { state: 'off' }, pending: [], grants: [], sessions: [] })
-const freshReplies = { 'status': fresh, 'access': fresh.access, 'bridges': { bridges: [] }, 'captures': { files: [] }, 'logs': { entries: [] }, 'tailscale/routes': { advertised: [], approved: [] }, 'settings': { ...config, access: { allowedLogins: [] }, bridges: [] } }
+const freshReplies = { 'status': fresh, 'access': fresh.access, 'bridges': { bridges: [] }, 'captures': { files: [] }, 'logs': { entries: [] }, 'tailscale/routes': { advertised: [], approved: [] }, 'settings': { ...config, access: {}, bridges: [] } }
 
 /** README 配图用：去掉专为检查布局而设的极端内容。 */
 const demo = structuredClone(status)

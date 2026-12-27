@@ -8,11 +8,9 @@ export interface MessageParams {
   'about.path': undefined
   'about.program': undefined
   'about.uptime': undefined
-  'access.account': undefined
-  'access.allTailnet': undefined
   'access.allowAtOnce': undefined
-  'access.allowlist': undefined
   'access.approve': undefined
+  'access.approveOnce': undefined
   'access.authorized': undefined
   'access.badDecision': undefined
   'access.block': undefined
@@ -22,17 +20,14 @@ export interface MessageParams {
   'access.credential': undefined
   'access.cutsSelf': undefined
   'access.grantNotFound': undefined
-  'access.identity': undefined
-  'access.identityRequired': undefined
   'access.lastSeen': undefined
   'access.needApproval': undefined
   'access.newDevices': undefined
   'access.newToken': undefined
-  'access.notApplied': undefined
   'access.notConnected': undefined
+  'access.once': undefined
+  'access.openBanner': undefined
   'access.openText': undefined
-  'access.openToAll': undefined
-  'access.openToTailnet': undefined
   'access.pending': undefined
   'access.pendingExpired': undefined
   'access.reject': undefined
@@ -41,7 +36,6 @@ export interface MessageParams {
   'access.token': undefined
   'access.tokenNameRequired': undefined
   'access.tokenOnce': undefined
-  'access.type': undefined
   'access.unavailable': undefined
   'access.unblock': undefined
   'access.unblockText': { name: string | number }
@@ -436,7 +430,6 @@ export interface MessageParams {
   'tailscale.storage': undefined
   'tailscale.switch': undefined
   'tailscale.switchText': undefined
-  'tailscale.tag': undefined
   'tailscale.tagRequired': undefined
   'tailscale.tags': undefined
   'tailscale.timeout': undefined

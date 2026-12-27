@@ -19,6 +19,11 @@ import { m } from '@/i18n/msg'
 
 const router = useRouter()
 const access = computed(() => status.value?.access)
+// 新设备不需授权，并且有通道开着
+const unguarded = computed(() => {
+  const c = access.value?.channels
+  return !!c?.open && (c.tailscale.enabled || c.tailcat.enabled || c.direct.enabled)
+})
 const update = computed(() => status.value?.update)
 
 interface Row {
@@ -146,8 +151,8 @@ const channelColumns = computed<Column<ChannelRow>[]>(() => [
       {{ m('overview.pending', { count: access.pending.length }) }}
       <template #action><Btn @click="router.push({ name: 'access' })">{{ m('ui.view') }}</Btn></template>
     </AlertBar>
-    <AlertBar v-if="access?.openTo">
-      {{ access.openTo === 'all' ? m('access.openToAll') : m('access.openToTailnet') }}
+    <AlertBar v-if="unguarded">
+      {{ m('access.openBanner') }}
       <template #action><Btn @click="router.push({ name: 'access' })">{{ m('ui.view') }}</Btn></template>
     </AlertBar>
     <AlertBar v-if="status?.firewallBlocks">

@@ -165,8 +165,7 @@ func Run(ctx context.Context, o Options) error {
 	} else {
 		defer h.Close()
 		host.Store(h)
-		c := cfg.Snapshot()
-		h.Apply(c.Channels, c.Access.AllowedLogins)
+		h.Apply(cfg.Snapshot().Channels)
 		srv.SetAccess(h)
 	}
 	remotes, err := remote.New(remote.Options{
