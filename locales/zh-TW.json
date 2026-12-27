@@ -527,7 +527,7 @@
     "quit": "結束",
     "quitTip": "系統服務會繼續執行",
     "starting": "正在啟動",
-    "status": "Tailscale：{state}，使用中的序列埠：{used}/{total}"
+    "status": "使用中的序列埠：{used}/{total}"
   },
   "ui": {
     "add": "新增",

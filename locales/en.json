@@ -527,7 +527,7 @@
     "quit": "Quit",
     "quitTip": "A system service keeps running",
     "starting": "Starting",
-    "status": "Tailscale: {state}, serial ports in use: {used}/{total}"
+    "status": "Serial ports in use: {used}/{total}"
   },
   "ui": {
     "add": "Add",

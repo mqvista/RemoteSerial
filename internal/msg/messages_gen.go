@@ -2372,9 +2372,9 @@ func TrayStarting() Msg {
 	return Msg{Code: "tray.starting"}
 }
 
-// TrayStatus: Tailscale: {state}, serial ports in use: {used}/{total}
-func TrayStatus(state, used, total any) Msg {
-	return Msg{Code: "tray.status", Args: map[string]any{"state": state, "used": used, "total": total}}
+// TrayStatus: Serial ports in use: {used}/{total}
+func TrayStatus(used, total any) Msg {
+	return Msg{Code: "tray.status", Args: map[string]any{"used": used, "total": total}}
 }
 
 // UiAdd: Add

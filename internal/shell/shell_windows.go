@@ -215,6 +215,9 @@ func (s *Shell) showWindow(url string) {
 	default:
 	}
 	s.mu.Unlock()
+	// 由别的程序以隐藏方式启动时（更新后的重启就是），Windows 用启动参数盖过第一次 ShowWindow，窗口建好了
+	// 却看不见，之后点托盘也没有反应；再显示一次就不受影响
+	bringToFront(uintptr(wv.Window()))
 	setWindowIcon(uintptr(wv.Window()))
 	hideLinkAddress(wv)
 	// core 与窗口同时启动，端口还没有监听就打开页面，看到的是 WebView2 自带的错误页
