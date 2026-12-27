@@ -1,0 +1,19 @@
+//go:build !windows
+
+package vserial
+
+import (
+	"context"
+
+	"rsagent/internal/msg"
+)
+
+// Installed 报告系统里有没有 USB/IP 使用端。
+func Installed() bool { return false }
+
+// Supported 报告这个系统能不能提供虚拟串口。
+func Supported() bool { return false }
+
+func attachHost(context.Context, int) error { return msg.VirtualUnsupported() }
+
+func findPort(string) (string, error) { return "", nil }

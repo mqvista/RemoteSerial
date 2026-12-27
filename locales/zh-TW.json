@@ -621,5 +621,12 @@
     "unsupported": "此執行個體無法自行更新",
     "upToDate": "已是最新",
     "update": "更新"
+  },
+  "virtual": {
+    "attachFailed": "無法建立虛擬序列埠",
+    "noDriver": "未安裝虛擬序列埠驅動程式",
+    "noPort": "系統沒有產生序列埠",
+    "removed": "虛擬序列埠已從系統移除",
+    "unsupported": "此系統無法使用虛擬序列埠"
   }
 }

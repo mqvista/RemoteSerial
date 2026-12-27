@@ -621,5 +621,12 @@
     "unsupported": "This instance cannot update itself",
     "upToDate": "up to date",
     "update": "Updates"
+  },
+  "virtual": {
+    "attachFailed": "The virtual serial port could not be created",
+    "noDriver": "The virtual serial port driver is not installed",
+    "noPort": "The system did not create a serial port",
+    "removed": "The virtual serial port was removed from the system",
+    "unsupported": "Virtual serial ports are not available on this system"
   }
 }

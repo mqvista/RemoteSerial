@@ -1,6 +1,6 @@
-// Package rfc2217 实现 RFC 2217（Telnet COM-PORT-OPTION）服务端。
+// Package rfc2217 实现 RFC 2217（Telnet COM-PORT-OPTION）的服务端与客户端（client.go）。
 //
-// 它把一条 TCP 连接包装成 io.ReadWriteCloser：Read 返回去掉 telnet 协商后的客户端数据，
+// 服务端把一条 TCP 连接包装成 io.ReadWriteCloser：Read 返回去掉 telnet 协商后的客户端数据，
 // Write 把设备数据做 IAC 转义后发给客户端。客户端的 SET-BAUDRATE、SET-CONTROL 等
 // 命令通过 Port 接口作用到真实串口，并按协议回应。
 //
@@ -8,9 +8,7 @@
 package rfc2217
 
 import (
-	"bufio"
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -111,10 +109,10 @@ type Port interface {
 
 // Server 是一条 RFC2217 会话。
 type Server struct {
+	decoder
 	conn net.Conn
 	port Port
 	log  *slog.Logger
-	br   *bufio.Reader
 
 	wmu       sync.Mutex
 	suspended bool
@@ -129,42 +127,24 @@ type Server struct {
 	closeOnce sync.Once
 	closed    chan struct{}
 
-	// 解析状态
-	st     parseState
-	sbBuf  []byte
-	sbIac  bool
-	pend   []byte // 已解码待返回给 Read 的数据
-	pendAt int
-
 	// OnChange 在客户端修改串口参数或控制线后被调用，可为空。
 	OnChange func()
 }
 
-type parseState int
-
-const (
-	stData parseState = iota
-	stIAC
-	stWill
-	stWont
-	stDo
-	stDont
-	stSB
-)
-
 // NewServer 包装连接。调用 Start 发起协商。
 func NewServer(conn net.Conn, port Port, log *slog.Logger) *Server {
-	return &Server{
+	s := &Server{
 		conn:      conn,
 		port:      port,
 		log:       log,
-		br:        bufio.NewReaderSize(conn, 8192),
 		resumeCh:  make(chan struct{}),
 		sentWill:  map[byte]bool{},
 		sentDo:    map[byte]bool{},
 		modemMask: 0xFF,
 		closed:    make(chan struct{}),
 	}
+	s.decoder = decoder{r: conn, option: s.handleOption, sub: s.handleSub}
+	return s
 }
 
 // Start 发送初始协商并启动调制解调器状态轮询。
@@ -195,102 +175,6 @@ func (s *Server) Close() error {
 
 // Conn 返回底层连接，用于设置超时等。
 func (s *Server) Conn() net.Conn { return s.conn }
-
-// Read 返回解码后的客户端数据。
-func (s *Server) Read(p []byte) (int, error) {
-	for {
-		if s.pendAt < len(s.pend) {
-			n := copy(p, s.pend[s.pendAt:])
-			s.pendAt += n
-			if s.pendAt >= len(s.pend) {
-				s.pend = s.pend[:0]
-				s.pendAt = 0
-			}
-			return n, nil
-		}
-		// 批量读取一段原始字节再解析，避免逐字节系统调用。
-		buf := make([]byte, 4096)
-		n, err := s.br.Read(buf)
-		if n > 0 {
-			if perr := s.feed(buf[:n]); perr != nil {
-				return 0, perr
-			}
-		}
-		if err != nil {
-			if s.pendAt < len(s.pend) {
-				continue
-			}
-			return 0, err
-		}
-	}
-}
-
-// feed 把原始字节过一遍状态机，数据进 pend，命令即时处理。
-func (s *Server) feed(buf []byte) error {
-	for _, c := range buf {
-		switch s.st {
-		case stData:
-			if c == iac {
-				s.st = stIAC
-			} else {
-				s.pend = append(s.pend, c)
-			}
-		case stIAC:
-			switch c {
-			case iac:
-				s.pend = append(s.pend, iac)
-				s.st = stData
-			case will:
-				s.st = stWill
-			case wont:
-				s.st = stWont
-			case do:
-				s.st = stDo
-			case dont:
-				s.st = stDont
-			case sb:
-				s.st = stSB
-				s.sbBuf = s.sbBuf[:0]
-				s.sbIac = false
-			default:
-				// NOP、GA 等无参数命令
-				s.st = stData
-			}
-		case stWill, stWont, stDo, stDont:
-			if err := s.handleOption(s.st, c); err != nil {
-				return err
-			}
-			s.st = stData
-		case stSB:
-			if s.sbIac {
-				s.sbIac = false
-				if c == se {
-					if err := s.handleSub(s.sbBuf); err != nil {
-						return err
-					}
-					s.st = stData
-					continue
-				}
-				if c == iac {
-					s.sbBuf = append(s.sbBuf, iac)
-					continue
-				}
-				// 非法序列，丢弃
-				s.sbBuf = append(s.sbBuf, iac, c)
-				continue
-			}
-			if c == iac {
-				s.sbIac = true
-				continue
-			}
-			s.sbBuf = append(s.sbBuf, c)
-			if len(s.sbBuf) > 1024 {
-				return errors.New("rfc2217: subnegotiation too long")
-			}
-		}
-	}
-	return nil
-}
 
 func (s *Server) handleOption(st parseState, opt byte) error {
 	s.mu.Lock()
@@ -573,18 +457,9 @@ func (s *Server) changed() {
 
 // reply 发送 COM-PORT-OPTION 回应。
 func (s *Server) reply(cmd byte, data []byte) error {
-	msg := []byte{iac, sb, optComPort, cmd + respOffset}
-	for _, c := range data {
-		if c == iac {
-			msg = append(msg, iac, iac)
-		} else {
-			msg = append(msg, c)
-		}
-	}
-	msg = append(msg, iac, se)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.rawWrite(msg)
+	return s.rawWrite(command(cmd+respOffset, data))
 }
 
 // rawWrite 直接写连接，调用方持有 s.mu 或在 Write 路径持有 wmu。
@@ -598,14 +473,7 @@ func (s *Server) Write(p []byte) (int, error) {
 	if err := s.waitResume(); err != nil {
 		return 0, err
 	}
-	out := make([]byte, 0, len(p)+8)
-	for _, c := range p {
-		if c == iac {
-			out = append(out, iac, iac)
-		} else {
-			out = append(out, c)
-		}
-	}
+	out := escape(make([]byte, 0, len(p)+8), p)
 	s.wmu.Lock()
 	defer s.wmu.Unlock()
 	if _, err := s.conn.Write(out); err != nil {

@@ -2826,3 +2826,28 @@ func UpdateUpToDate() Msg {
 func UpdateUpdate() Msg {
 	return Msg{Code: "update.update"}
 }
+
+// VirtualAttachFailed: The virtual serial port could not be created
+func VirtualAttachFailed() Msg {
+	return Msg{Code: "virtual.attachFailed"}
+}
+
+// VirtualNoDriver: The virtual serial port driver is not installed
+func VirtualNoDriver() Msg {
+	return Msg{Code: "virtual.noDriver"}
+}
+
+// VirtualNoPort: The system did not create a serial port
+func VirtualNoPort() Msg {
+	return Msg{Code: "virtual.noPort"}
+}
+
+// VirtualRemoved: The virtual serial port was removed from the system
+func VirtualRemoved() Msg {
+	return Msg{Code: "virtual.removed"}
+}
+
+// VirtualUnsupported: Virtual serial ports are not available on this system
+func VirtualUnsupported() Msg {
+	return Msg{Code: "virtual.unsupported"}
+}

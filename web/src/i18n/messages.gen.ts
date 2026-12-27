@@ -565,4 +565,9 @@ export interface MessageParams {
   'update.unsupported': undefined
   'update.upToDate': undefined
   'update.update': undefined
+  'virtual.attachFailed': undefined
+  'virtual.noDriver': undefined
+  'virtual.noPort': undefined
+  'virtual.removed': undefined
+  'virtual.unsupported': undefined
 }
