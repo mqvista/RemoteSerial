@@ -29,11 +29,14 @@ func (c *cli) deployOptions() (deploy.Options, error) {
 		exe = p
 	}
 	paths := config.ResolvePaths(c.o.DataDir)
-	udp := 41641
+	udp, direct := 41641, 0
 	if cfg, _, err := config.Load(paths.ConfigFile); err == nil {
 		udp = cfg.Tailscale.UDPPort
+		if cfg.Channels.Direct.Enabled {
+			direct = cfg.Channels.Direct.Port
+		}
 	}
-	return deploy.Options{ExePath: exe, DataDir: paths.DataDir, Listen: c.o.Listen, UDPPort: udp}, nil
+	return deploy.Options{ExePath: exe, DataDir: paths.DataDir, Listen: c.o.Listen, UDPPort: udp, DirectPort: direct}, nil
 }
 
 func (c *cli) serviceCmd() *cobra.Command {

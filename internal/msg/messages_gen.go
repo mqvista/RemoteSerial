@@ -512,6 +512,11 @@ func DeployFirewall() Msg {
 	return Msg{Code: "deploy.firewall"}
 }
 
+// DeployFirewallBlocks: Windows Firewall blocks connections to this computer
+func DeployFirewallBlocks() Msg {
+	return Msg{Code: "deploy.firewallBlocks"}
+}
+
 // DeployInstallService: Install the system service
 func DeployInstallService() Msg {
 	return Msg{Code: "deploy.installService"}

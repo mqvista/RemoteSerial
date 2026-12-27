@@ -73,14 +73,4 @@ const current = computed(() => {
 .off:not([aria-current='page']) .ic {
   color: var(--off);
 }
-.badge {
-  background: var(--err);
-  color: #fff;
-  border-radius: 8px;
-  font-size: 11px;
-  line-height: 16px;
-  min-width: 16px;
-  padding: 0 5px;
-  text-align: center;
-}
 </style>

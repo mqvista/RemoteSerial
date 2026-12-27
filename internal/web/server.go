@@ -90,6 +90,13 @@ type Server struct {
 	access     *access.Host
 	channelsMu sync.Mutex
 	remotes    *remote.Manager
+
+	firewall struct { // firewallBlocks 的结果
+		sync.Mutex
+		at     time.Time
+		port   int
+		blocks bool
+	}
 }
 
 // New 构造 Server 并注册路由。

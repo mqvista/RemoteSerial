@@ -19,13 +19,32 @@ func (s *Server) deployOptions() deploy.Options {
 		}
 	}
 	cfg := s.deps.Config.Snapshot()
-	return deploy.Options{
+	o := deploy.Options{
 		ExePath: exe,
 		DataDir: s.deps.Paths.DataDir,
 		Listen:  cfg.Listen,
 		UDPPort: cfg.Tailscale.UDPPort,
 		Log:     s.deps.Log,
 	}
+	if cfg.Channels.Direct.Enabled {
+		o.DirectPort = cfg.Channels.Direct.Port
+	}
+	return o
+}
+
+// firewallBlocks 判断防火墙是否会拦住已开放的连接：本机 Tailscale 或直连在用，却没有放行规则。
+// 内置节点经自己的 UDP 连接收发，没有规则也能连，不算。结果留几秒，状态推送很频繁。
+func (s *Server) firewallBlocks(system bool) bool {
+	o := s.deployOptions()
+	if !system && o.DirectPort == 0 {
+		return false
+	}
+	s.firewall.Lock()
+	defer s.firewall.Unlock()
+	if now := time.Now(); now.Sub(s.firewall.at) > 3*time.Second || s.firewall.port != o.DirectPort {
+		s.firewall.at, s.firewall.port, s.firewall.blocks = now, o.DirectPort, !deploy.FirewallOK(o)
+	}
+	return s.firewall.blocks
 }
 
 type deployStatusResponse struct {
@@ -92,6 +111,11 @@ func (s *Server) handleDeployAction(w http.ResponseWriter, r *http.Request) {
 	} else {
 		s.deps.Log.Warn("deploy action failed", "action", action, "err", res.Problem.In("en"))
 	}
+
+	s.firewall.Lock()
+	s.firewall.at = time.Time{}
+	s.firewall.Unlock()
+	s.hub.Notify()
 
 	// 服务起来后，本进程的 core 让位给服务；壳继续运行并自动连上服务。
 	if res.OK && (action == deploy.ActionServiceInstall || action == deploy.ActionServiceStart) &&

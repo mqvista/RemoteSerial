@@ -52,7 +52,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "autostart"; Description: "开机自启：用户登录后启动托盘程序（计划任务，配合自动登录）"; GroupDescription: "无人值守："; Flags: checkedonce
 Name: "service"; Description: "安装为系统服务：开机即运行，不依赖登录（与上一项二选一）"; GroupDescription: "无人值守："; Flags: unchecked
-Name: "firewall"; Description: "添加防火墙入站规则（UDP 41641），提高直连成功率"; GroupDescription: "网络："
+Name: "firewall"; Description: "添加防火墙入站规则（使用本机 Tailscale 或直连时必需）"; GroupDescription: "网络："
 Name: "desktopicon"; Description: "创建桌面快捷方式"; Flags: unchecked
 
 [Files]

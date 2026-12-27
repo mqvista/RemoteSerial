@@ -5,6 +5,7 @@ import Field from '@/ui/Field.vue'
 import Group from '@/ui/Group.vue'
 import { deploy, installDriver, runDeploy, running } from './deploy'
 import { confirm } from '@/ui/feedback'
+import { status } from '@/stores/status'
 import { m } from '@/i18n/msg'
 
 const show = computed(() => deploy.value && (deploy.value.firewall.supported || deploy.value.webview2.supported || deploy.value.usbip.supported || deploy.value.autoLogon.supported))
@@ -14,9 +15,9 @@ async function removeDriver() {
 </script>
 
 <template>
-  <Group v-if="deploy && show" :title="m('deploy.components')">
+  <Group v-if="deploy && show" id="components" :title="m('deploy.components')">
     <Field v-if="deploy.firewall.supported" :label="m('deploy.firewall')">
-      <span>{{ deploy.firewall.installed ? m('deploy.added') : m('deploy.notAdded') }}</span>
+      <span :class="{ err: status?.firewallBlocks }">{{ deploy.firewall.installed ? m('deploy.added') : m('deploy.notAdded') }}</span>
       <Btn v-if="!deploy.firewall.installed" :busy="!!running" @click="runDeploy('firewall-add')">{{ m('ui.add') }}</Btn>
       <template v-else>
         <Btn :busy="!!running" @click="runDeploy('firewall-add')">{{ m('deploy.addAgain') }}</Btn>

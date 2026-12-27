@@ -27,9 +27,8 @@ import (
 )
 
 const (
-	taskName     = "RemoteSerial Agent"
-	firewallRule = "RemoteSerial Agent (UDP)"
-	webview2URL  = "https://go.microsoft.com/fwlink/p/?LinkId=2124703" // Evergreen 引导程序
+	taskName    = "RemoteSerial Agent"
+	webview2URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703" // Evergreen 引导程序
 )
 
 func isElevated() bool {
@@ -40,7 +39,7 @@ func fillStatus(st *Status, o Options) {
 	st.Elevated = isElevated()
 	st.Task = taskStatus()
 	st.Service = serviceStatus(o)
-	st.Firewall = FirewallStatus{Supported: true, Installed: firewallRuleExists(), UDPPort: o.UDPPort}
+	st.Firewall = FirewallStatus{Supported: true, Installed: FirewallOK(o), UDPPort: o.UDPPort}
 	st.WebView2 = webview2Status()
 	st.USBIP = usbipStatus()
 	st.AutoLogo = autoLogonStatus()
@@ -237,45 +236,6 @@ func updateServiceBinPath(o Options) error {
 	}
 	c.BinaryPathName = strings.Join(parts, " ")
 	return s.UpdateConfig(c)
-}
-
-// ---- 防火墙 ----
-
-func firewallRuleExists() bool {
-	_, err := runHidden("netsh", "advfirewall", "firewall", "show", "rule", "name="+firewallRule)
-	return err == nil
-}
-
-func firewallAdd(o Options) error {
-	if firewallRuleExists() {
-		_ = firewallRemove()
-	}
-	port := o.UDPPort
-	if port <= 0 {
-		port = 41641
-	}
-	out, err := runHidden("netsh", "advfirewall", "firewall", "add", "rule",
-		"name="+firewallRule, "dir=in", "action=allow", "protocol=UDP",
-		fmt.Sprintf("localport=%d", port), "program="+o.ExePath, "enable=yes", "profile=any")
-	if err == nil {
-		// 使用本机 Tailscale 时，管理界面与串口端口直接监听在它的地址上。没有允许规则的话，第一次监听时
-		// Windows 会弹窗，被关掉就留下一条拒绝规则。两条规则同名，一起删除
-		out, err = runHidden("netsh", "advfirewall", "firewall", "add", "rule",
-			"name="+firewallRule, "dir=in", "action=allow", "protocol=TCP",
-			"remoteip=100.64.0.0/10,fd7a:115c:a1e0::/48", "program="+o.ExePath, "enable=yes", "profile=any")
-	}
-	if err != nil {
-		return fmt.Errorf("netsh failed to add the rule: %s", strings.TrimSpace(decodeConsole(out)))
-	}
-	return nil
-}
-
-func firewallRemove() error {
-	out, err := runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name="+firewallRule)
-	if err != nil {
-		return fmt.Errorf("netsh failed to delete the rule: %s", strings.TrimSpace(decodeConsole(out)))
-	}
-	return nil
 }
 
 // ---- WebView2 ----

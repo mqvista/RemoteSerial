@@ -26,7 +26,9 @@ type Options struct {
 	DataDir string
 	Listen  string
 	UDPPort int
-	Log     *slog.Logger
+	// DirectPort 是直连通道的端口，没有开启时为 0；只用于防火墙。
+	DirectPort int
+	Log        *slog.Logger
 }
 
 // Status 是部署页的检测结果。

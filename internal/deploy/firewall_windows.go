@@ -1,0 +1,153 @@
+//go:build windows
+
+package deploy
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"golang.org/x/sys/windows/registry"
+)
+
+// 规则从注册表读：netsh 的输出随系统语言变化，而且状态要经常刷新，不宜每次都启动它。
+const (
+	firewallRule   = "RemoteSerial Agent (UDP)" // 几条规则同名，一起添加与删除
+	firewallPolicy = `SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy`
+)
+
+// FirewallOK 判断 Windows 防火墙会不会拦住连到本程序的连接：来自 tailnet 的，以及直连端口
+// （o.DirectPort 大于 0 时）。读不到时按不拦处理，不误报。
+func FirewallOK(o Options) bool {
+	if firewallOff() {
+		return true
+	}
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, firewallPolicy+`\FirewallRules`, registry.QUERY_VALUE)
+	if err != nil {
+		return true
+	}
+	defer k.Close()
+	names, err := k.ReadValueNames(0)
+	if err != nil {
+		return true
+	}
+	rules := make([]string, 0, len(names))
+	for _, n := range names {
+		if v, _, err := k.GetStringValue(n); err == nil {
+			rules = append(rules, v)
+		}
+	}
+	return firewallAllows(rules, o.ExePath, o.DirectPort)
+}
+
+// firewallOff 三种网络的防火墙都已关闭。
+func firewallOff() bool {
+	for _, p := range []string{"DomainProfile", "StandardProfile", "PublicProfile"} {
+		k, err := registry.OpenKey(registry.LOCAL_MACHINE, firewallPolicy+`\`+p, registry.QUERY_VALUE)
+		if err != nil {
+			return false
+		}
+		on, _, err := k.GetIntegerValue("EnableFirewall")
+		_ = k.Close()
+		if err != nil || on != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// firewallAllows 在规则里找放行本程序的。规则形如
+// v2.33|Action=Allow|Active=TRUE|Dir=In|Protocol=6|LPort=80|RA4=…|App=C:\…|Name=…|
+// 拒绝规则优先于放行规则：程序第一次监听时 Windows 会询问，选了取消就留下一条。
+func firewallAllows(rules []string, exe string, directPort int) bool {
+	tailnet, direct := false, directPort <= 0
+	for _, r := range rules {
+		var action, active, dir, proto, app, remote string
+		var ports []string
+		for f := range strings.SplitSeq(r, "|") {
+			k, v, _ := strings.Cut(f, "=")
+			switch k {
+			case "Action":
+				action = v
+			case "Active":
+				active = v
+			case "Dir":
+				dir = v
+			case "Protocol":
+				proto = v
+			case "LPort":
+				ports = append(ports, v)
+			case "RA4":
+				remote = v
+			case "App":
+				app = v
+			}
+		}
+		if active != "TRUE" || dir != "In" || (proto != "6" && proto != "") || !sameExe(app, exe) {
+			continue
+		}
+		if action == "Block" {
+			return false
+		}
+		if len(ports) == 0 && (remote == "" || strings.HasPrefix(remote, "100.64.0.0/")) {
+			tailnet = true
+		}
+		if remote == "" && (len(ports) == 0 || contains(ports, strconv.Itoa(directPort))) {
+			direct = true
+		}
+	}
+	return tailnet && direct
+}
+
+func contains(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}
+
+func sameExe(app, exe string) bool {
+	if app == "" {
+		return false
+	}
+	if v, err := registry.ExpandString(app); err == nil {
+		app = v
+	}
+	return strings.EqualFold(app, exe)
+}
+
+func firewallAdd(o Options) error {
+	_ = firewallRemove()
+	// 连同 Windows 询问时留下的一起删，否则拒绝规则会盖过下面放行的。没有时 netsh 报错，不管
+	_, _ = runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name=all", "dir=in", "program="+o.ExePath)
+	port := o.UDPPort
+	if port <= 0 {
+		port = 41641
+	}
+	rules := [][]string{
+		{"protocol=UDP", fmt.Sprintf("localport=%d", port)},
+		// 使用本机 Tailscale 时，管理界面与串口端口直接监听在它的地址上
+		{"protocol=TCP", "remoteip=100.64.0.0/10,fd7a:115c:a1e0::/48"},
+	}
+	if o.DirectPort > 0 {
+		rules = append(rules, []string{"protocol=TCP", fmt.Sprintf("localport=%d", o.DirectPort)})
+	}
+	for _, r := range rules {
+		args := append([]string{"advfirewall", "firewall", "add", "rule", "name=" + firewallRule, "dir=in", "action=allow",
+			"program=" + o.ExePath, "enable=yes", "profile=any"}, r...)
+		if out, err := runHidden("netsh", args...); err != nil {
+			return fmt.Errorf("netsh failed to add the rule: %s", strings.TrimSpace(decodeConsole(out)))
+		}
+	}
+	return nil
+}
+
+func firewallRemove() error {
+	out, err := runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name="+firewallRule)
+	if err != nil {
+		return fmt.Errorf("netsh failed to delete the rule: %s", strings.TrimSpace(decodeConsole(out)))
+	}
+	return nil
+}

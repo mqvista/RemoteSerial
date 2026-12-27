@@ -128,7 +128,7 @@ provide(menuKey, { narrow, open, show })
         <TreeLink :to="{ name: 'access' }" icon="key" :label="m('nav.access')" :badge="access?.pending.length" />
       </div>
       <div class="foot">
-        <RouterLink :to="{ name: 'settings' }">{{ m('nav.settings') }}</RouterLink>
+        <RouterLink :to="{ name: 'settings' }" :title="status?.firewallBlocks ? m('deploy.firewallBlocks') : undefined">{{ m('nav.settings') }}<span v-if="status?.firewallBlocks" class="badge">1</span></RouterLink>
         <RouterLink :to="{ name: 'logs' }">{{ m('nav.logs') }}</RouterLink>
         <RouterLink :to="{ name: 'about' }">{{ m('nav.about') }}</RouterLink>
         <button v-if="canLogout" type="button" @click="logout">{{ m('session.logout') }}</button>
@@ -210,6 +210,9 @@ main {
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
+}
+.foot .badge {
+  margin-left: 6px;
 }
 .foot > :hover {
   background: var(--hover);

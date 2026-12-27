@@ -97,27 +97,28 @@ func (s *Server) routes() {
 
 // StatusResponse 是 GET /api/status 与事件推送共用的总览结构。
 type StatusResponse struct {
-	Host          string           `json:"host"`
-	Version       string           `json:"version"`
-	Commit        string           `json:"commit"`
-	Mode          string           `json:"mode"`
-	Platform      string           `json:"platform"`                  // windows | darwin | linux | openwrt
-	PlatformVer   string           `json:"platformVersion,omitempty"` // OpenWrt 版本
-	UptimeSec     int64            `json:"uptimeSec"`
-	DataDir       string           `json:"dataDir"`
-	Listen        string           `json:"listen"`
-	Source        Source           `json:"source,omitempty"`
-	Identity      *tsnode.Identity `json:"identity,omitempty"`
-	AccessWarning bool             `json:"accessWarning"` // 白名单为空
-	Language      string           `json:"language"`      // 当前界面语言 en | zh-TW
-	LanguageAuto  bool             `json:"languageAuto"`  // 配置未指定，跟随系统
-	Tailscale     tsnode.Snapshot  `json:"tailscale"`
-	WebPort       int              `json:"webPort"`
-	Bridges       []bridge.Status  `json:"bridges"`
-	Update        UpdateSummary    `json:"update"`
-	Access        *AccessView      `json:"access,omitempty"` // 通道与接入；空表示不可用
-	Remotes       []remote.Status  `json:"remotes"`
-	VirtualSerial VirtualSerial    `json:"virtualSerial"`
+	Host           string           `json:"host"`
+	Version        string           `json:"version"`
+	Commit         string           `json:"commit"`
+	Mode           string           `json:"mode"`
+	Platform       string           `json:"platform"`                  // windows | darwin | linux | openwrt
+	PlatformVer    string           `json:"platformVersion,omitempty"` // OpenWrt 版本
+	UptimeSec      int64            `json:"uptimeSec"`
+	DataDir        string           `json:"dataDir"`
+	Listen         string           `json:"listen"`
+	Source         Source           `json:"source,omitempty"`
+	Identity       *tsnode.Identity `json:"identity,omitempty"`
+	AccessWarning  bool             `json:"accessWarning"` // 白名单为空
+	Language       string           `json:"language"`      // 当前界面语言 en | zh-TW
+	LanguageAuto   bool             `json:"languageAuto"`  // 配置未指定，跟随系统
+	Tailscale      tsnode.Snapshot  `json:"tailscale"`
+	WebPort        int              `json:"webPort"`
+	Bridges        []bridge.Status  `json:"bridges"`
+	Update         UpdateSummary    `json:"update"`
+	Access         *AccessView      `json:"access,omitempty"` // 通道与接入；空表示不可用
+	Remotes        []remote.Status  `json:"remotes"`
+	VirtualSerial  VirtualSerial    `json:"virtualSerial"`
+	FirewallBlocks bool             `json:"firewallBlocks"` // 防火墙会拦住已开放的连接
 }
 
 // VirtualSerial 是本机能不能提供虚拟串口。
@@ -162,6 +163,7 @@ func (s *Server) buildStatus(r *http.Request) StatusResponse {
 	if s.deps.Node != nil {
 		resp.Tailscale = s.deps.Node.Snapshot()
 	}
+	resp.FirewallBlocks = s.firewallBlocks(resp.Tailscale.Backend == "system" && resp.Tailscale.State == "Running")
 	if s.deps.Bridges != nil {
 		resp.Bridges = s.deps.Bridges.Status()
 	}

@@ -116,6 +116,7 @@
     "canceled": "已取消系統管理員授權",
     "components": "系統元件",
     "firewall": "防火牆規則",
+    "firewallBlocks": "Windows 防火牆會阻擋連入這台電腦的連線",
     "installService": "安裝系統服務",
     "interrupts": "rsagent 將重新啟動，使用中的連線會中斷。",
     "needsSession": "此操作需要使用者工作階段，請在該電腦執行「rsagent deploy {action}」",

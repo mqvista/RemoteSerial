@@ -102,6 +102,7 @@ export interface MessageParams {
   'deploy.canceled': undefined
   'deploy.components': undefined
   'deploy.firewall': undefined
+  'deploy.firewallBlocks': undefined
   'deploy.installService': undefined
   'deploy.interrupts': undefined
   'deploy.needsSession': { action: string | number }

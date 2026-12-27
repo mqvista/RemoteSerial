@@ -181,6 +181,7 @@ export interface Status {
   access?: AccessStatus // 不可用时没有
   remotes: RemoteStatus[]
   virtualSerial: { supported: boolean; installed: boolean }
+  firewallBlocks: boolean // 防火墙会拦住已开放的连接
 }
 
 export type Channel = 'tailscale' | 'tailcat' | 'direct'

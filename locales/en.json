@@ -116,6 +116,7 @@
     "canceled": "Administrator approval was declined",
     "components": "System components",
     "firewall": "Firewall rule",
+    "firewallBlocks": "Windows Firewall blocks connections to this computer",
     "installService": "Install the system service",
     "interrupts": "rsagent restarts and connections in use are interrupted.",
     "needsSession": "This needs a signed-in user; run “rsagent deploy {action}” on that computer",

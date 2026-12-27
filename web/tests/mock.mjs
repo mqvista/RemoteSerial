@@ -42,6 +42,7 @@ export const status = {
     sessions: [{ id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'serial', device: 'b4', relay: 'Sydney', since: ago(95) }],
   },
   virtualSerial: { supported: true, installed: true },
+  firewallBlocks: true,
   remotes: [
     {
       id: 'r1', name: 'Workshop 3', channel: 'tailcat', address: 'tc…GQEu', hasToken: false, enabled: true, state: 'online', since: ago(11520), rttMs: 4.2, path: { addr: '203.0.113.8:41641' },
@@ -80,19 +81,19 @@ const replies = {
   'console': { port: 7890, lan: false, listen: '127.0.0.1:7890', bind: '', webPort: 80, passwordSet: true, live: true },
   'proxy': { url: '', update: false, tailscale: false, backend: 'embedded', system: false, systemHooked: false, packageHttpOnly: false },
   'update/status': { current: '0.7.0', platform: 'windows-amd64', url: config.update.url, autoCheck: true, checking: false, lastCheck: ago(5000), available: true, latest: { version: '0.8.0', notes: 'Virtual serial ports\nRemote updates', size: 31457280, url: '', sha256: '' }, downloading: false, received: 0, total: 0 },
-  'deploy/status': { os: 'windows', platform: 'windows', elevated: false, exePath: 'C:\\Program Files\\RemoteSerial\\rsagent.exe', dataDir: status.dataDir, mode: 'service', hasShell: true, task: { supported: true, installed: true, runLevel: 'Highest' }, service: { supported: true, installed: true, running: true }, firewall: { supported: true, installed: true, udpPort: 41641 }, webview2: { supported: true, installed: true, version: '142.0.3595.80' }, usbip: { supported: true, installed: true, version: '0.9.8.1' }, autoLogon: { supported: true, enabled: false } },
+  'deploy/status': { os: 'windows', platform: 'windows', elevated: false, exePath: 'C:\\Program Files\\RemoteSerial\\rsagent.exe', dataDir: status.dataDir, mode: 'service', hasShell: true, task: { supported: true, installed: true, runLevel: 'Highest' }, service: { supported: true, installed: true, running: true }, firewall: { supported: true, installed: false, udpPort: 41641 }, webview2: { supported: true, installed: true, version: '142.0.3595.80' }, usbip: { supported: true, installed: true, version: '0.9.8.1' }, autoLogon: { supported: true, enabled: false } },
 }
 
 /** 登录前的样子：检查登录、二维码与空表格。 */
 const fresh = structuredClone(status)
-Object.assign(fresh, { bridges: [], remotes: [], update: { available: false } })
+Object.assign(fresh, { bridges: [], remotes: [], update: { available: false }, firewallBlocks: false })
 fresh.tailscale = { state: 'NeedsLogin', hostname: 'line-a', controlURL: '', hasState: false, since: ago(10), backend: 'embedded', authURL: 'https://login.tailscale.com/a/0123456789ab' }
 Object.assign(fresh.access, { channels: { tailcat: { enabled: false }, direct: { enabled: false, port: 7891 } }, tailcat: { state: 'off' }, direct: { state: 'off' }, pending: [], grants: [], sessions: [] })
 const freshReplies = { 'status': fresh, 'access': fresh.access, 'bridges': { bridges: [] }, 'captures': { files: [] }, 'logs': { entries: [] }, 'tailscale/routes': { advertised: [], approved: [] }, 'settings': { ...config, access: { allowedLogins: [] }, bridges: [] } }
 
 /** README 配图用：去掉专为检查布局而设的极端内容。 */
 const demo = structuredClone(status)
-Object.assign(demo, { bridges: demo.bridges.filter((b) => b.id !== 'b4'), update: { available: false } })
+Object.assign(demo, { bridges: demo.bridges.filter((b) => b.id !== 'b4'), update: { available: false }, firewallBlocks: false })
 Object.assign(demo.access, { pending: demo.access.pending.slice(0, 1), sessions: [] })
 const scenes = { full: { status }, fresh: freshReplies, demo: { 'status': demo, 'access': demo.access, 'bridges': { bridges: bridges.filter((b) => b.config.id !== 'b4') } } }
 
