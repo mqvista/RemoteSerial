@@ -9,11 +9,13 @@ import (
 	"rsagent/internal/netproxy"
 	"time"
 
+	"rsagent/internal/access"
 	"rsagent/internal/bridge"
 	"rsagent/internal/buildinfo"
 	"rsagent/internal/config"
 	"rsagent/internal/logging"
 	"rsagent/internal/platform"
+	"rsagent/internal/remote"
 	"rsagent/internal/tsnode"
 	"rsagent/internal/update"
 	"rsagent/internal/web"
@@ -131,6 +133,7 @@ func Run(ctx context.Context, o Options) error {
 	})
 	go upd.AutoCheckLoop(ctx)
 
+	var host *access.Host // 在开始监听之前赋值
 	srv = web.New(web.Deps{
 		Log:         lg.Logger,
 		Ring:        lg.Ring,
@@ -149,15 +152,30 @@ func Run(ctx context.Context, o Options) error {
 		Mode:        o.Mode,
 		Console:     con,
 		Proxy:       prx,
+		Link: func(c net.Conn, node string) {
+			if host == nil {
+				_ = c.Close()
+				return
+			}
+			host.ServeTailnet(c, node)
+		},
 	})
 	con.srv = srv
-	remote, err := newAccess(paths, lg.Logger.With("mod", "access"), srv, bridges, hub.Notify)
-	if err != nil {
+	if host, err = newAccess(paths, lg.Logger.With("mod", "access"), srv, bridges, hub.Notify); err != nil {
 		// 信任名单读不出来时不开放通道，其余功能照常
 		lg.Error("remote access unavailable", "err", err)
 	} else {
-		defer remote.Close()
-		remote.Apply(cfg.Snapshot().Channels)
+		defer host.Close()
+		host.Apply(cfg.Snapshot().Channels)
+	}
+	remotes, err := remote.New(remote.Options{
+		Dir: paths.RemoteDir, Log: lg.Logger.With("mod", "remote"), Name: hostName(),
+		DialTailnet: node.Dial, OnChange: hub.Notify,
+	})
+	if err != nil {
+		lg.Error("saved remote devices unavailable", "err", err)
+	} else {
+		defer remotes.Close()
 	}
 	go statusFileLoop(ctx, cfg, node, bridges, lg.Logger.Warn)
 	go devWatchLoop(ctx, lg.Logger.With("mod", "devwatch"))

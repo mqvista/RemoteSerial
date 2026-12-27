@@ -1,4 +1,5 @@
-// Package access 是被控端：在 Tailcat 与直连两个通道上接受连接，认证后把连接交给管理界面或串口。
+// Package access 是被控端：在 Tailcat 与直连两个通道上接受连接，认证后把连接交给管理界面、设备清单或串口。
+// Tailscale 上的控制端经管理端口而来，已由白名单认证，从 ServeTailnet 进入同一套登记与交付。
 //
 // 一条连接的经过：通道建立（WireGuard 或 TLS）→ 读 Hello → store.authorize 判断 → 登记为 session →
 // 再查一次信任 → 回 Reply → 交给目标。先登记再复查，吊销与正在进行的握手才不会错过彼此：吊销先改
@@ -37,7 +38,8 @@ type Options struct {
 	Log      *slog.Logger
 	Web      func(ctx context.Context, ln net.Listener) // 在 ln 上提供管理界面，阻塞到 ctx 取消
 	Serial   func(id string) (Device, bool)
-	OnActive func(bool) // 有没有通道开启了接入
+	Info     func() link.Info // 发给控制端的概况与设备清单
+	OnActive func(bool)       // 有没有通道开启了接入
 	OnChange func()
 }
 
@@ -178,6 +180,7 @@ func (h *Host) Close() {
 	h.stop(h.direct, link.ChannelDirect)
 	h.tailcat, h.direct = nil, nil
 	h.cancel()
+	h.closeSessions(func(*session) bool { return true })
 	_ = h.web.Close()
 	h.webWG.Wait()
 }

@@ -11,9 +11,9 @@ import (
 
 func testManager(t *testing.T, dev *fakeDevice, edit func(*config.Bridge)) *Manager {
 	t.Helper()
-	old := openSerial
-	openSerial = dev.openFn
-	t.Cleanup(func() { openSerial = old })
+	old := OpenSerial
+	OpenSerial = dev.openFn
+	t.Cleanup(func() { OpenSerial = old })
 	m := NewManager(slog.New(slog.NewTextHandler(io.Discard, nil)), nil, nil)
 	c := config.Bridge{ID: "b1", Port: "/dev/x", Mode: "raw", Baud: 9600, DataBits: 8, Parity: "N", StopBits: 1, ClientPolicy: "replace", TCPPort: 1, Enabled: true}
 	if edit != nil {

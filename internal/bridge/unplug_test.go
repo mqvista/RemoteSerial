@@ -78,9 +78,9 @@ func (d *fakeDevice) isOpen() bool {
 
 func startTestBridge(t *testing.T, cfg config.Bridge, dev *fakeDevice) (*Bridge, string) {
 	t.Helper()
-	old := openSerial
-	openSerial = dev.openFn
-	t.Cleanup(func() { openSerial = old })
+	old := OpenSerial
+	OpenSerial = dev.openFn
+	t.Cleanup(func() { OpenSerial = old })
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

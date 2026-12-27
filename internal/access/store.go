@@ -34,6 +34,7 @@ type Peer struct {
 	Channel string `json:"channel"`
 	peerKey string
 	open    bool // 凭「持有地址即可连接」进来的
+	tailnet bool // 由 tailnet 白名单认证，不在信任名单中
 }
 
 // Entry 是信任名单中的一条：一个 Tailcat 公钥，或一个令牌。
@@ -173,6 +174,9 @@ func (s *store) trusted(p Peer, open bool) bool {
 	defer s.mu.Unlock()
 	if s.now().Before(s.cooldown[p.ID]) {
 		return false
+	}
+	if p.tailnet {
+		return true
 	}
 	if p.peerKey != "" && s.findLocked(func(e *Entry) bool { return e.PeerKey == p.peerKey && e.Blocked }) != nil {
 		return false

@@ -34,9 +34,9 @@ func TestResolvePortPrefersFree(t *testing.T) {
 
 func TestHolderOf(t *testing.T) {
 	dev := &fakeDevice{present: true}
-	old := openSerial
-	openSerial = dev.openFn
-	defer func() { openSerial = old }()
+	old := OpenSerial
+	OpenSerial = dev.openFn
+	defer func() { OpenSerial = old }()
 	m := NewManager(slog.New(slog.NewTextHandler(io.Discard, nil)), nil, nil)
 	b1 := config.Bridge{ID: "b1", Name: "Node01", Port: "/dev/x", Mode: "raw", Baud: 9600, DataBits: 8, Parity: "N", StopBits: 1, ClientPolicy: "replace", TCPPort: 1, Enabled: true}
 	m.Apply([]config.Bridge{b1})

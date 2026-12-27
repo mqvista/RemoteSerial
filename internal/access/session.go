@@ -100,11 +100,29 @@ func (h *Host) handle(ctx context.Context, c net.Conn, channel, peerKey, source 
 		h.o.OnChange()
 		return
 	}
+	h.admit(c, peer, hello)
+}
+
+// ServeTailnet 接管一条来自 tailnet、已由管理端口按白名单认证的连接，node 是对端的节点名。
+// 返回时连接已关闭或已由目标接管。
+func (h *Host) ServeTailnet(c net.Conn, node string) {
+	defer context.AfterFunc(h.ctx, func() { _ = c.Close() })()
+	_ = c.SetDeadline(time.Now().Add(link.HandshakeTimeout))
+	var hello link.Hello
+	if err := link.ReadFrame(c, &hello); err != nil {
+		_ = c.Close()
+		return
+	}
+	h.admit(c, Peer{ID: "ts:" + node, Name: node, Channel: link.ChannelTailscale, tailnet: true}, hello)
+}
+
+// admit 登记一条已通过认证的连接，复查信任后交给目标。
+func (h *Host) admit(c net.Conn, peer Peer, hello link.Hello) {
 	s := &session{Conn: c, h: h, peer: peer, target: hello.Target, device: hello.ID, since: time.Now()}
 	h.mu.Lock()
 	h.sessions[s] = struct{}{}
 	h.mu.Unlock()
-	if !h.store.trusted(peer, h.open.Load()) {
+	if h.ctx.Err() != nil || !h.store.trusted(peer, h.open.Load()) {
 		refuse(s, link.CodeRejected)
 		return
 	}
@@ -138,6 +156,14 @@ func (h *Host) deliver(s *session, hello link.Hello) link.Code {
 		}
 		if accept(s) && !h.web.push(s) {
 			_ = s.Close()
+		}
+		return ""
+	case link.TargetWatch:
+		if h.o.Info == nil {
+			return link.CodeUnsupported
+		}
+		if accept(s) {
+			go link.ServeWatch(s, h.o.Info)
 		}
 		return ""
 	case link.TargetSerial:

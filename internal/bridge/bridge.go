@@ -85,8 +85,8 @@ const (
 	subscriberBuffer    = 256
 )
 
-// openSerial 打开串口；测试时替换。
-var openSerial = serial.Open
+// OpenSerial 打开串口；测试时替换。
+var OpenSerial = serial.Open
 
 // Bridge 是一个串口到 TCP 的桥接实例。
 type Bridge struct {
@@ -535,7 +535,7 @@ func (b *Bridge) openPort() error {
 		return err
 	}
 	sm.InitialStatusBits = &serial.ModemOutputBits{DTR: dtr, RTS: rts}
-	p, err := openSerial(name, sm)
+	p, err := OpenSerial(name, sm)
 	if err != nil {
 		return err
 	}

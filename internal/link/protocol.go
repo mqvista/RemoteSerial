@@ -3,8 +3,10 @@
 // 连接建立后（Tailcat 隧道内的 TCP 流，或直连的 TLS 连接），控制端先发一帧 Hello，被控端认证后回一帧
 // Reply；通过后连接上只剩目标的原始数据，不再有任何封装。帧为 4 字节魔数、2 字节大端长度与 JSON。
 //
-// 目标是管理界面（web，HTTP）或一个设备，设备写作种类加编号（R-010）；现在的种类只有 serial，以后加 USB 不改协议。要访问多个目标就开多条连接，
-// 不在一条连接里复用。
+// 目标是管理界面（web，HTTP）、设备清单（watch），或一个设备，设备写作种类加编号（R-010）；现在的种类只有
+// serial，以后加 USB 不改协议。要访问多个目标就开多条连接，不在一条连接里复用。
+//
+// Tailscale 上的控制端用同一套协议，连接由管理端口的 HTTP 升级而来，对端身份由 tailnet 认定（upgrade.go）。
 package link
 
 import (
@@ -26,6 +28,7 @@ const HandshakeTimeout = 10 * time.Second
 // 目标。
 const (
 	TargetWeb    = "web"
+	TargetWatch  = "watch"  // 设备清单与变化，也用来判断远端是否在线（watch.go）
 	TargetSerial = "serial" // 串口，编号为桥接 id
 )
 
@@ -92,12 +95,14 @@ const maxFrame = 4 << 10
 var errBadFrame = errors.New("link: not a RemoteSerial peer")
 
 // WriteFrame 写出一帧。
-func WriteFrame(w io.Writer, v any) error {
+func WriteFrame(w io.Writer, v any) error { return writeFrame(w, v, maxFrame) }
+
+func writeFrame(w io.Writer, v any, limit int) error {
 	body, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	if len(body) > maxFrame {
+	if len(body) > limit {
 		return fmt.Errorf("link: frame too large (%d bytes)", len(body))
 	}
 	buf := make([]byte, 0, 6+len(body))
@@ -108,13 +113,15 @@ func WriteFrame(w io.Writer, v any) error {
 }
 
 // ReadFrame 读入一帧，不会多读帧之后的数据。
-func ReadFrame(r io.Reader, v any) error {
+func ReadFrame(r io.Reader, v any) error { return readFrame(r, v, maxFrame) }
+
+func readFrame(r io.Reader, v any, limit int) error {
 	var head [6]byte
 	if _, err := io.ReadFull(r, head[:]); err != nil {
 		return err
 	}
 	n := int(binary.BigEndian.Uint16(head[4:]))
-	if [4]byte(head[:4]) != magic || n > maxFrame {
+	if [4]byte(head[:4]) != magic || n > limit {
 		return errBadFrame
 	}
 	body := make([]byte, n)

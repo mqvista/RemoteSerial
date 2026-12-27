@@ -32,6 +32,36 @@ func AccessTokenNameRequired() Msg {
 	return Msg{Code: "access.tokenNameRequired"}
 }
 
+// AddressBadDirect: Invalid direct address
+func AddressBadDirect() Msg {
+	return Msg{Code: "address.badDirect"}
+}
+
+// AddressBadHostPort: Invalid host or port: {value}
+func AddressBadHostPort(value any) Msg {
+	return Msg{Code: "address.badHostPort", Args: map[string]any{"value": value}}
+}
+
+// AddressBadTailcat: Invalid Tailcat address
+func AddressBadTailcat() Msg {
+	return Msg{Code: "address.badTailcat"}
+}
+
+// AddressEmpty: Enter an address
+func AddressEmpty() Msg {
+	return Msg{Code: "address.empty"}
+}
+
+// AddressNoFingerprint: The direct address has no complete certificate fingerprint
+func AddressNoFingerprint() Msg {
+	return Msg{Code: "address.noFingerprint"}
+}
+
+// AddressUnknown: Unrecognized address
+func AddressUnknown() Msg {
+	return Msg{Code: "address.unknown"}
+}
+
 // ChannelError: Error
 func ChannelError() Msg {
 	return Msg{Code: "channel.error"}
@@ -100,4 +130,64 @@ func LinkTokenRequired() Msg {
 // LinkUnsupported: The remote device does not support this; update it
 func LinkUnsupported() Msg {
 	return Msg{Code: "link.UNSUPPORTED"}
+}
+
+// RemoteBadForward: This device cannot be opened on a local port
+func RemoteBadForward() Msg {
+	return Msg{Code: "remote.badForward"}
+}
+
+// RemoteExists: This remote device is already in the list
+func RemoteExists() Msg {
+	return Msg{Code: "remote.exists"}
+}
+
+// RemoteFingerprintMismatch: The certificate does not match the saved fingerprint
+func RemoteFingerprintMismatch() Msg {
+	return Msg{Code: "remote.fingerprintMismatch"}
+}
+
+// RemoteNoFreePort: No free local port
+func RemoteNoFreePort() Msg {
+	return Msg{Code: "remote.noFreePort"}
+}
+
+// RemoteNotFound: This remote device is no longer in the list
+func RemoteNotFound() Msg {
+	return Msg{Code: "remote.notFound"}
+}
+
+// RemoteNotOnline: The remote device is not connected
+func RemoteNotOnline() Msg {
+	return Msg{Code: "remote.notOnline"}
+}
+
+// RemotePortInUse: Local port {port} is in use by another program
+func RemotePortInUse(port any) Msg {
+	return Msg{Code: "remote.portInUse", Args: map[string]any{"port": port}}
+}
+
+// RemotePortTaken: Local port {port} is already assigned to another device
+func RemotePortTaken(port any) Msg {
+	return Msg{Code: "remote.portTaken", Args: map[string]any{"port": port}}
+}
+
+// RemoteTailnetDenied: This node is not on the allowlist of the remote device
+func RemoteTailnetDenied() Msg {
+	return Msg{Code: "remote.tailnetDenied"}
+}
+
+// RemoteTailscaleOffline: Tailscale is not connected on this computer
+func RemoteTailscaleOffline() Msg {
+	return Msg{Code: "remote.tailscaleOffline"}
+}
+
+// RemoteUnreachable: Cannot reach the remote device
+func RemoteUnreachable() Msg {
+	return Msg{Code: "remote.unreachable"}
+}
+
+// RemoteUnsupported: The remote device does not support remote connections; update it
+func RemoteUnsupported() Msg {
+	return Msg{Code: "remote.unsupported"}
 }

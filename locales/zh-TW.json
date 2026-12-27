@@ -7,6 +7,14 @@
     "pendingExpired": "連線請求已失效",
     "tokenNameRequired": "請輸入權杖名稱"
   },
+  "address": {
+    "badDirect": "直連位址無效",
+    "badHostPort": "主機或連接埠無效：{value}",
+    "badTailcat": "Tailcat 位址無效",
+    "empty": "請輸入位址",
+    "noFingerprint": "直連位址缺少完整的憑證指紋",
+    "unknown": "無法識別的位址"
+  },
   "channel": {
     "error": "錯誤",
     "off": "未開啟",
@@ -24,5 +32,19 @@
     "TOKEN_INVALID": "權杖無效或已撤銷",
     "TOKEN_REQUIRED": "遠端要求提供權杖",
     "UNSUPPORTED": "遠端不支援此功能，請更新遠端程式"
+  },
+  "remote": {
+    "badForward": "此裝置無法使用本機連接埠",
+    "exists": "清單中已有此遠端",
+    "fingerprintMismatch": "憑證與已儲存的指紋不符",
+    "noFreePort": "沒有可用的本機連接埠",
+    "notFound": "清單中已沒有此遠端",
+    "notOnline": "尚未連上遠端",
+    "portInUse": "本機連接埠 {port} 正由其他程式使用",
+    "portTaken": "本機連接埠 {port} 已指定給其他裝置",
+    "tailnetDenied": "此節點不在遠端的允許清單中",
+    "tailscaleOffline": "本機的 Tailscale 尚未連線",
+    "unreachable": "無法連上遠端",
+    "unsupported": "遠端不支援從其他電腦連入，請更新遠端程式"
   }
 }

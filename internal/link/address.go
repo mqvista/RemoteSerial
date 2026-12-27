@@ -9,7 +9,7 @@ import (
 
 	"github.com/tailscale/tailcat"
 
-	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 )
 
 // 通道。
@@ -38,7 +38,7 @@ func ParseAddress(s string) (Address, error) {
 	s = strings.TrimSpace(s)
 	switch {
 	case s == "":
-		return Address{}, i18n.New("地址不能为空")
+		return Address{}, msg.AddressEmpty()
 	case strings.HasPrefix(s, "direct://"):
 		return parseDirect(s)
 	case strings.HasPrefix(s, "ts://"):
@@ -49,17 +49,17 @@ func ParseAddress(s string) (Address, error) {
 		return Address{Channel: ChannelTailscale, Host: host, Port: port}, nil
 	case strings.HasPrefix(s, "tc"):
 		if _, err := tailcat.ParseAddr(tailcat.Addr(s)); err != nil {
-			return Address{}, i18n.Errorf("Tailcat 地址无效: %w", err)
+			return Address{}, msg.AddressBadTailcat().With(err)
 		}
 		return Address{Channel: ChannelTailcat, Tailcat: s}, nil
 	}
-	return Address{}, i18n.New("无法识别的地址：应以 tc、direct:// 或 ts:// 开头")
+	return Address{}, msg.AddressUnknown()
 }
 
 func parseDirect(s string) (Address, error) {
 	u, err := url.Parse(s)
 	if err != nil {
-		return Address{}, i18n.Errorf("直连地址无效: %w", err)
+		return Address{}, msg.AddressBadDirect().With(err)
 	}
 	host, port, err := splitHostPort(u.Host, DefaultPort)
 	if err != nil {
@@ -67,7 +67,7 @@ func parseDirect(s string) (Address, error) {
 	}
 	fp := NormalizeFingerprint(u.Query().Get("fp"))
 	if fp == "" {
-		return Address{}, i18n.New("直连地址缺少完整的证书指纹（fp=，64 位十六进制）")
+		return Address{}, msg.AddressNoFingerprint()
 	}
 	return Address{Channel: ChannelDirect, Host: host, Port: port, Fingerprint: fp, Token: strings.TrimSpace(u.Query().Get("token"))}, nil
 }
@@ -79,7 +79,7 @@ func splitHostPort(s string, def int) (string, int, error) {
 	}
 	port, perr := strconv.Atoi(ps)
 	if host == "" || strings.ContainsAny(host, "/ ?#@") || perr != nil || port < 1 || port > 65535 {
-		return "", 0, i18n.Errorf("主机或端口无效: %q", s)
+		return "", 0, msg.AddressBadHostPort(s)
 	}
 	return host, port, nil
 }

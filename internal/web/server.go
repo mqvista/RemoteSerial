@@ -66,6 +66,8 @@ type Deps struct {
 	Mode        string // standalone | service | shell
 	// Console 在运行中切换本机管理界面的端口与局域网访问；空表示不支持（需重启生效）。
 	Console ConsoleControl
+	// Link 接管 tailnet 中另一台 rsagent 的连接，node 是它的节点名；空表示不支持。
+	Link func(c net.Conn, node string)
 	// Proxy 套用前置代理设置；空表示只保存、重启后生效。
 	Proxy ProxyControl
 }

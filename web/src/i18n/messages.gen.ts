@@ -6,6 +6,12 @@ export interface MessageParams {
   'access.notConnected': undefined
   'access.pendingExpired': undefined
   'access.tokenNameRequired': undefined
+  'address.badDirect': undefined
+  'address.badHostPort': { value: string | number }
+  'address.badTailcat': undefined
+  'address.empty': undefined
+  'address.noFingerprint': undefined
+  'address.unknown': undefined
   'channel.error': undefined
   'channel.off': undefined
   'channel.online': undefined
@@ -20,4 +26,16 @@ export interface MessageParams {
   'link.TOKEN_INVALID': undefined
   'link.TOKEN_REQUIRED': undefined
   'link.UNSUPPORTED': undefined
+  'remote.badForward': undefined
+  'remote.exists': undefined
+  'remote.fingerprintMismatch': undefined
+  'remote.noFreePort': undefined
+  'remote.notFound': undefined
+  'remote.notOnline': undefined
+  'remote.portInUse': { port: string | number }
+  'remote.portTaken': { port: string | number }
+  'remote.tailnetDenied': undefined
+  'remote.tailscaleOffline': undefined
+  'remote.unreachable': undefined
+  'remote.unsupported': undefined
 }

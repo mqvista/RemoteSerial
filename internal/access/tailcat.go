@@ -5,12 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/tailscale/tailcat"
-	"tailscale.com/envknob"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
 
@@ -90,7 +88,7 @@ func (h *Host) setTailcat(st TailcatStatus, srv *tailcat.Server, addr string) {
 // runTailcat 保持隧道运行到 ctx 取消；没有网络等失败时逐步拉长间隔重试。
 func (h *Host) runTailcat(ctx context.Context, mapURL string) {
 	defer h.setTailcat(TailcatStatus{State: StateOff}, nil, "")
-	shortenKeepAlive()
+	link.ShortenKeepAlive()
 	wait := tailcatRetryMin
 	for ctx.Err() == nil {
 		h.setTailcat(TailcatStatus{State: StateStarting}, nil, "")
@@ -193,14 +191,4 @@ func tailcatPaths(srv *tailcat.Server) map[string]peerPath {
 		}
 	}
 	return out
-}
-
-// shortenKeepAlive 把隧道内 TCP 的保活从默认的两小时缩短到 30 秒。隧道里的连接不能逐条设置保活，
-// 只有这个进程级开关；不缩短的话，断网的控制端会一直占着串口。用户自己设过环境变量时不改。
-func shortenKeepAlive() {
-	for name, v := range map[string]string{"TS_NETSTACK_KEEPALIVE_IDLE": "30s", "TS_NETSTACK_KEEPALIVE_INTERVAL": "10s"} {
-		if os.Getenv(name) == "" {
-			envknob.Setenv(name, v)
-		}
-	}
 }

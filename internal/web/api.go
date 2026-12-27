@@ -11,6 +11,7 @@ import (
 
 	"rsagent/internal/bridge"
 	"rsagent/internal/buildinfo"
+	"rsagent/internal/link"
 	"rsagent/internal/logging"
 	"rsagent/internal/platform"
 	"rsagent/internal/tsnode"
@@ -75,6 +76,7 @@ func (s *Server) routes() {
 	api.HandleFunc("GET /api/console", s.handleConsoleGet)
 	api.HandleFunc("PUT /api/console", s.handleConsolePut)
 
+	api.HandleFunc("GET "+link.UpgradePath, s.handleLink)
 	api.HandleFunc("GET /ws/events", s.handleEvents)
 	api.HandleFunc("GET /ws/term/{id}", s.handleTerminal)
 

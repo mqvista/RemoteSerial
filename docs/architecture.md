@@ -4,19 +4,19 @@
 
 ## 这是什么
 
-rsagent 是单文件程序，把一台电脑或路由器上的串口送到异地使用。同一个程序既是**被控端**（串口所在的一侧），也可以是**控制端**◇（连接远端、在本机给出端口的一侧）。
+rsagent 是单文件程序，把一台电脑或路由器上的串口送到异地使用。同一个程序既是**被控端**（串口所在的一侧），也可以是**控制端**（连接远端、在本机给出端口的一侧）。
 
 ```mermaid
 flowchart LR
   subgraph client[使用串口的一侧]
     tool[pyserial / esptool / 串口工具]
     browser[浏览器]
-    ctl["rsagent 控制端 ◇<br/>本机端口"]
+    ctl["rsagent 控制端<br/>本机端口"]
   end
   subgraph net[通道]
     ts[Tailscale<br/>内置节点或本机已装的]
-    tc["Tailcat ◇<br/>免账号，打洞或中继"]
-    di["直连 TLS ◇<br/>局域网或端口映射"]
+    tc["Tailcat<br/>免账号，打洞或中继"]
+    di["直连 TLS<br/>局域网或端口映射"]
   end
   subgraph host[rsagent 被控端]
     gate[身份与授权]
@@ -38,7 +38,7 @@ flowchart LR
 
 三者互相独立（R-010）：任何设备可以用它支持的任一方式、经任一可用的通道使用。
 
-| 设备 | 网络端口 | 本机端口 ◇ | 虚拟串口 ◇ | 虚拟 USB |
+| 设备 | 网络端口 | 本机端口 | 虚拟串口 ◇ | 虚拟 USB |
 |---|---|---|---|---|
 | 串口 | 裸 TCP、RFC2217 | ✓ | ✓ | — |
 | 局域网段 | 子网路由（只走 Tailscale） | — | — | — |
@@ -50,11 +50,11 @@ flowchart LR
 
 | 通道 | 适合 | 对端是谁由什么认定 | 控制端需要 rsagent 吗 |
 |---|---|---|---|
-| Tailscale | 长期固定站点、已有 tailnet | WhoIs | 不需要，任何 tailnet 设备直接用端口 |
-| Tailcat ◇ | 临时接入、没有账号 | WireGuard 公钥 | 需要 |
-| 直连 ◇ | 无外网的局域网、已有端口映射 | 专属令牌，加证书指纹固定 | 需要 |
+| Tailscale | 长期固定站点、已有 tailnet | WhoIs 与白名单 | 不需要，任何 tailnet 设备直接用端口；装了的可以用本机端口 |
+| Tailcat | 临时接入、没有账号 | WireGuard 公钥 | 需要 |
+| 直连 | 无外网的局域网、已有端口映射 | 专属令牌，加证书指纹固定 | 需要 |
 
-各通道独立开关，可以同时开启。Tailscale 有两种后端：程序内置的节点，或本机已安装的 Tailscale（R-002）。
+各通道独立开关，可以同时开启。通道与控制端目前只能改配置文件或由代码使用，界面与命令行 ◇。Tailscale 有两种后端：程序内置的节点，或本机已安装的 Tailscale（R-002）。
 
 ## 组成
 
@@ -74,11 +74,11 @@ flowchart LR
 | `internal/rfc2217` | RFC2217 服务端 |
 | `internal/tsnode` | Tailscale 节点：内置 tsnet，或经 LocalAPI 使用本机的 tailscaled |
 | `internal/systs` | 本机 Tailscale 的检测；OpenWrt 上的安装、启动与防火墙 |
-| `internal/link` | Tailcat 与直连共用的握手协议、远端地址的写法 |
+| `internal/link` | 三个通道共用的握手协议、设备清单的推送、远端地址的写法 |
 | `internal/secret` | 密钥与令牌的加密保存 |
 | `internal/access` | 被控端：Tailcat 与直连的监听、信任名单、待批准、令牌、当前接入 |
 | `internal/fsutil` | 小文件的原子保存 |
-| `internal/remote` ◇ | 控制端：已保存的远端、拨号、重连、本机转发端口 |
+| `internal/remote` | 控制端：已保存的远端、拨号、重连、本机端口 |
 | `internal/web` | HTTP API、来源识别与登录、事件推送、网页终端、嵌入的前端 |
 | `internal/config` | 配置文件与数据目录布局 |
 | `internal/deploy` | 开机启动、系统服务、防火墙、WebView2、提权子进程 |
@@ -102,7 +102,7 @@ flowchart LR
 |---|---|
 | 配置（不含任何密钥） | `config.json` |
 | 内置 Tailscale 节点的状态，含私钥 | `tsstate/` |
-| Tailcat 密钥、直连证书、信任名单；已保存的远端 ◇ | `remote/`，经 `internal/secret` 保存 |
+| Tailcat 密钥、直连证书、信任名单；控制端的身份与已保存的远端 | `remote/`，经 `internal/secret` 保存 |
 | 日志与串口录制 | `logs/`（OpenWrt 在内存盘 `/tmp/rsagent/logs`） |
 | 下载的更新 | `update/` |
 

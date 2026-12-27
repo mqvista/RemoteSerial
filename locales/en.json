@@ -7,6 +7,14 @@
     "pendingExpired": "The request has expired",
     "tokenNameRequired": "Enter a name for the token"
   },
+  "address": {
+    "badDirect": "Invalid direct address",
+    "badHostPort": "Invalid host or port: {value}",
+    "badTailcat": "Invalid Tailcat address",
+    "empty": "Enter an address",
+    "noFingerprint": "The direct address has no complete certificate fingerprint",
+    "unknown": "Unrecognized address"
+  },
   "channel": {
     "error": "Error",
     "off": "Off",
@@ -24,5 +32,19 @@
     "TOKEN_INVALID": "The token is invalid or has been revoked",
     "TOKEN_REQUIRED": "The remote device requires a token",
     "UNSUPPORTED": "The remote device does not support this; update it"
+  },
+  "remote": {
+    "badForward": "This device cannot be opened on a local port",
+    "exists": "This remote device is already in the list",
+    "fingerprintMismatch": "The certificate does not match the saved fingerprint",
+    "noFreePort": "No free local port",
+    "notFound": "This remote device is no longer in the list",
+    "notOnline": "The remote device is not connected",
+    "portInUse": "Local port {port} is in use by another program",
+    "portTaken": "Local port {port} is already assigned to another device",
+    "tailnetDenied": "This node is not on the allowlist of the remote device",
+    "tailscaleOffline": "Tailscale is not connected on this computer",
+    "unreachable": "Cannot reach the remote device",
+    "unsupported": "The remote device does not support remote connections; update it"
   }
 }
