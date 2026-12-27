@@ -1,15 +1,19 @@
 package main
 
 import (
+	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"runtime"
 	"strings"
 	"syscall"
+	"text/tabwriter"
 
 	"github.com/spf13/cobra"
 
@@ -58,6 +62,7 @@ Environment:
 	root.AddCommand(
 		c.uiCmd(), c.runCmd(), c.quitCmd(),
 		c.serviceCmd(), c.deployCmd(), c.updateCmd(),
+		c.channelCmd(), c.accessCmd(), c.remoteCmd(),
 		c.provisionCmd(), c.tailscaleCmd(), c.screenCmd(), c.ctlCmd(),
 		&cobra.Command{
 			Use: "version", Short: "Print the version", Args: cobra.NoArgs,
@@ -84,7 +89,12 @@ func execute(root *cobra.Command, args []string) int {
 	case errors.Is(err, errNoCommand):
 		return 2
 	}
-	fmt.Fprintln(os.Stderr, "error:", err)
+	text := err.Error()
+	var api *apiError
+	if errors.As(err, &api) {
+		text = api.english()
+	}
+	fmt.Fprintln(os.Stderr, "error:", text)
 	return 1
 }
 
@@ -109,6 +119,31 @@ func group(cmd *cobra.Command, sub ...*cobra.Command) *cobra.Command {
 
 func signalContext() (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+}
+
+// table 打印对齐的表格；空的单元格显示为 -。
+func table(header string, rows [][]string) error {
+	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(w, strings.ReplaceAll(header, " ", "\t"))
+	for _, r := range rows {
+		for i := range r {
+			r[i] = cmp.Or(r[i], "-")
+		}
+		fmt.Fprintln(w, strings.Join(r, "\t"))
+	}
+	return w.Flush()
+}
+
+// ask 从标准输入读一行秘密或地址；在终端中先显示提示。空行返回空串。
+func ask(in *bufio.Reader, prompt string) (string, error) {
+	if st, err := os.Stdin.Stat(); err == nil && st.Mode()&os.ModeCharDevice != 0 {
+		fmt.Fprint(os.Stderr, prompt+": ")
+	}
+	line, err := in.ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+	return strings.TrimSpace(line), nil
 }
 
 func printJSON(v any) error {

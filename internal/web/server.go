@@ -14,9 +14,11 @@ import (
 	"sync"
 	"time"
 
+	"rsagent/internal/access"
 	"rsagent/internal/bridge"
 	"rsagent/internal/config"
 	"rsagent/internal/logging"
+	"rsagent/internal/remote"
 	"rsagent/internal/tsnode"
 	"rsagent/internal/update"
 )
@@ -66,8 +68,6 @@ type Deps struct {
 	Mode        string // standalone | service | shell
 	// Console 在运行中切换本机管理界面的端口与局域网访问；空表示不支持（需重启生效）。
 	Console ConsoleControl
-	// Link 接管 tailnet 中另一台 rsagent 的连接，node 是它的节点名；空表示不支持。
-	Link func(c net.Conn, node string)
 	// Proxy 套用前置代理设置；空表示只保存、重启后生效。
 	Proxy ProxyControl
 }
@@ -87,6 +87,10 @@ type Server struct {
 	sysJob *sysJob // 最近一次系统 tailscale 操作
 
 	sess *sessions
+
+	access     *access.Host
+	channelsMu sync.Mutex
+	remotes    *remote.Manager
 }
 
 // New 构造 Server 并注册路由。
@@ -129,6 +133,12 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener, src Source) error {
 		Handler:           s.Handler(src),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
+		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
+			if p, ok := access.PeerOf(c); ok {
+				return context.WithValue(ctx, peerKey, p)
+			}
+			return ctx
+		},
 		ConnState: func(c net.Conn, st http.ConnState) {
 			if st == http.StateNew && s.deps.Log != nil {
 				s.deps.Log.Debug(i18n.T("HTTP 新连接"), "source", src, "remote", c.RemoteAddr().String())

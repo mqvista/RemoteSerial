@@ -10,6 +10,7 @@ import (
 
 	"rsagent/internal/config"
 	"rsagent/internal/i18n"
+	"rsagent/internal/link"
 	"rsagent/internal/systs"
 )
 
@@ -128,7 +129,7 @@ func (s *Server) handleTailscaleLoginInteractive(w http.ResponseWriter, r *http.
 
 // PUT /api/tailscale/backend {"backend":"system"|"embedded"}：切换网络后端并保存。
 func (s *Server) handleTailscaleBackend(w http.ResponseWriter, r *http.Request) {
-	if SourceOf(r) == SourceTailnet {
+	if channelOf(r) == link.ChannelTailscale {
 		writeError(w, http.StatusForbidden, i18n.T("从 tailnet 侧切换网络后端会切断你自己的连接，请在远端本机操作"))
 		return
 	}

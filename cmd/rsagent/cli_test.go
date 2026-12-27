@@ -8,6 +8,9 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"rsagent/internal/link"
+	"rsagent/internal/remote"
 )
 
 // run 执行一条命令，返回退出码与标准输出。
@@ -64,6 +67,11 @@ func TestCommandsUsedElsewhere(t *testing.T) {
 		"ctl tailscale-authkey --tags tag:a",
 		"ctl screen remove",
 		"ctl proxy --set",
+		"channel enable tailcat --open=false --derp-map https://a",
+		"channel enable direct --bind 10.0.0.1 --port 7891",
+		"channel disable direct",
+		"access approve x",
+		"remote open site plc --raw --port 7000",
 	} {
 		cmd, rest, err := newRoot().Find(strings.Fields(line))
 		if err == nil {
@@ -111,5 +119,22 @@ func TestCtlCallsTheAPI(t *testing.T) {
 	code, out := run(t, "ctl", "bridge", "b1", "stop", "--listen", srv.Listener.Addr().String())
 	if code != 0 || got != "POST /api/bridges/b1/stop" || out != "{\"ok\":true}\n" {
 		t.Fatalf("code %d, request %q, output %q", code, got, out)
+	}
+}
+
+func TestFindForward(t *testing.T) {
+	r := remote.Status{
+		Info: &link.Info{Devices: []link.Device{
+			{Kind: link.TargetSerial, ID: "b1", Name: "PLC"},
+			{Kind: link.TargetSerial, ID: "b2", Name: "meter"},
+			{Kind: link.TargetSerial, ID: "b3", Name: "meter"},
+		}},
+		Forwards: []remote.ForwardStatus{{Forward: remote.Forward{Target: link.TargetSerial, Device: "old", Name: "gone", Port: 7901}}},
+	}
+	for ref, want := range map[string]string{"b1": "b1", "plc": "b1", "b3": "b3", "gone": "old", "meter": "", "none": ""} {
+		f, err := findForward(r, ref)
+		if f.Device != want || (err == nil) != (want != "") {
+			t.Errorf("%s: %q, %v", ref, f.Device, err)
+		}
 	}
 }

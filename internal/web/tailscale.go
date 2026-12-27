@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"rsagent/internal/config"
 	"rsagent/internal/i18n"
+	"rsagent/internal/link"
 	"strings"
 	"time"
 )
@@ -100,7 +101,7 @@ func (s *Server) handleTailscaleStart(w http.ResponseWriter, r *http.Request) {
 
 // POST /api/tailscale/stop：停止但保留登录状态。
 func (s *Server) handleTailscaleStop(w http.ResponseWriter, r *http.Request) {
-	if SourceOf(r) == SourceTailnet {
+	if channelOf(r) == link.ChannelTailscale {
 		writeError(w, http.StatusForbidden, i18n.T("从 tailnet 侧停止节点会切断你自己的连接，请在远端本机操作"))
 		return
 	}
@@ -113,7 +114,7 @@ func (s *Server) handleTailscaleStop(w http.ResponseWriter, r *http.Request) {
 
 // POST /api/tailscale/logout：退出并清除状态。
 func (s *Server) handleTailscaleLogout(w http.ResponseWriter, r *http.Request) {
-	if SourceOf(r) == SourceTailnet {
+	if channelOf(r) == link.ChannelTailscale {
 		writeError(w, http.StatusForbidden, i18n.T("从 tailnet 侧退出登录会切断你自己的连接，请在远端本机操作"))
 		return
 	}
@@ -218,8 +219,11 @@ func requesterLabel(r *http.Request) string {
 	if id := IdentityOf(r); id != nil {
 		return id.LoginName + "@" + id.Node
 	}
-	if SourceOf(r) == SourceLAN {
+	switch SourceOf(r) {
+	case SourceLAN:
 		return "lan:" + remoteIP(r).String()
+	case SourceRemote:
+		return remoteLabel(peerOf(r))
 	}
 	return "local"
 }

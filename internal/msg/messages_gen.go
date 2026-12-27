@@ -12,6 +12,11 @@ func AccessChannelNotOnline() Msg {
 	return Msg{Code: "access.channelNotOnline"}
 }
 
+// AccessCutsSelf: This would cut off your own connection
+func AccessCutsSelf() Msg {
+	return Msg{Code: "access.cutsSelf"}
+}
+
 // AccessGrantNotFound: This authorization no longer exists
 func AccessGrantNotFound() Msg {
 	return Msg{Code: "access.grantNotFound"}
@@ -30,6 +35,11 @@ func AccessPendingExpired() Msg {
 // AccessTokenNameRequired: Enter a name for the token
 func AccessTokenNameRequired() Msg {
 	return Msg{Code: "access.tokenNameRequired"}
+}
+
+// AccessUnavailable: Remote access is unavailable; see the log
+func AccessUnavailable() Msg {
+	return Msg{Code: "access.unavailable"}
 }
 
 // AddressBadDirect: Invalid direct address
@@ -80,6 +90,16 @@ func ChannelOnline() Msg {
 // ChannelStarting: Connecting
 func ChannelStarting() Msg {
 	return Msg{Code: "channel.starting"}
+}
+
+// ChannelUnknown: Unknown channel
+func ChannelUnknown() Msg {
+	return Msg{Code: "channel.unknown"}
+}
+
+// ConfigSaveFailed: Failed to save the settings
+func ConfigSaveFailed() Msg {
+	return Msg{Code: "config.saveFailed"}
 }
 
 // LinkBadRequest: The remote device did not understand the request
@@ -182,6 +202,11 @@ func RemoteTailscaleOffline() Msg {
 	return Msg{Code: "remote.tailscaleOffline"}
 }
 
+// RemoteUnavailable: The saved remote devices cannot be read; see the log
+func RemoteUnavailable() Msg {
+	return Msg{Code: "remote.unavailable"}
+}
+
 // RemoteUnreachable: Cannot reach the remote device
 func RemoteUnreachable() Msg {
 	return Msg{Code: "remote.unreachable"}
@@ -190,4 +215,9 @@ func RemoteUnreachable() Msg {
 // RemoteUnsupported: The remote device does not support remote connections; update it
 func RemoteUnsupported() Msg {
 	return Msg{Code: "remote.unsupported"}
+}
+
+// RequestInvalid: The request is not valid
+func RequestInvalid() Msg {
+	return Msg{Code: "request.invalid"}
 }

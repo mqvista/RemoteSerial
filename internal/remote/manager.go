@@ -242,10 +242,12 @@ func checkUnique(all []Remote, id, addr string) error {
 	return nil
 }
 
-// Update 改名称、地址或令牌。address 与 token 为空表示不改：它们是秘密，界面拿不到原值。
-func (m *Manager) Update(id, name, address, token string) error {
+// Update 改名称、地址或令牌。name 为 nil 表示不改；address 与 token 为空表示不改：它们是秘密，界面拿不到原值。
+func (m *Manager) Update(id string, name *string, address, token string) error {
 	return m.change(id, func(r *Remote, all []Remote) error {
-		r.Name = strings.TrimSpace(name)
+		if name != nil {
+			r.Name = strings.TrimSpace(*name)
+		}
 		if strings.TrimSpace(address) != "" {
 			addr, tok, err := parse(address, token)
 			if err != nil {

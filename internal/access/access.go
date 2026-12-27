@@ -154,6 +154,7 @@ func (h *Host) Apply(cfg config.Channels) {
 		h.direct = nil
 		if cfg.Direct.Enabled {
 			d := cfg.Direct
+			h.setDirect(DirectStatus{State: StateStarting})
 			h.direct = h.start(func(ctx context.Context) { h.runDirect(ctx, d) })
 		}
 	}
@@ -168,6 +169,7 @@ func (h *Host) restartTailcat() {
 	h.tailcat = nil
 	if h.cfg.Tailcat.Enabled {
 		url := h.cfg.Tailcat.DERPMapURL
+		h.setTailcat(TailcatStatus{State: StateStarting}, nil, "")
 		h.tailcat = h.start(func(ctx context.Context) { h.runTailcat(ctx, url) })
 	}
 }

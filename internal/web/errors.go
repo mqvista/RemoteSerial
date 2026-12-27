@@ -1,0 +1,60 @@
+package web
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
+)
+
+// errorBody 是接口的错误。显示的一端按 code 与 args 生成文字（R-009）；error 是同样内容的现成文字，
+// 供还没有换到 locales/ 的 LuCI 与旧页面使用。
+type errorBody struct {
+	Error string `json:"error"`
+	msg.Payload
+}
+
+// writeErr 返回一个错误。没有对应消息的错误只有原始报错。
+func writeErr(w http.ResponseWriter, status int, err error) {
+	p := msg.PayloadOf(err)
+	text := p.Detail
+	if p.Code != "" {
+		text = p.In(string(i18n.Current()))
+		if p.Detail != "" {
+			text += ": " + p.Detail
+		}
+	}
+	writeJSON(w, status, errorBody{Error: text, Payload: p})
+}
+
+// fail 返回一个错误，状态码由错误的种类决定。
+func fail(w http.ResponseWriter, err error) {
+	status := http.StatusInternalServerError
+	var he httpError
+	var m msg.Msg
+	switch {
+	case errors.As(err, &he):
+		writeError(w, he.code, he.msg)
+		return
+	case errors.Is(err, msg.AccessUnavailable()), errors.Is(err, msg.RemoteUnavailable()):
+		status = http.StatusServiceUnavailable
+	case errors.Is(err, msg.AccessGrantNotFound()), errors.Is(err, msg.AccessPendingExpired()), errors.Is(err, msg.RemoteNotFound()), errors.Is(err, msg.ChannelUnknown()):
+		status = http.StatusNotFound
+	case errors.Is(err, msg.AccessCutsSelf()):
+		status = http.StatusForbidden
+	case errors.Is(err, msg.ConfigSaveFailed()):
+	case errors.As(err, &m):
+		status = http.StatusBadRequest
+	}
+	writeErr(w, status, err)
+}
+
+// decode 读出 JSON 请求体。
+func decode(w http.ResponseWriter, r *http.Request, v any) error {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(v); err != nil {
+		return msg.RequestInvalid().With(err)
+	}
+	return nil
+}

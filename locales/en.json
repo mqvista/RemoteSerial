@@ -2,10 +2,12 @@
   "access": {
     "badDecision": "Unknown decision",
     "channelNotOnline": "The channel is not online",
+    "cutsSelf": "This would cut off your own connection",
     "grantNotFound": "This authorization no longer exists",
     "notConnected": "The device is not connected",
     "pendingExpired": "The request has expired",
-    "tokenNameRequired": "Enter a name for the token"
+    "tokenNameRequired": "Enter a name for the token",
+    "unavailable": "Remote access is unavailable; see the log"
   },
   "address": {
     "badDirect": "Invalid direct address",
@@ -19,7 +21,11 @@
     "error": "Error",
     "off": "Off",
     "online": "Online",
-    "starting": "Connecting"
+    "starting": "Connecting",
+    "unknown": "Unknown channel"
+  },
+  "config": {
+    "saveFailed": "Failed to save the settings"
   },
   "link": {
     "BAD_REQUEST": "The remote device did not understand the request",
@@ -44,7 +50,11 @@
     "portTaken": "Local port {port} is already assigned to another device",
     "tailnetDenied": "This node is not on the allowlist of the remote device",
     "tailscaleOffline": "Tailscale is not connected on this computer",
+    "unavailable": "The saved remote devices cannot be read; see the log",
     "unreachable": "Cannot reach the remote device",
     "unsupported": "The remote device does not support remote connections; update it"
+  },
+  "request": {
+    "invalid": "The request is not valid"
   }
 }

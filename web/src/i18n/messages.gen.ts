@@ -2,10 +2,12 @@
 export interface MessageParams {
   'access.badDecision': undefined
   'access.channelNotOnline': undefined
+  'access.cutsSelf': undefined
   'access.grantNotFound': undefined
   'access.notConnected': undefined
   'access.pendingExpired': undefined
   'access.tokenNameRequired': undefined
+  'access.unavailable': undefined
   'address.badDirect': undefined
   'address.badHostPort': { value: string | number }
   'address.badTailcat': undefined
@@ -16,6 +18,8 @@ export interface MessageParams {
   'channel.off': undefined
   'channel.online': undefined
   'channel.starting': undefined
+  'channel.unknown': undefined
+  'config.saveFailed': undefined
   'link.BAD_REQUEST': undefined
   'link.BLOCKED': undefined
   'link.BUSY': undefined
@@ -36,6 +40,8 @@ export interface MessageParams {
   'remote.portTaken': { port: string | number }
   'remote.tailnetDenied': undefined
   'remote.tailscaleOffline': undefined
+  'remote.unavailable': undefined
   'remote.unreachable': undefined
   'remote.unsupported': undefined
+  'request.invalid': undefined
 }

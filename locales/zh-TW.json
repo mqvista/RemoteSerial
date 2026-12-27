@@ -2,10 +2,12 @@
   "access": {
     "badDecision": "未知的操作",
     "channelNotOnline": "通道尚未上線",
+    "cutsSelf": "此操作會中斷您自己的連線",
     "grantNotFound": "此授權已不存在",
     "notConnected": "此裝置未連線",
     "pendingExpired": "連線請求已失效",
-    "tokenNameRequired": "請輸入權杖名稱"
+    "tokenNameRequired": "請輸入權杖名稱",
+    "unavailable": "遠端接入無法使用，請查看記錄"
   },
   "address": {
     "badDirect": "直連位址無效",
@@ -19,7 +21,11 @@
     "error": "錯誤",
     "off": "未開啟",
     "online": "線上",
-    "starting": "連線中"
+    "starting": "連線中",
+    "unknown": "未知的通道"
+  },
+  "config": {
+    "saveFailed": "無法儲存設定"
   },
   "link": {
     "BAD_REQUEST": "遠端無法辨識此請求",
@@ -44,7 +50,11 @@
     "portTaken": "本機連接埠 {port} 已指定給其他裝置",
     "tailnetDenied": "此節點不在遠端的允許清單中",
     "tailscaleOffline": "本機的 Tailscale 尚未連線",
+    "unavailable": "無法讀取已儲存的遠端，請查看記錄",
     "unreachable": "無法連上遠端",
     "unsupported": "遠端不支援從其他電腦連入，請更新遠端程式"
+  },
+  "request": {
+    "invalid": "請求格式錯誤"
   }
 }

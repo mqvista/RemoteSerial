@@ -14,6 +14,7 @@ import (
 	"rsagent/internal/link"
 	"rsagent/internal/logging"
 	"rsagent/internal/platform"
+	"rsagent/internal/remote"
 	"rsagent/internal/tsnode"
 )
 
@@ -76,6 +77,8 @@ func (s *Server) routes() {
 	api.HandleFunc("GET /api/console", s.handleConsoleGet)
 	api.HandleFunc("PUT /api/console", s.handleConsolePut)
 
+	s.accessRoutes(api)
+	s.remoteRoutes(api)
 	api.HandleFunc("GET "+link.UpgradePath, s.handleLink)
 	api.HandleFunc("GET /ws/events", s.handleEvents)
 	api.HandleFunc("GET /ws/term/{id}", s.handleTerminal)
@@ -104,6 +107,8 @@ type StatusResponse struct {
 	WebPort       int              `json:"webPort"`
 	Bridges       []bridge.Status  `json:"bridges"`
 	Update        UpdateSummary    `json:"update"`
+	Access        *AccessView      `json:"access,omitempty"` // 通道与接入；空表示不可用
+	Remotes       []remote.Status  `json:"remotes"`
 }
 
 // UpdateSummary 是总览里的更新提示。
@@ -130,6 +135,8 @@ func (s *Server) buildStatus(r *http.Request) StatusResponse {
 		LanguageAuto:  cfg.Language == "",
 		WebPort:       cfg.Tailscale.WebPort,
 		Bridges:       []bridge.Status{},
+		Access:        s.accessView(),
+		Remotes:       s.remoteList(),
 	}
 	if r != nil {
 		resp.Source = SourceOf(r)

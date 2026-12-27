@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"rsagent/internal/config"
+	"rsagent/internal/msg"
 )
 
 // apiClient 经本机 API 操作正在运行的 rsagent。
@@ -62,13 +63,38 @@ func (c *apiClient) call(method, path string, body any) (json.RawMessage, error)
 		return nil, err
 	}
 	if resp.StatusCode >= 300 {
-		var e struct {
-			Error string `json:"error"`
-		}
-		if json.Unmarshal(data, &e) == nil && e.Error != "" {
-			return nil, errors.New(e.Error)
-		}
-		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+		e := &apiError{status: resp.StatusCode}
+		_ = json.Unmarshal(data, e)
+		return nil, e
 	}
 	return data, nil
+}
+
+// do 发出请求并把结果解析到 out。
+func (c *apiClient) do(method, path string, body, out any) error {
+	data, err := c.call(method, path, body)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(data, out)
+}
+
+// apiError 是 API 返回的错误。
+type apiError struct {
+	status int
+	Text   string `json:"error"` // 以 rsagent 当前的语言写成，LuCI 直接显示
+	msg.Payload
+}
+
+func (e *apiError) Error() string { return cmp.Or(e.Text, fmt.Sprintf("HTTP %d", e.status)) }
+
+// english 是命令行显示的内容；没有代码的错误只有现成的文字。
+func (e *apiError) english() string {
+	if e.Code == "" {
+		return e.Error()
+	}
+	if e.Detail == "" {
+		return e.In("en")
+	}
+	return e.In("en") + ": " + e.Detail
 }

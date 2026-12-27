@@ -9,7 +9,10 @@ import (
 	"rsagent/internal/tsnode"
 )
 
-const identityKey ctxKey = iota + 10
+const (
+	identityKey ctxKey = iota + 10
+	peerKey
+)
 
 // IdentityOf 返回 tailnet 请求方身份，本机请求返回 nil。
 func IdentityOf(r *http.Request) *tsnode.Identity {

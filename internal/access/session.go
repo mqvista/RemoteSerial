@@ -20,6 +20,15 @@ type session struct {
 	once   sync.Once
 }
 
+// PeerOf 返回经通道而来的连接对面是谁。交给管理界面的连接都由此认出对方。
+func PeerOf(c net.Conn) (Peer, bool) {
+	s, ok := c.(*session)
+	if !ok {
+		return Peer{}, false
+	}
+	return s.peer, true
+}
+
 func (s *session) Close() error {
 	err := s.Conn.Close()
 	s.once.Do(func() {

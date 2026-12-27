@@ -220,13 +220,13 @@ func TestEditing(t *testing.T) {
 	}
 
 	// 只改名称时保留地址与令牌；换地址时不把旧令牌带过去
-	if err := m.Update(a, "renamed", "", ""); err != nil {
+	if err := m.Update(a, new("renamed"), "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if s := m.Status()[0]; s.Name != "renamed" || !s.HasToken {
 		t.Errorf("%+v", s)
 	}
-	if err := m.Update(a, "renamed", "direct://127.0.0.1:3"+fp, ""); err != nil {
+	if err := m.Update(a, nil, "direct://127.0.0.1:3"+fp, ""); err != nil {
 		t.Fatal(err)
 	}
 	if m.Status()[0].HasToken {

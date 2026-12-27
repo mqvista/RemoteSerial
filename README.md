@@ -22,6 +22,9 @@ rsagent ui           托盘 + 窗口；本机已有 core 时只唤起窗口或�
 rsagent run          前台运行 core，不带界面，适合 Linux 与 systemd
 rsagent service      run | install | uninstall | start | stop | restart | status
 rsagent deploy       task-install 等部署动作，需要时以管理员身份调用
+rsagent channel      status | enable | disable | address | reset-address  Tailcat 与直连通道（被控端）
+rsagent access       list | approve | reject | block | revoke | disconnect | token  谁可以连接（被控端）
+rsagent remote       list | add | edit | enable | disable | retry | remove | open | close  使用其他电脑的串口（控制端）
 rsagent provision    --auth-key <key> --tags tag:x [--hostname 名]  无人值守入网（支持 OAuth client secret）
 rsagent tailscale    status | install | start | firewall | backend <embedded|system>  系统 tailscale（OpenWrt）
 rsagent ctl          status | service | bridge | console | token | password | tailscale …  JSON 接口（LuCI 使用）
@@ -30,7 +33,7 @@ rsagent quit         让本机运行中的托盘实例退出
 rsagent version
 ```
 
-通用选项：`--data-dir`、`--listen`（默认 127.0.0.1:7890）、`--log-level`；`run` 另有 `--console`。环境变量 `RSAGENT_AUTH_KEY` / `RSAGENT_TAGS` 在首次启动时自动入网。
+每条命令加 `--help` 查看选项，`rsagent completion` 生成 shell 补全。通用选项：`--data-dir`、`--listen`（默认 127.0.0.1:7890）、`--log-level`；`run` 另有 `--console`。环境变量 `RSAGENT_AUTH_KEY` / `RSAGENT_TAGS` 在首次启动时自动入网。
 
 安装包 `rsagent-setup-<版本>.exe` 支持静默批量部署：`/VERYSILENT /AUTHKEY=tskey-client-… /TAGS=tag:serial-agent /HOSTNAME=rs-site1 /TASKS="autostart,firewall"`。Linux 用 `deploy/install.sh` 或 `.deb`。详见 `docs/使用说明.md` 第 9、10 节。
 
