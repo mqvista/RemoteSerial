@@ -3,7 +3,9 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
+	"sync"
 	"time"
 
 	"rsagent/internal/buildinfo"
@@ -13,6 +15,49 @@ import (
 	"rsagent/internal/msg"
 	"rsagent/internal/update"
 )
+
+// applying 是正在进行的升级，界面据此盖住整页。每一步都有期限：控制端中途离开时不会一直盖着。
+type applying struct {
+	mu      sync.Mutex
+	version string
+	percent int
+	until   time.Time
+}
+
+func (a *applying) set(version string, percent int, within time.Duration) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.version, a.percent, a.until = version, percent, time.Now().Add(within)
+}
+
+func (a *applying) get() (string, int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if time.Now().After(a.until) {
+		return "", 0
+	}
+	return a.version, a.percent
+}
+
+// receiving 在收文件时更新进度。
+type receiving struct {
+	io.Reader
+	s           *Server
+	version     string
+	done, total int64
+	at          time.Time
+}
+
+func (r *receiving) Read(b []byte) (int, error) {
+	n, err := r.Reader.Read(b)
+	r.done += int64(n)
+	if now := time.Now(); r.total > 0 && now.Sub(r.at) > 200*time.Millisecond {
+		r.at = now
+		r.s.applying.set(r.version, int(min(r.done*100/r.total, 100)), 30*time.Second)
+		r.s.hub.Notify()
+	}
+	return n, err
+}
 
 // GET /api/update/status
 func (s *Server) handleUpdateStatus(w http.ResponseWriter, _ *http.Request) {
@@ -117,6 +162,15 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 	opts := s.deployOptions()
 	by := requesterLabel(r)
 	s.deps.Log.Info("applying update", "version", st.Downloaded.Version, "mode", s.deps.Mode, "by", by)
+	s.applying.set(st.Downloaded.Version, 0, 2*time.Minute)
+	s.hub.Notify()
+	replaced := false
+	defer func() {
+		if !replaced {
+			s.applying.set("", 0, 0)
+			s.hub.Notify()
+		}
+	}()
 
 	if req.ConfirmWithin > 0 {
 		service := s.deps.Mode == "service"
@@ -139,6 +193,7 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusInternalServerError, err)
 			return
 		}
+		replaced = true
 		if s.deps.Restart != nil {
 			// macOS：服务以用户身份运行，在本进程内重启
 			go func() {
@@ -146,6 +201,7 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 				s.deps.Restart()
 			}()
 		} else if err := deploy.ExecuteDetached(opts, deploy.ActionServiceRestart); err != nil {
+			replaced = false
 			writeErr(w, http.StatusInternalServerError, msg.UpdateRestartFailed().With(err))
 			return
 		}
@@ -162,6 +218,7 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, errorBody{Error: res.Problem.In(string(i18n.Current())), Payload: *res.Problem})
 		return
 	}
+	replaced = s.deps.Restart != nil
 	if s.deps.Restart != nil {
 		go func() {
 			time.Sleep(2 * time.Second)
@@ -259,10 +316,18 @@ func (s *Server) handleUpdateFile(w http.ResponseWriter, r *http.Request) {
 		fail(w, msg.UpdateUnsupported())
 		return
 	}
-	if err := s.deps.Updater.Receive(r.PathValue("sha256"), r.Body); err != nil {
+	version := ""
+	if l := s.deps.Updater.Status().Latest; l != nil {
+		version = l.Version
+	}
+	err := s.deps.Updater.Receive(r.PathValue("sha256"), &receiving{Reader: r.Body, s: s, version: version, total: r.ContentLength})
+	defer s.hub.Notify()
+	if err != nil {
+		s.applying.set("", 0, 0)
 		writeErr(w, http.StatusConflict, err)
 		return
 	}
+	s.applying.set(version, 0, 30*time.Second)
 	writeJSON(w, http.StatusOK, s.deps.Updater.Status())
 }
 

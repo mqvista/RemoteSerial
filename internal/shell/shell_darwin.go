@@ -98,6 +98,9 @@ func (s *Shell) Open() {
 	C.rsShowWindow(u)
 }
 
+// Visible 在这里不知道窗口是不是开着，重启后按原来的启动参数。
+func (*Shell) Visible() (visible, known bool) { return false, false }
+
 // Quit 关闭窗口与菜单栏图标并让 Run 返回。
 func (s *Shell) Quit() {
 	s.quitOnce.Do(func() {

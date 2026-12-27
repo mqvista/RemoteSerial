@@ -29,6 +29,7 @@ export const status = {
   bridges: bridges.map((b) => b.status),
   update: { available: true, latest: '0.8.0' },
   access: {
+    openTo: 'tailnet',
     channels: { tailscale: { enabled: true }, tailcat: { enabled: true }, direct: { enabled: true, port: 7891 } },
     tailcat: { state: 'online', key: 'A41C-7F02', region: 'Sydney' },
     direct: { state: 'online', listen: '0.0.0.0:7891', fingerprint: '5B0E-C913' },
@@ -72,7 +73,7 @@ const replies = {
   'tailscale/routes': { advertised: ['192.0.2.0/24'], approved: ['192.0.2.0/24'] },
   'tailscale/local': { online: true, name: 'office-pc.example.ts.net', ip: '100.64.0.30', version: '1.106.8' },
   'tailscale/system/job': { running: false, ok: false, log: '' },
-  'tailscale/peers': { peers: [peer('service-laptop', '100.64.0.3', 'windows', true, { direct: true, curAddr: '203.0.113.8:41641', rxBytes: 2202009, txBytes: 14680064 }), peer('inspection-tablet', '100.64.0.5', 'iOS', true, { relay: 'Sydney', rxBytes: 317440, txBytes: 1887436 }), peer('a-server-with-a-rather-long-name-production-01', '100.64.0.9', 'linux', false)] },
+  'tailscale/peers': { searching: false, peers: [peer('workshop-3', '100.64.0.21', 'windows', true, { direct: true, curAddr: '203.0.113.9:41641', address: 'ts://workshop-3.example.ts.net:80', remote: 'r1' }), peer('service-laptop', '100.64.0.3', 'windows', true, { address: 'ts://service-laptop.example.ts.net:80', direct: true, curAddr: '203.0.113.8:41641', rxBytes: 2202009, txBytes: 14680064 }), peer('inspection-tablet', '100.64.0.5', 'iOS', true, { relay: 'Sydney', rxBytes: 317440, txBytes: 1887436 }), peer('a-server-with-a-rather-long-name-production-01', '100.64.0.9', 'linux', false)] },
   'tailscale/netcheck': { udp: true, ipv4: true, ipv6: false, hardNAT: false, upnp: true, globalV4: '203.0.113.20:41641', preferredDERP: 'Sydney', tookMs: 5200, regions: [['Sydney', 12], ['Singapore', 96], ['Tokyo', 108], ['San Francisco', 148], ['Frankfurt', 262]].map(([name, latencyMs], id) => ({ id, code: name.slice(0, 3).toLowerCase(), name, latencyMs, preferred: !id })) },
   'access': status.access,
   'access/channels/tailcat/address': { addresses: ['tcExampleAddressOnly'] },

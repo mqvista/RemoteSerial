@@ -130,6 +130,9 @@ type UpdateSummary struct {
 	Available  bool   `json:"available"`
 	Latest     string `json:"latest,omitempty"`
 	Downloaded string `json:"downloaded,omitempty"`
+	// 正在换成哪个版本：从收下对方送来的文件开始，到程序重启或失败为止
+	Applying string `json:"applying,omitempty"`
+	Percent  int    `json:"percent,omitempty"` // 收文件的进度，0 为没有进度可报
 }
 
 func (s *Server) buildStatus(r *http.Request) StatusResponse {
@@ -172,6 +175,10 @@ func (s *Server) buildStatus(r *http.Request) StatusResponse {
 		}
 		if st.Downloaded != nil {
 			resp.Update.Downloaded = st.Downloaded.Version
+		}
+		resp.Update.Applying, resp.Update.Percent = s.applying.get()
+		if st.Installing && resp.Update.Applying == "" {
+			resp.Update.Applying = resp.Update.Latest
 		}
 	}
 	return resp

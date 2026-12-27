@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strconv"
 
 	"rsagent/internal/access"
@@ -20,6 +21,7 @@ import (
 // AccessView 是通道设置与接入状态，不含任何秘密。
 type AccessView struct {
 	Channels config.Channels `json:"channels"`
+	OpenTo   string          `json:"openTo,omitempty"` // 不需批准就能连入的范围：all | tailnet
 	access.Status
 }
 
@@ -30,7 +32,19 @@ func (s *Server) accessView() *AccessView {
 	if s.access == nil {
 		return nil
 	}
-	return &AccessView{Channels: s.deps.Config.Snapshot().Channels, Status: s.access.Status()}
+	cfg := s.deps.Config.Snapshot()
+	return &AccessView{Channels: cfg.Channels, OpenTo: openTo(cfg), Status: s.access.Status()}
+}
+
+func openTo(cfg *config.Config) string {
+	c := cfg.Channels
+	switch {
+	case c.Open && (c.Tailscale.Enabled || c.Tailcat.Enabled || c.Direct.Enabled):
+		return "all"
+	case c.Tailscale.Enabled && slices.Contains(cfg.Access.AllowedLogins, config.AllTailnet):
+		return "tailnet"
+	}
+	return ""
 }
 
 // withAccess 包装需要被控端的接口。run 返回的内容写给对方，nil 时返回最新的接入状态。

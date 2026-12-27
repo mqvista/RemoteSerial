@@ -31,6 +31,8 @@ export interface MessageParams {
   'access.notApplied': undefined
   'access.notConnected': undefined
   'access.openText': undefined
+  'access.openToAll': undefined
+  'access.openToTailnet': undefined
   'access.pending': undefined
   'access.pendingExpired': undefined
   'access.reject': undefined
@@ -94,7 +96,6 @@ export interface MessageParams {
   'config.portUsed': { port: string | number; name: string | number }
   'config.saveFailed': undefined
   'config.tooNew': { version: string | number; supported: string | number }
-  'deploy.addAgain': undefined
   'deploy.added': undefined
   'deploy.adminPrompt': undefined
   'deploy.asAdmin': undefined
@@ -114,6 +115,7 @@ export interface MessageParams {
   'deploy.notAdded': undefined
   'deploy.removeService': undefined
   'deploy.removeText': undefined
+  'deploy.repair': undefined
   'deploy.restarting': undefined
   'deploy.service': undefined
   'deploy.startFailed': undefined
@@ -183,6 +185,7 @@ export interface MessageParams {
   'remote.addTitle': undefined
   'remote.address': undefined
   'remote.badForward': undefined
+  'remote.byAddress': undefined
   'remote.computer': undefined
   'remote.connect': undefined
   'remote.connecting': undefined
@@ -193,6 +196,7 @@ export interface MessageParams {
   'remote.disconnect': undefined
   'remote.exists': undefined
   'remote.fingerprintMismatch': undefined
+  'remote.found': undefined
   'remote.localPort': undefined
   'remote.noFreePort': undefined
   'remote.notFound': undefined
@@ -207,6 +211,7 @@ export interface MessageParams {
   'remote.refused': undefined
   'remote.remote': undefined
   'remote.retry': undefined
+  'remote.searching': undefined
   'remote.tailnetDenied': undefined
   'remote.tailscaleOffline': undefined
   'remote.token': undefined
@@ -362,6 +367,7 @@ export interface MessageParams {
   'tailscale.browserLogin': undefined
   'tailscale.captivePortal': undefined
   'tailscale.command': undefined
+  'tailscale.connectable': undefined
   'tailscale.controlServer': undefined
   'tailscale.diagnosis': undefined
   'tailscale.embedded': undefined
@@ -399,6 +405,7 @@ export interface MessageParams {
   'tailscale.noSpace': { path: string | number; free: string | number; need: string | number }
   'tailscale.node': undefined
   'tailscale.nodeName': undefined
+  'tailscale.notAgent': undefined
   'tailscale.notConfigured': undefined
   'tailscale.notInstalled': undefined
   'tailscale.notReady': undefined
@@ -579,6 +586,7 @@ export interface MessageParams {
   'update.unsupported': undefined
   'update.upToDate': undefined
   'update.update': undefined
+  'update.updating': { version: string | number }
   'virtual.attachFailed': undefined
   'virtual.badInstaller': undefined
   'virtual.creating': undefined

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import Btn from '@/ui/Btn.vue'
 import DataGrid, { type Column } from '@/ui/DataGrid.vue'
 import Icon from '@/ui/Icon.vue'
@@ -7,30 +7,20 @@ import { toast } from '@/ui/feedback'
 import { api } from '@/api'
 import type { Peer, PingResult } from '@/api'
 import { status } from '@/stores/status'
+import { tailscaleStateText } from '@/stores/devices'
+import { peerName, showAll, usePeers } from './peers'
 import { formatBytes, listText, systemName } from '@/utils/format'
 import { m } from '@/i18n/msg'
 
-const peers = ref<Peer[] | null>(null)
+const { peers, searching, connecting, connect } = usePeers()
+const rows = computed(() => (peers.value ?? []).filter((p) => showAll.value || p.address))
+const empty = computed(() => {
+  const s = status.value
+  if (s && s.tailscale.state !== 'Running') return tailscaleStateText(s.tailscale)
+  return searching.value ? m('remote.searching') : peers.value ? m('ui.none') : ''
+})
 const pings = ref<Record<string, string>>({})
 const testing = ref('')
-let timer: number | undefined
-
-async function load() {
-  if (status.value?.tailscale.state !== 'Running') {
-    peers.value = status.value ? [] : null
-    return
-  }
-  try {
-    peers.value = (await api.tailscalePeers()).peers.sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name))
-  } catch {
-    // 节点刚停止时会失败，下一次再读
-  }
-}
-onMounted(() => {
-  void load()
-  timer = window.setInterval(load, 5000)
-})
-onBeforeUnmount(() => window.clearInterval(timer))
 
 function pingText(list: PingResult[]): string {
   const ok = list.filter((r) => r.ok)
@@ -58,22 +48,25 @@ function path(p: Peer): string {
   return p.relay ? m('channel.relay', { name: p.relay }) : ''
 }
 const columns = computed<Column<Peer>[]>(() => [
-  { key: 'name', title: m('tailscale.node'), width: '26%', text: (p) => p.name.split('.')[0] || p.hostName },
+  { key: 'name', title: m('tailscale.node'), width: '24%', text: peerName },
   { key: 'ip', title: m('ui.address'), width: '14%', text: (p) => p.ip },
   { key: 'os', title: m('ui.system'), width: '10%', wide: true, text: (p) => systemName(p.os) },
   { key: 'state', title: m('ui.state'), width: '10%', text: (p) => (p.online ? m('ui.online') : m('ui.offline')) },
   { key: 'path', title: m('channel.path'), text: path },
-  { key: 'rx', title: m('serial.rx'), width: '88px', kind: 'num', wide: true, label: m('serial.rx'), text: (p) => (p.rxBytes ? formatBytes(p.rxBytes) : '') },
-  { key: 'tx', title: m('serial.tx'), width: '88px', kind: 'num', wide: true, label: m('serial.tx'), text: (p) => (p.txBytes ? formatBytes(p.txBytes) : '') },
-  { key: 'act', title: '', width: '96px', kind: 'act' },
+  { key: 'rx', title: m('serial.rx'), width: '88px', kind: 'num', wide: 'xl', label: m('serial.rx'), text: (p) => (p.rxBytes ? formatBytes(p.rxBytes) : '') },
+  { key: 'tx', title: m('serial.tx'), width: '88px', kind: 'num', wide: 'xl', label: m('serial.tx'), text: (p) => (p.txBytes ? formatBytes(p.txBytes) : '') },
+  { key: 'act', title: '', width: '184px', kind: 'act' },
 ])
 </script>
 
 <template>
-  <DataGrid :label="m('tailscale.peers')" :columns="columns" :rows="peers ?? []" :row-key="(p) => p.ip" :off="(p) => !p.online" :empty="peers ? m('ui.none') : ''">
+  <DataGrid :label="m('tailscale.peers')" :columns="columns" :rows="rows" :row-key="(p) => p.ip" :off="(p) => !p.online" :empty="empty">
     <template #lead><Icon name="pc" /></template>
     <template #act="{ row }">
-      <span class="set"><Btn :busy="testing === row.ip" :disabled="!row.online" :why="m('ui.offline')" @click="ping(row)">{{ m('ui.test') }}</Btn></span>
+      <span class="set">
+        <Btn :busy="connecting === row.ip" :disabled="!row.address" :why="row.online ? m('tailscale.notAgent') : m('ui.offline')" @click="connect(row)">{{ row.remote ? m('ui.view') : m('remote.connect') }}</Btn>
+        <Btn :busy="testing === row.ip" :disabled="!row.online" :why="m('ui.offline')" @click="ping(row)">{{ m('ui.test') }}</Btn>
+      </span>
     </template>
   </DataGrid>
 </template>

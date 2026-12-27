@@ -81,6 +81,8 @@ export interface Peer {
   lastHandshake: string
   rxBytes: number
   txBytes: number
+  address?: string // 运行着 rsagent 时，作为远端的地址
+  remote?: string // 已保存为远端时的编号
 }
 
 export interface BridgeStatus {
@@ -168,7 +170,7 @@ export interface Status {
   tailscale: TailscaleSnapshot
   webPort: number
   bridges: BridgeStatus[]
-  update: { available: boolean; latest?: string; downloaded?: string }
+  update: { available: boolean; latest?: string; downloaded?: string; applying?: string; percent?: number } // applying 为正在换成的版本
   access?: AccessStatus // 不可用时没有
   remotes: RemoteStatus[]
   virtualSerial: { supported: boolean; installed: boolean }
@@ -180,6 +182,7 @@ export type ChannelState = 'off' | 'starting' | 'online' | 'error'
 
 /** 被控端：Tailcat 与直连通道的设置与状态、授权、当前接入。 */
 export interface AccessStatus {
+  openTo?: 'all' | 'tailnet' // 不需批准就能连入的范围
   channels: {
     open?: boolean // 新设备直接放行，不逐个批准
     tailscale: { enabled: boolean }

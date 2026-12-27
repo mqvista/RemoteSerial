@@ -78,7 +78,9 @@ type Manager struct {
 	remotes []Remote
 	links   map[string]*peerLink
 	updates map[string]UpdateStatus
+	probes  map[string]*probe // tailnet 地址 → 是不是 rsagent
 
+	probing    chan struct{}
 	background sync.WaitGroup
 }
 
@@ -90,7 +92,7 @@ func New(o Options) (*Manager, error) {
 	if o.OnChange == nil {
 		o.OnChange = func() {}
 	}
-	m := &Manager{o: o, links: map[string]*peerLink{}, updates: map[string]UpdateStatus{}}
+	m := &Manager{o: o, links: map[string]*peerLink{}, updates: map[string]UpdateStatus{}, probes: map[string]*probe{}, probing: make(chan struct{}, maxProbes)}
 	if err := secret.ReadJSON(m.path(), &m.remotes); err != nil {
 		return nil, err
 	}

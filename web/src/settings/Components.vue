@@ -18,11 +18,8 @@ async function removeDriver() {
   <Group v-if="deploy && show" id="components" :title="m('deploy.components')">
     <Field v-if="deploy.firewall.supported" :label="m('deploy.firewall')">
       <span :class="{ err: status?.firewallBlocks }">{{ deploy.firewall.installed ? m('deploy.added') : m('deploy.notAdded') }}</span>
-      <Btn v-if="!deploy.firewall.installed" :busy="!!running" @click="runDeploy('firewall-add')">{{ m('ui.add') }}</Btn>
-      <template v-else>
-        <Btn :busy="!!running" @click="runDeploy('firewall-add')">{{ m('deploy.addAgain') }}</Btn>
-        <Btn :busy="!!running" @click="runDeploy('firewall-remove')">{{ m('ui.remove') }}</Btn>
-      </template>
+      <Btn :busy="running === 'firewall-add'" :disabled="!!running" @click="runDeploy('firewall-add')">{{ m('deploy.repair') }}</Btn>
+      <Btn :busy="running === 'firewall-remove'" :disabled="!deploy.firewall.installed || !!running" :why="m('deploy.notAdded')" @click="runDeploy('firewall-remove')">{{ m('ui.remove') }}</Btn>
     </Field>
     <Field v-if="deploy.webview2.supported" label="WebView2">
       <span>{{ deploy.webview2.installed ? deploy.webview2.version || m('ui.installed') : m('ui.notInstalled') }}</span>

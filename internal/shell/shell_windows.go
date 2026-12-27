@@ -94,6 +94,17 @@ func (s *Shell) Open() {
 	}
 }
 
+// Visible 返回窗口是不是开着，更新后的重启据此决定要不要再打开它。
+func (s *Shell) Visible() (visible, known bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.wv == nil {
+		return false, true
+	}
+	v, _, _ := procIsWindowVisible.Call(uintptr(s.wv.Window()))
+	return v != 0, true
+}
+
 // Quit 关闭窗口与托盘并让 Run 返回。
 func (s *Shell) Quit() {
 	s.quitOnce.Do(func() {

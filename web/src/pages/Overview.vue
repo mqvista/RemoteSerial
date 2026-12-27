@@ -146,6 +146,10 @@ const channelColumns = computed<Column<ChannelRow>[]>(() => [
       {{ m('overview.pending', { count: access.pending.length }) }}
       <template #action><Btn @click="router.push({ name: 'access' })">{{ m('ui.view') }}</Btn></template>
     </AlertBar>
+    <AlertBar v-if="access?.openTo">
+      {{ access.openTo === 'all' ? m('access.openToAll') : m('access.openToTailnet') }}
+      <template #action><Btn @click="router.push({ name: 'access' })">{{ m('ui.view') }}</Btn></template>
+    </AlertBar>
     <AlertBar v-if="status?.firewallBlocks">
       {{ m('deploy.firewallBlocks') }}
       <template #action><Btn @click="router.push({ name: 'settings', hash: '#components' })">{{ m('ui.view') }}</Btn></template>

@@ -6,6 +6,7 @@ import CopyButton from '@/ui/CopyButton.vue'
 import Fact from '@/ui/Fact.vue'
 import Facts from '@/ui/Facts.vue'
 import SaveBar from '@/ui/SaveBar.vue'
+import Seg from '@/ui/Seg.vue'
 import Tag from '@/ui/Tag.vue'
 import Field from '@/ui/Field.vue'
 import Group from '@/ui/Group.vue'
@@ -14,6 +15,7 @@ import { channelForm } from '@/channel/form'
 import Diagnosis from '@/tailscale/Diagnosis.vue'
 import NodeSettings from '@/tailscale/NodeSettings.vue'
 import Peers from '@/tailscale/Peers.vue'
+import { showAll } from '@/tailscale/peers'
 import SystemSetup from '@/tailscale/SystemSetup.vue'
 import { status } from '@/stores/status'
 import { tailscaleChannelText, tailscaleLight, tailscaleStateText } from '@/stores/devices'
@@ -51,6 +53,7 @@ const problem = computed(() => {
 <template>
   <Page title="Tailscale" :tabs="tabs">
     <template #tag><Tag v-if="snap" :kind="light === 'on' ? 'ok' : light === 'bad' ? 'err' : ''">{{ tailscaleChannelText(snap) }}</Tag></template>
+    <template #actions><Seg v-if="tab === 'peers'" v-model="showAll" :label="m('tailscale.peers')" :options="[{ value: false, label: m('tailscale.connectable') }, { value: true, label: m('ui.all') }]" /></template>
     <template v-if="snap">
       <Peers v-if="tab === 'peers'" />
       <NodeSettings v-else-if="tab === 'settings'" :snap="snap" />

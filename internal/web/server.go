@@ -91,6 +91,8 @@ type Server struct {
 	channelsMu sync.Mutex
 	remotes    *remote.Manager
 
+	applying applying
+
 	firewall struct { // firewallBlocks 的结果
 		sync.Mutex
 		at     time.Time

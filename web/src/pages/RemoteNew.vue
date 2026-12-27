@@ -1,17 +1,41 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Page from '@/ui/Page.vue'
+import Btn from '@/ui/Btn.vue'
+import DataGrid, { type Column } from '@/ui/DataGrid.vue'
+import Icon from '@/ui/Icon.vue'
+import SectionHead from '@/ui/SectionHead.vue'
 import Group from '@/ui/Group.vue'
 import Field from '@/ui/Field.vue'
 import TextBox from '@/ui/TextBox.vue'
 import SaveBar from '@/ui/SaveBar.vue'
 import { toast } from '@/ui/feedback'
-import { api } from '@/api'
-import { refresh } from '@/stores/status'
+import { api, type Peer } from '@/api'
+import { refresh, status } from '@/stores/status'
+import { tailscaleStateText } from '@/stores/devices'
+import { peerName, usePeers } from '@/tailscale/peers'
+import { systemName } from '@/utils/format'
 import { m } from '@/i18n/msg'
 
 const router = useRouter()
+
+// ---- tailnet 中运行着 rsagent 的设备 ----
+const { peers, searching, connecting, connect } = usePeers()
+const found = computed(() => (peers.value ?? []).filter((p) => p.address))
+const empty = computed(() => {
+  const s = status.value
+  if (s && s.tailscale.state !== 'Running') return tailscaleStateText(s.tailscale)
+  return searching.value ? m('remote.searching') : peers.value ? m('ui.none') : ''
+})
+const columns = computed<Column<Peer>[]>(() => [
+  { key: 'name', title: m('ui.name'), width: '36%', text: peerName },
+  { key: 'ip', title: m('ui.address'), text: (p) => p.ip },
+  { key: 'os', title: m('ui.system'), width: '18%', wide: true, text: (p) => systemName(p.os) },
+  { key: 'act', title: '', width: '120px', kind: 'act' },
+])
+
+// ---- 以地址连接 ----
 const form = ref({ name: '', address: '', token: '' })
 const busy = ref(false)
 async function add() {
@@ -30,8 +54,15 @@ async function add() {
 
 <template>
   <Page :title="m('remote.addTitle')">
-    <Group :title="m('remote.remote')">
-      <Field :label="m('remote.address')"><TextBox v-model="form.address" :width="420" mono autofocus @keydown.enter="add" /></Field>
+    <SectionHead :title="m('remote.found')" :count="found.length" />
+    <DataGrid :label="m('remote.found')" :columns="columns" :rows="found" :row-key="(p) => p.ip" :empty="empty">
+      <template #lead><Icon name="pc" /></template>
+      <template #act="{ row }">
+        <span class="set"><Btn :busy="connecting === row.ip" @click="connect(row)">{{ row.remote ? m('ui.view') : m('remote.connect') }}</Btn></span>
+      </template>
+    </DataGrid>
+    <Group :title="m('remote.byAddress')">
+      <Field :label="m('remote.address')"><TextBox v-model="form.address" :width="420" mono @keydown.enter="add" /></Field>
       <Field :label="m('remote.token')"><TextBox v-model="form.token" type="password" :width="420" :placeholder="m('ui.optional')" autocomplete="new-password" @keydown.enter="add" /></Field>
       <Field :label="m('ui.name')"><TextBox v-model="form.name" :placeholder="m('ui.optional')" @keydown.enter="add" /></Field>
     </Group>

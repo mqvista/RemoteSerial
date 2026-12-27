@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"rsagent/internal/config"
 	"rsagent/internal/link"
 	"rsagent/internal/msg"
+	"rsagent/internal/tsnode"
 	"strings"
 	"time"
 )
@@ -130,14 +132,41 @@ func (s *Server) handleTailscaleStatus(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, s.deps.Node.Snapshot())
 }
 
-// GET /api/tailscale/peers
+// peerView 是节点列表中的一台设备。
+type peerView struct {
+	tsnode.Peer
+	Address string `json:"address,omitempty"` // 运行着 rsagent 时，作为远端的地址
+	Remote  string `json:"remote,omitempty"`  // 已经保存为远端时的编号
+}
+
+// GET /api/tailscale/peers。searching 表示还在询问哪些设备运行着 rsagent，稍后再读会更全。
 func (s *Server) handleTailscalePeers(w http.ResponseWriter, r *http.Request) {
 	peers, err := s.deps.Node.Peers(r.Context())
 	if err != nil {
 		writeErr(w, http.StatusServiceUnavailable, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"peers": peers})
+	found, searching := map[string]int{}, false
+	if s.remotes != nil {
+		var ips []string
+		for _, p := range peers {
+			if p.Online && p.IP != "" && !strings.HasSuffix(p.Name, ".mullvad.ts.net") {
+				ips = append(ips, p.IP)
+			}
+		}
+		found, searching = s.remotes.Discover(ips)
+	}
+	out := make([]peerView, 0, len(peers))
+	for _, p := range peers {
+		v := peerView{Peer: p}
+		if port := found[p.IP]; port != 0 {
+			short, _, _ := strings.Cut(p.Name, ".")
+			v.Address = link.Address{Channel: link.ChannelTailscale, Host: cmp.Or(p.Name, p.IP), Port: port}.String()
+			v.Remote = s.remotes.SavedTailnet(p.Name, short, p.IP)
+		}
+		out = append(out, v)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"peers": out, "searching": searching})
 }
 
 // GET /api/tailscale/routes

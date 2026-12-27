@@ -6,6 +6,7 @@ import TreeLink from './TreeLink.vue'
 import MenuButton from '@/ui/MenuButton.vue'
 import IconButton from '@/ui/IconButton.vue'
 import Feedback from '@/ui/Feedback.vue'
+import UpdateMask from './UpdateMask.vue'
 import { menuKey } from '@/ui/menu'
 import { api } from '@/api'
 import { needLogin, sessionInfo } from '@/stores/session'
@@ -136,6 +137,7 @@ provide(menuKey, { narrow, open, show })
     <main :inert="open"><RouterView /></main>
   </div>
   <Feedback />
+  <UpdateMask />
 </template>
 
 <style scoped>

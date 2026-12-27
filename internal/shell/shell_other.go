@@ -25,6 +25,9 @@ func New(Options) *Shell { return &Shell{} }
 // Open 无操作。
 func (*Shell) Open() {}
 
+// Visible 没有窗口。
+func (*Shell) Visible() (visible, known bool) { return false, false }
+
 // Quit 无操作。
 func (*Shell) Quit() {}
 

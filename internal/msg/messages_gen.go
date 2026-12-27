@@ -157,6 +157,16 @@ func AccessOpenText() Msg {
 	return Msg{Code: "access.openText"}
 }
 
+// AccessOpenToAll: New devices can connect without approval
+func AccessOpenToAll() Msg {
+	return Msg{Code: "access.openToAll"}
+}
+
+// AccessOpenToTailnet: New Tailscale devices can connect without approval
+func AccessOpenToTailnet() Msg {
+	return Msg{Code: "access.openToTailnet"}
+}
+
 // AccessPending: Waiting for approval
 func AccessPending() Msg {
 	return Msg{Code: "access.pending"}
@@ -472,12 +482,7 @@ func ConfigTooNew(version, supported any) Msg {
 	return Msg{Code: "config.tooNew", Args: map[string]any{"version": version, "supported": supported}}
 }
 
-// DeployAddAgain: Add again
-func DeployAddAgain() Msg {
-	return Msg{Code: "deploy.addAgain"}
-}
-
-// DeployAdded: Added
+// DeployAdded: Allowed
 func DeployAdded() Msg {
 	return Msg{Code: "deploy.added"}
 }
@@ -522,7 +527,7 @@ func DeployComponents() Msg {
 	return Msg{Code: "deploy.components"}
 }
 
-// DeployFirewall: Firewall rule
+// DeployFirewall: Windows Firewall
 func DeployFirewall() Msg {
 	return Msg{Code: "deploy.firewall"}
 }
@@ -557,7 +562,7 @@ func DeployNoApp() Msg {
 	return Msg{Code: "deploy.noApp"}
 }
 
-// DeployNotAdded: Not added
+// DeployNotAdded: Not allowed
 func DeployNotAdded() Msg {
 	return Msg{Code: "deploy.notAdded"}
 }
@@ -570,6 +575,11 @@ func DeployRemoveService() Msg {
 // DeployRemoveText: rsagent stops until it is opened again on that computer.
 func DeployRemoveText() Msg {
 	return Msg{Code: "deploy.removeText"}
+}
+
+// DeployRepair: Repair
+func DeployRepair() Msg {
+	return Msg{Code: "deploy.repair"}
 }
 
 // DeployRestarting: rsagent is restarting
@@ -917,6 +927,11 @@ func RemoteBadForward() Msg {
 	return Msg{Code: "remote.badForward"}
 }
 
+// RemoteByAddress: By address
+func RemoteByAddress() Msg {
+	return Msg{Code: "remote.byAddress"}
+}
+
 // RemoteComputer: Computer
 func RemoteComputer() Msg {
 	return Msg{Code: "remote.computer"}
@@ -965,6 +980,11 @@ func RemoteExists() Msg {
 // RemoteFingerprintMismatch: The certificate does not match the saved fingerprint
 func RemoteFingerprintMismatch() Msg {
 	return Msg{Code: "remote.fingerprintMismatch"}
+}
+
+// RemoteFound: Found on Tailscale
+func RemoteFound() Msg {
+	return Msg{Code: "remote.found"}
 }
 
 // RemoteLocalPort: Local port
@@ -1035,6 +1055,11 @@ func RemoteRemote() Msg {
 // RemoteRetry: Try again
 func RemoteRetry() Msg {
 	return Msg{Code: "remote.retry"}
+}
+
+// RemoteSearching: Searching
+func RemoteSearching() Msg {
+	return Msg{Code: "remote.searching"}
 }
 
 // RemoteTailnetDenied: This node is not on the allowlist of the remote device
@@ -1812,6 +1837,11 @@ func TailscaleCommand() Msg {
 	return Msg{Code: "tailscale.command"}
 }
 
+// TailscaleConnectable: Connectable
+func TailscaleConnectable() Msg {
+	return Msg{Code: "tailscale.connectable"}
+}
+
 // TailscaleControlServer: Control server
 func TailscaleControlServer() Msg {
 	return Msg{Code: "tailscale.controlServer"}
@@ -1995,6 +2025,11 @@ func TailscaleNode() Msg {
 // TailscaleNodeName: Node name
 func TailscaleNodeName() Msg {
 	return Msg{Code: "tailscale.nodeName"}
+}
+
+// TailscaleNotAgent: rsagent was not found on this device
+func TailscaleNotAgent() Msg {
+	return Msg{Code: "tailscale.notAgent"}
 }
 
 // TailscaleNotConfigured: Not logged in
@@ -2895,6 +2930,11 @@ func UpdateUpToDate() Msg {
 // UpdateUpdate: Updates
 func UpdateUpdate() Msg {
 	return Msg{Code: "update.update"}
+}
+
+// UpdateUpdating: Updating to {version}
+func UpdateUpdating(version any) Msg {
+	return Msg{Code: "update.updating", Args: map[string]any{"version": version}}
 }
 
 // VirtualAttachFailed: The virtual serial port could not be created

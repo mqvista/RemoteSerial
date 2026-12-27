@@ -43,6 +43,11 @@ func RunUI(ctx context.Context, o Options) error {
 	if o.Listen != "" {
 		listen = o.Listen
 	}
+	// 更新后的重启：之前窗口开着就再打开，收在托盘里就不打开，不看启动参数
+	if v := os.Getenv(windowEnv); v != "" {
+		_ = os.Unsetenv(windowEnv)
+		o.Background = v == "0"
+	}
 	absent := false
 	if o.Background {
 		// 登录后启动：已有带壳的实例就什么也不做，不去唤起它的窗口
@@ -62,7 +67,7 @@ func RunUI(ctx context.Context, o Options) error {
 	defer cancel()
 
 	sh := shell.New(shell.Options{Listen: listen, DataDir: paths.DataDir, Background: o.Background})
-	sup := &supervisor{opts: o, listen: listen, dataDir: paths.DataDir, show: sh.Open, quit: sh.Quit}
+	sup := &supervisor{opts: o, listen: listen, dataDir: paths.DataDir, show: sh.Open, quit: sh.Quit, visible: sh.Visible}
 	go sup.loop(ctx, absent)
 
 	err = sh.Run(ctx)
@@ -77,6 +82,9 @@ func RunUI(ctx context.Context, o Options) error {
 	return err
 }
 
+// windowEnv 告诉重启后的程序窗口之前是否开着：1 或 0。
+const windowEnv = "RSAGENT_WINDOW"
+
 // supervisor 负责按需启动和回收本进程内的 core，以及在只跑壳时跟随服务的版本自更新。
 type supervisor struct {
 	opts    Options
@@ -84,6 +92,7 @@ type supervisor struct {
 	dataDir string
 	show    func()
 	quit    func()
+	visible func() (visible, known bool)
 
 	restartRequested atomic.Bool
 	selfUpdateTried  map[string]bool // 已尝试过自更新的 core 版本，避免反复
@@ -95,6 +104,9 @@ type supervisor struct {
 
 // restart 让 RunUI 退出后重新启动本程序，用于应用更新。
 func (s *supervisor) restart() {
+	if v, known := s.visible(); known {
+		_ = os.Setenv(windowEnv, map[bool]string{true: "1", false: "0"}[v])
+	}
 	s.restartRequested.Store(true)
 	s.quit()
 }
