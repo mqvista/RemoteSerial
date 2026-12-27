@@ -18,6 +18,7 @@ import Tag from '@/ui/Tag.vue'
 import TextBox from '@/ui/TextBox.vue'
 import { confirm, toast } from '@/ui/feedback'
 import { installDriver } from '@/settings/deploy'
+import RemoteUpdate from '@/remote/RemoteUpdate.vue'
 import { api } from '@/api'
 import type { RemoteForwardConfig, RemoteState } from '@/api'
 import { refresh, status } from '@/stores/status'
@@ -231,6 +232,7 @@ async function remove() {
         <Field :label="m('remote.address')"><TextBox v-model="form.address" :width="420" mono :placeholder="remote.address" /></Field>
         <Field :label="m('remote.token')"><TextBox v-model="form.token" type="password" :width="420" :placeholder="remote.hasToken ? '••••••••' : m('ui.notSet')" autocomplete="new-password" /></Field>
       </Group>
+      <RemoteUpdate :remote="remote" />
       <SaveBar :dirty="dirty" :busy="busy" @save="save" @revert="reset"><Btn kind="danger" @click="remove">{{ m('remote.delete') }}</Btn></SaveBar>
     </template>
   </Page>

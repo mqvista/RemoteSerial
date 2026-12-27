@@ -2722,6 +2722,11 @@ func UpdateCommand() Msg {
 	return Msg{Code: "update.command"}
 }
 
+// UpdateConfirming: Restarting and checking
+func UpdateConfirming() Msg {
+	return Msg{Code: "update.confirming"}
+}
+
 // UpdateCurrent: Current version
 func UpdateCurrent() Msg {
 	return Msg{Code: "update.current"}
@@ -2777,6 +2782,11 @@ func UpdateManifest() Msg {
 	return Msg{Code: "update.manifest"}
 }
 
+// UpdateNeedsPerson: Updating needs an administrator at that computer
+func UpdateNeedsPerson() Msg {
+	return Msg{Code: "update.needsPerson"}
+}
+
 // UpdateNoAddress: No update address is set
 func UpdateNoAddress() Msg {
 	return Msg{Code: "update.noAddress"}
@@ -2785,6 +2795,16 @@ func UpdateNoAddress() Msg {
 // UpdateNoBuild: No build for {platform}
 func UpdateNoBuild(platform any) Msg {
 	return Msg{Code: "update.noBuild", Args: map[string]any{"platform": platform}}
+}
+
+// UpdateNoTrial: This version is not waiting for confirmation
+func UpdateNoTrial() Msg {
+	return Msg{Code: "update.noTrial"}
+}
+
+// UpdateNotBack: The remote device did not come back in time
+func UpdateNotBack() Msg {
+	return Msg{Code: "update.notBack"}
 }
 
 // UpdateNotChecked: Not checked yet
@@ -2807,6 +2827,26 @@ func UpdateNotes() Msg {
 	return Msg{Code: "update.notes"}
 }
 
+// UpdatePreparing: Preparing
+func UpdatePreparing() Msg {
+	return Msg{Code: "update.preparing"}
+}
+
+// UpdateRemotePackageText: Connections in use on {name} are interrupted, and a failed update is not undone automatically.
+func UpdateRemotePackageText(name any) Msg {
+	return Msg{Code: "update.remotePackageText", Args: map[string]any{"name": name}}
+}
+
+// UpdateRemoteText: Connections in use on {name} are interrupted.
+func UpdateRemoteText(name any) Msg {
+	return Msg{Code: "update.remoteText", Args: map[string]any{"name": name}}
+}
+
+// UpdateRemoteTo: Update to {version}
+func UpdateRemoteTo(version any) Msg {
+	return Msg{Code: "update.remoteTo", Args: map[string]any{"version": version}}
+}
+
 // UpdateReplaceFailed: {file} could not be replaced
 func UpdateReplaceFailed(file any) Msg {
 	return Msg{Code: "update.replaceFailed", Args: map[string]any{"file": file}}
@@ -2815,6 +2855,21 @@ func UpdateReplaceFailed(file any) Msg {
 // UpdateRestartFailed: The program was replaced, but the service could not be restarted
 func UpdateRestartFailed() Msg {
 	return Msg{Code: "update.restartFailed"}
+}
+
+// UpdateRolledBack: Version {version} did not get back in touch; the previous version was restored
+func UpdateRolledBack(version any) Msg {
+	return Msg{Code: "update.rolledBack", Args: map[string]any{"version": version}}
+}
+
+// UpdateSending: Sending {percent}%
+func UpdateSending(percent any) Msg {
+	return Msg{Code: "update.sending", Args: map[string]any{"percent": percent}}
+}
+
+// UpdateTooOld: The remote version is too old; update it from its admin page once
+func UpdateTooOld() Msg {
+	return Msg{Code: "update.tooOld"}
 }
 
 // UpdateUnsupported: This instance cannot update itself

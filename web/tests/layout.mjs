@@ -15,7 +15,7 @@ const shots = readme ? fileURLToPath(new URL('../../docs/images', import.meta.ur
 const only = arg('--only')
 const scale = readme ? 2 : Number(arg('--scale') || 1)
 
-const pages = ['/', '/serial/b1', '/serial/b3', '/serial/b4', '/serial/b1/recordings', '/serial/b1/settings', '/serial/new', '/subnets/192.0.2.0_24', '/subnets/new', '/remotes/r1', '/remotes/r2', '/remotes/r1/settings', '/remotes/new', '/tailscale', '/tailscale/peers', '/tailscale/settings', '/tailcat', '/direct', '/access', '/settings', '/logs', '/about']
+const pages = ['/', '/serial/b1', '/serial/b3', '/serial/b4', '/serial/b1/recordings', '/serial/b1/settings', '/serial/new', '/subnets/192.0.2.0_24', '/subnets/new', '/remotes/r1', '/remotes/r2', '/remotes/r1/settings', '/remotes/r2/settings', '/remotes/new', '/tailscale', '/tailscale/peers', '/tailscale/settings', '/tailcat', '/direct', '/access', '/settings', '/logs', '/about']
 const freshPages = ['/', '/tailscale', '/tailcat', '/direct', '/access', '/logs']
 const readmeShots = { '/': 'overview', '/serial/b1': 'serial', '/remotes/r1': 'remote' }
 const scenes = readme ? [['demo', Object.keys(readmeShots)]] : [['full', pages], ['fresh', freshPages]]

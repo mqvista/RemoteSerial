@@ -24,7 +24,7 @@ func hostName() string {
 }
 
 // newAccess 把 Tailcat 与直连通道接到管理界面和串口桥接上。
-func newAccess(paths config.Paths, log *slog.Logger, srv *web.Server, bridges *bridge.Manager, onChange func()) (*access.Host, error) {
+func newAccess(paths config.Paths, log *slog.Logger, srv *web.Server, bridges *bridge.Manager, updateWay string, onChange func()) (*access.Host, error) {
 	return access.New(access.Options{
 		Dir: paths.RemoteDir,
 		Log: log,
@@ -37,7 +37,11 @@ func newAccess(paths config.Paths, log *slog.Logger, srv *web.Server, bridges *b
 			b, ok := bridges.Get(id)
 			return serialDevice{b}, ok
 		},
-		Info:     func() link.Info { return hostInfo(bridges) },
+		Info: func() link.Info {
+			info := hostInfo(bridges)
+			info.Update = updateWay
+			return info
+		},
 		OnActive: bridges.SetHosted,
 		OnChange: onChange,
 	})

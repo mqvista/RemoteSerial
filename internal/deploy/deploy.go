@@ -269,7 +269,7 @@ func updateTargets(o Options) []updateTarget {
 func updateApply(o Options) (replaced []string, err error) {
 	p, bin, binSum, ok := update.PendingBinary(o.DataDir)
 	if !ok {
-		return nil, msg.UpdateNotDownloaded()
+		return nil, updateMissing()
 	}
 	for _, t := range updateTargets(o) {
 		if sum, err := update.FileSHA256(t.exe); err == nil && strings.EqualFold(sum, binSum) {
@@ -292,6 +292,8 @@ func updateApply(o Options) (replaced []string, err error) {
 	}
 	return replaced, nil
 }
+
+func updateMissing() error { return msg.UpdateNotDownloaded() }
 
 // writableDir 判断当前进程能否在目录里创建文件。
 func writableDir(dir string) bool {

@@ -235,8 +235,10 @@ export interface RemoteStatus {
   since?: string
   rttMs?: number
   path: { addr?: string; relay?: string }
-  info?: { name: string; version: string; os?: string; devices: RemoteDevice[] }
+  info?: { name: string; version: string; os?: string; devices: RemoteDevice[]; update?: 'remote' | 'package' | 'blocked' } // update：能不能远程升级，空为版本太旧
   forwards: RemoteForward[]
+  updateTo?: string // 可以升级到的版本
+  update?: { phase: 'preparing' | 'sending' | 'confirming' | 'done' | 'failed'; version?: string; sent?: number; total?: number; problem?: MsgPayload }
 }
 
 export interface RemoteDevice {

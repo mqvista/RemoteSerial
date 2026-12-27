@@ -61,7 +61,7 @@ Environment:
 	f.StringVar(&c.o.LogLevel, "log-level", "", "debug | info | warn | error, overrides the config")
 	root.AddCommand(
 		c.uiCmd(), c.runCmd(), c.quitCmd(),
-		c.serviceCmd(), c.deployCmd(), c.updateCmd(),
+		c.serviceCmd(), c.deployCmd(), c.updateCmd(), c.updateWatchCmd(),
 		c.channelCmd(), c.accessCmd(), c.remoteCmd(),
 		c.provisionCmd(), c.tailscaleCmd(), c.screenCmd(), c.ctlCmd(),
 		&cobra.Command{

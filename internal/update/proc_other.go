@@ -30,12 +30,15 @@ func SpawnDetached(exe string, args []string, extraEnv []string) error {
 	return cmd.Start()
 }
 
+// 启动时就记下自己的路径：Linux 上程序文件改名后，os.Executable 会跟着变成旧文件的新名字，
+// 替换后再取就会重新启动旧版本。
+var selfPath, errSelfPath = os.Executable()
+
 // RestartSelf 用 exec 原地替换进程映像，PID 不变，systemd 不会察觉。
 // 成功时不返回。
 func RestartSelf() error {
-	exe, err := os.Executable()
-	if err != nil {
-		return err
+	if errSelfPath != nil {
+		return errSelfPath
 	}
-	return syscall.Exec(exe, os.Args, os.Environ())
+	return syscall.Exec(selfPath, os.Args, os.Environ())
 }

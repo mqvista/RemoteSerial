@@ -544,6 +544,7 @@ export interface MessageParams {
   'update.checkFirst': undefined
   'update.checking': undefined
   'update.command': undefined
+  'update.confirming': undefined
   'update.current': undefined
   'update.discard': undefined
   'update.downloadFailed': undefined
@@ -555,14 +556,24 @@ export interface MessageParams {
   'update.lastCheck': undefined
   'update.latest': undefined
   'update.manifest': undefined
+  'update.needsPerson': undefined
   'update.noAddress': undefined
   'update.noBuild': { platform: string | number }
+  'update.noTrial': undefined
+  'update.notBack': undefined
   'update.notChecked': undefined
   'update.notDownloaded': undefined
   'update.notPackage': undefined
   'update.notes': undefined
+  'update.preparing': undefined
+  'update.remotePackageText': { name: string | number }
+  'update.remoteText': { name: string | number }
+  'update.remoteTo': { version: string | number }
   'update.replaceFailed': { file: string | number }
   'update.restartFailed': undefined
+  'update.rolledBack': { version: string | number }
+  'update.sending': { percent: string | number }
+  'update.tooOld': undefined
   'update.unsupported': undefined
   'update.upToDate': undefined
   'update.update': undefined

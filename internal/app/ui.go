@@ -100,6 +100,9 @@ func (s *supervisor) followCoreVersion() {
 	if v == "" || v == buildinfo.Version {
 		return
 	}
+	if _, trial := update.ReadTrial(s.dataDir); trial {
+		return // 新版本还没有得到确认，可能换回
+	}
 	if s.selfUpdateTried == nil {
 		s.selfUpdateTried = map[string]bool{}
 	}

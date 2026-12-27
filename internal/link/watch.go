@@ -17,7 +17,15 @@ type Info struct {
 	Version string   `json:"version"`
 	OS      string   `json:"os,omitempty"`
 	Devices []Device `json:"devices"`
+	Update  string   `json:"update,omitempty"` // 能不能远程升级，见 UpdateRemote 等；空表示版本太旧，没有这个功能
 }
+
+// 远程升级的方式（R-012）。
+const (
+	UpdateRemote  = "remote"  // 可以，得不到确认时自动换回旧版本
+	UpdatePackage = "package" // 可以，由套件管理器安装，不能自动换回
+	UpdateBlocked = "blocked" // 替换文件要有人在现场授权
+)
 
 // Device 是被控端共享的一个设备。
 type Device struct {

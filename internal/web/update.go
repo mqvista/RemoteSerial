@@ -2,12 +2,16 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"time"
 
+	"rsagent/internal/buildinfo"
 	"rsagent/internal/deploy"
 	"rsagent/internal/i18n"
+	"rsagent/internal/link"
 	"rsagent/internal/msg"
+	"rsagent/internal/update"
 )
 
 // GET /api/update/status
@@ -74,10 +78,21 @@ func (s *Server) handleUpdateClear(w http.ResponseWriter, _ *http.Request) {
 // 单进程模式：需要时提权替换文件，然后本进程重启。
 // 服务模式：服务进程以 SYSTEM 运行，直接替换；重启服务交给独立子进程，
 // 远端托盘程序发现 core 版本变化后会自行替换并重启。
+//
+// confirmWithin 大于 0 时为远程升级（R-012）：新版本要在这么多秒内得到确认，否则自动换回。
 func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 	if s.deps.Updater == nil {
 		writeErr(w, http.StatusNotFound, msg.UpdateUnsupported())
 		return
+	}
+	var req struct {
+		ConfirmWithin int `json:"confirmWithin"`
+	}
+	if r.ContentLength > 0 {
+		if err := decode(w, r, &req); err != nil {
+			fail(w, err)
+			return
+		}
 	}
 	if st := s.deps.Updater.Status(); st.PackageManager != "" {
 		if err := s.deps.Updater.ApplyPackages(); err != nil {
@@ -103,8 +118,23 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 	by := requesterLabel(r)
 	s.deps.Log.Info("applying update", "version", st.Downloaded.Version, "mode", s.deps.Mode, "by", by)
 
+	if req.ConfirmWithin > 0 {
+		service := s.deps.Mode == "service"
+		if deploy.UpdateWay(opts, s.deps.Restart != nil, service) == link.UpdateBlocked {
+			writeErr(w, http.StatusConflict, msg.UpdateNeedsPerson())
+			return
+		}
+		within := time.Duration(min(max(req.ConfirmWithin, 20), 3600)) * time.Second
+		if err := deploy.BeginTrial(opts, service, s.deps.Paths.ConfigFile, st.Current, within); err != nil {
+			s.deps.Log.Error("cannot prepare the rollback, the update was not applied", "err", err)
+			writeErr(w, http.StatusInternalServerError, err)
+			return
+		}
+	}
+
 	if s.deps.Mode == "service" {
 		if err := deploy.Run(opts, deploy.ActionUpdateApply); err != nil {
+			update.CancelTrial(opts.DataDir)
 			s.deps.Log.Warn("applying the update failed", "err", err)
 			writeErr(w, http.StatusInternalServerError, err)
 			return
@@ -127,6 +157,7 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 
 	res := deploy.Execute(opts, deploy.ActionUpdateApply)
 	if !res.OK {
+		update.CancelTrial(opts.DataDir)
 		s.deps.Log.Warn("applying the update failed", "err", res.Problem.In("en"))
 		writeJSON(w, http.StatusBadRequest, errorBody{Error: res.Problem.In(string(i18n.Current())), Payload: *res.Problem})
 		return
@@ -200,4 +231,48 @@ func (s *Server) handleUpdateAuto(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 	writeJSON(w, http.StatusAccepted, st)
+}
+
+// POST /api/update/offer：控制端送来发布清单，返回本机需要的文件（R-012）。
+func (s *Server) handleUpdateOffer(w http.ResponseWriter, r *http.Request) {
+	if s.deps.Updater == nil {
+		fail(w, msg.UpdateUnsupported())
+		return
+	}
+	var m update.Manifest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&m); err != nil {
+		writeErr(w, http.StatusBadRequest, msg.UpdateBadManifest().With(err))
+		return
+	}
+	files, err := s.deps.Updater.Offer(m)
+	if err != nil {
+		writeErr(w, http.StatusConflict, err)
+		return
+	}
+	s.deps.Log.Info("update offered", "version", m.Version, "files", len(files), "by", requesterLabel(r))
+	writeJSON(w, http.StatusOK, map[string]any{"files": files})
+}
+
+// PUT /api/update/file/{sha256}：收下一个安装文件。
+func (s *Server) handleUpdateFile(w http.ResponseWriter, r *http.Request) {
+	if s.deps.Updater == nil {
+		fail(w, msg.UpdateUnsupported())
+		return
+	}
+	if err := s.deps.Updater.Receive(r.PathValue("sha256"), r.Body); err != nil {
+		writeErr(w, http.StatusConflict, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.deps.Updater.Status())
+}
+
+// POST /api/update/confirm：确认新版本运行正常，不再换回。
+func (s *Server) handleUpdateConfirm(w http.ResponseWriter, r *http.Request) {
+	if err := update.ConfirmTrial(s.deps.Paths.DataDir, buildinfo.Version); err != nil {
+		writeErr(w, http.StatusConflict, err)
+		return
+	}
+	s.deps.Log.Info("the new version is confirmed", "version", buildinfo.Version, "by", requesterLabel(r))
+	s.hub.Notify()
+	w.WriteHeader(http.StatusNoContent)
 }

@@ -45,10 +45,11 @@ export const status = {
   remotes: [
     {
       id: 'r1', name: 'Workshop 3', channel: 'tailcat', address: 'tc…GQEu', hasToken: false, enabled: true, state: 'online', since: ago(11520), rttMs: 4.2, path: { addr: '203.0.113.8:41641' },
-      info: { name: 'WORKSHOP-3', version: '0.7.0', os: 'windows', devices: [device('b1', 'PLC programming port', 'COM1', '19200 8E1'), device('b2', 'Temperature meter', 'COM4', '9600 8N1', { user: 'night shift' }), device('b3', 'Printer', 'COM5', '9600 8N1', { code: 'DEVICE_STOPPED' })] },
+      updateTo: '0.8.0', update: { phase: 'sending', version: '0.8.0', sent: 13000000, total: 31457280 },
+      info: { name: 'WORKSHOP-3', version: '0.7.0', os: 'windows', update: 'remote', devices: [device('b1', 'PLC programming port', 'COM1', '19200 8E1'), device('b2', 'Temperature meter', 'COM4', '9600 8N1', { user: 'night shift' }), device('b3', 'Printer', 'COM5', '9600 8N1', { code: 'DEVICE_STOPPED' })] },
       forwards: [forward('b1', 'PLC programming port', 2230, { enabled: false, listening: false, virtual: true, virtualPort: 'COM5', virtualOpen: true }), forward('b2', 'Temperature meter', 2231, { problem: { code: 'link.BUSY' } })],
     },
-    { id: 'r2', name: 'Test bench', channel: 'direct', address: '192.0.2.40:7891', hasToken: true, enabled: true, state: 'offline', problem: { code: 'remote.unreachable', detail: 'dial tcp 192.0.2.40:7891: i/o timeout' }, path: {}, info: { name: 'BENCH', version: '0.7.0', os: 'linux', devices: [device('b1', 'Load cell', 'ttyUSB0', '57600 8N1')] }, forwards: [forward('b1', 'Load cell', 2232)] },
+    { id: 'r2', name: 'Test bench', channel: 'direct', address: '192.0.2.40:7891', hasToken: true, enabled: true, state: 'offline', problem: { code: 'remote.unreachable', detail: 'dial tcp 192.0.2.40:7891: i/o timeout' }, path: {}, updateTo: '0.8.0', update: { phase: 'failed', version: '0.8.0', problem: { code: 'update.rolledBack', args: { version: '0.8.0' } } }, info: { name: 'BENCH', version: '0.7.0', os: 'linux', update: 'remote', devices: [device('b1', 'Load cell', 'ttyUSB0', '57600 8N1')] }, forwards: [forward('b1', 'Load cell', 2232)] },
     { id: 'r3', name: 'New site', channel: 'tailcat', address: 'tc…9fKa', hasToken: false, enabled: true, state: 'pairing', problem: { code: 'link.PAIRING_REQUIRED' }, path: {}, forwards: [] },
   ],
 }

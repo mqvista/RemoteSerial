@@ -83,7 +83,7 @@ flowchart LR
 | `internal/web` | HTTP API、来源识别与登录、事件推送、网页终端、嵌入的前端 |
 | `internal/config` | 配置文件与数据目录布局 |
 | `internal/deploy` | 开机启动、系统服务、防火墙、WebView2、提权子进程 |
-| `internal/update` | 自更新 |
+| `internal/update` | 自更新；远程升级的接收、试运行与换回（R-012） |
 | `internal/shell` | 托盘与窗口 |
 | `internal/netproxy` | 前置代理 |
 | `internal/photonicat` | Photonicat 2 小屏幕页 |

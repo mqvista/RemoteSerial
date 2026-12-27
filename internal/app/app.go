@@ -11,6 +11,7 @@ import (
 	"rsagent/internal/bridge"
 	"rsagent/internal/buildinfo"
 	"rsagent/internal/config"
+	"rsagent/internal/deploy"
 	"rsagent/internal/i18n"
 	"rsagent/internal/logging"
 	"rsagent/internal/netproxy"
@@ -132,6 +133,12 @@ func Run(ctx context.Context, o Options) error {
 		OnChange:  hub.Notify,
 	})
 	go upd.AutoCheckLoop(ctx)
+	if err := update.JoinTrial(paths.DataDir, buildinfo.Version); err != nil {
+		lg.Error("this version is on trial but cannot be rolled back", "err", err)
+	} else if t, ok := update.ReadTrial(paths.DataDir); ok && t.To == buildinfo.Version {
+		lg.Info("this version is on trial until the remote side confirms it", "previous", t.From, "deadline", t.Deadline)
+	}
+	updateWay := deploy.UpdateWay(deploy.Options{ExePath: currentExe(), DataDir: paths.DataDir, Listen: cfg.Listen}, o.Restart != nil, o.Mode == "service")
 
 	srv = web.New(web.Deps{
 		Log:         lg.Logger,
@@ -153,7 +160,7 @@ func Run(ctx context.Context, o Options) error {
 		Proxy:       prx,
 	})
 	con.srv = srv
-	host, err := newAccess(paths, lg.Logger.With("mod", "access"), srv, bridges, hub.Notify)
+	host, err := newAccess(paths, lg.Logger.With("mod", "access"), srv, bridges, updateWay, hub.Notify)
 	if err != nil {
 		// 信任名单读不出来时不开放通道，其余功能照常
 		lg.Error("remote access unavailable", "err", err)
@@ -164,7 +171,7 @@ func Run(ctx context.Context, o Options) error {
 	}
 	remotes, err := remote.New(remote.Options{
 		Dir: paths.RemoteDir, Log: lg.Logger.With("mod", "remote"), Name: hostName(),
-		DialTailnet: node.Dial, OnChange: hub.Notify,
+		DialTailnet: node.Dial, OnChange: hub.Notify, Releases: upd,
 	})
 	if err != nil {
 		lg.Error("saved remote devices unavailable", "err", err)

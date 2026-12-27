@@ -80,6 +80,9 @@ func (s *Server) remoteRoutes(api *http.ServeMux) {
 	api.HandleFunc("POST /api/remotes/{id}/retry", s.withRemotes(func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, s.remotes.Retry(r.PathValue("id"))
 	}))
+	api.HandleFunc("POST /api/remotes/{id}/update", s.withRemotes(func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return nil, s.remotes.StartUpdate(r.PathValue("id"))
+	}))
 	api.HandleFunc("PUT /api/remotes/{id}/forwards", s.withRemotes(func(w http.ResponseWriter, r *http.Request) (any, error) {
 		var f remote.Forward
 		if err := decode(w, r, &f); err != nil {

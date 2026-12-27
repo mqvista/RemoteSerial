@@ -26,6 +26,7 @@ import (
 	"rsagent/internal/link"
 	"rsagent/internal/msg"
 	"rsagent/internal/secret"
+	"rsagent/internal/update"
 	"rsagent/internal/vserial"
 )
 
@@ -37,6 +38,7 @@ type Remote struct {
 	Token    string    `json:"token,omitempty"`
 	Enabled  bool      `json:"enabled"`
 	Forwards []Forward `json:"forwards,omitempty"`
+	Updating string    `json:"updating,omitempty"` // 已让它安装、还没有确认的版本（update.go）
 }
 
 // Forward 是一个本机端口，只监听 127.0.0.1。
@@ -59,6 +61,7 @@ type Options struct {
 	Name        string // 本机名，显示在远端的授权列表里
 	DialTailnet func(ctx context.Context, network, addr string) (net.Conn, error)
 	OnChange    func()
+	Releases    Releases // 升级远端用的安装文件，空表示不支持
 }
 
 // Manager 管理全部远端。
@@ -73,6 +76,9 @@ type Manager struct {
 	mu      sync.Mutex
 	remotes []Remote
 	links   map[string]*peerLink
+	updates map[string]UpdateStatus
+
+	background sync.WaitGroup
 }
 
 // New 读入保存的远端并开始连接。
@@ -83,7 +89,7 @@ func New(o Options) (*Manager, error) {
 	if o.OnChange == nil {
 		o.OnChange = func() {}
 	}
-	m := &Manager{o: o, links: map[string]*peerLink{}}
+	m := &Manager{o: o, links: map[string]*peerLink{}, updates: map[string]UpdateStatus{}}
 	if err := secret.ReadJSON(m.path(), &m.remotes); err != nil {
 		return nil, err
 	}
@@ -95,6 +101,11 @@ func New(o Options) (*Manager, error) {
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
 	m.reconcile()
+	for _, r := range m.snapshot() {
+		if r.Updating != "" {
+			m.background.Go(func() { m.confirmUpdate(r.ID, r.Updating) })
+		}
+	}
 	return m, nil
 }
 
@@ -118,6 +129,7 @@ func loadKey(path string) (key.NodePrivate, error) {
 
 // Close 断开全部远端并关闭本机端口。
 func (m *Manager) Close() {
+	defer m.background.Wait()
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
 	m.cancel()
@@ -424,6 +436,8 @@ type Status struct {
 	Path     Path            `json:"path"`
 	Info     *link.Info      `json:"info,omitempty"` // 离线后保留最后一次的内容
 	Forwards []ForwardStatus `json:"forwards"`
+	UpdateTo string          `json:"updateTo,omitempty"` // 可以升级到的版本
+	Update   *UpdateStatus   `json:"update,omitempty"`   // 最近一次升级
 }
 
 // ForwardStatus 是一个本机端口的状态。
@@ -441,6 +455,12 @@ type ForwardStatus struct {
 // Status 返回全部远端的状态，按保存的顺序。
 func (m *Manager) Status() []Status {
 	out := []Status{}
+	latest := ""
+	if m.o.Releases != nil {
+		if l := m.o.Releases.Status().Latest; l != nil {
+			latest = l.Version
+		}
+	}
 	for _, r := range m.snapshot() {
 		s := Status{ID: r.ID, Name: r.Name, HasToken: r.Token != "", Enabled: r.Enabled, State: StateOff, Forwards: []ForwardStatus{}}
 		if a, err := link.ParseAddress(r.Address); err == nil {
@@ -462,6 +482,14 @@ func (m *Manager) Status() []Status {
 			s.Name = s.Info.Name
 		}
 		s.Name = cmp.Or(s.Name, s.Address)
+		if latest != "" && s.Info != nil && update.Newer(s.Info.Version, latest) {
+			s.UpdateTo = latest
+		}
+		m.mu.Lock()
+		if u, ok := m.updates[r.ID]; ok {
+			s.Update = &u
+		}
+		m.mu.Unlock()
 		out = append(out, s)
 	}
 	return out

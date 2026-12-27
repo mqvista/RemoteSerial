@@ -124,6 +124,7 @@ export const api = {
     request<{ remotes: RemoteStatus[] }>(`/api/remotes/${encodeURIComponent(id)}`, json('PATCH', r)),
   deleteRemote: (id: string) => request<{ remotes: RemoteStatus[] }>(`/api/remotes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   retryRemote: (id: string) => request<{ remotes: RemoteStatus[] }>(`/api/remotes/${encodeURIComponent(id)}/retry`, { method: 'POST' }),
+  startRemoteUpdate: (id: string) => request<{ remotes: RemoteStatus[] }>(`/api/remotes/${encodeURIComponent(id)}/update`, { method: 'POST' }),
   setForward: (id: string, f: RemoteForwardConfig) => request<{ port: number }>(`/api/remotes/${encodeURIComponent(id)}/forwards`, json('PUT', f)),
   deleteForward: (id: string, target: string, device = '') =>
     request<{ remotes: RemoteStatus[] }>(`/api/remotes/${encodeURIComponent(id)}/forwards?${new URLSearchParams({ target, device })}`, { method: 'DELETE' }),

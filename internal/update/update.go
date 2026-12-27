@@ -88,6 +88,15 @@ type Status struct {
 	PackageManager string `json:"packageManager,omitempty"` // opkg | apk
 	UpgradeCommand string `json:"upgradeCommand,omitempty"` // 也可以在路由器上手动执行的命令
 	Installing     bool   `json:"installing,omitempty"`     // 套件管理器正在安装
+	// 远程升级（R-012）
+	Trial      *TrialStatus `json:"trial,omitempty"`      // 新版本等待确认
+	RolledBack string       `json:"rolledBack,omitempty"` // 上次没有得到确认而换回的版本
+}
+
+// TrialStatus 是等待确认的新版本。
+type TrialStatus struct {
+	To       string    `json:"to"`
+	Deadline time.Time `json:"deadline"`
 }
 
 // Options 是 Updater 的参数。
@@ -112,7 +121,8 @@ type Updater struct {
 	dl  context.CancelFunc
 	err error
 
-	failed error // 最近一次错误
+	failed  error     // 最近一次错误
+	offered []PkgFile // 控制端要送来的文件（offer.go）
 }
 
 // Platform 返回当前平台键。
@@ -155,6 +165,9 @@ func New(o Options) *Updater {
 	if u.st.PackageManager != "" {
 		u.checkPackageApplied(o.DataDir)
 	}
+	if v := RolledBack(o.DataDir); v != "" {
+		u.failed = msg.UpdateRolledBack(v)
+	}
 	return u
 }
 
@@ -164,6 +177,10 @@ func (u *Updater) Status() Status {
 	defer u.mu.Unlock()
 	s := u.st
 	s.Error, s.Problem = i18n.Say(u.failed), msg.ProblemOf(u.failed)
+	s.RolledBack = RolledBack(filepath.Dir(u.dir))
+	if t, ok := ReadTrial(filepath.Dir(u.dir)); ok {
+		s.Trial = &TrialStatus{To: t.To, Deadline: t.Deadline}
+	}
 	if s.Latest != nil {
 		l := *s.Latest
 		s.Latest = &l
@@ -301,6 +318,29 @@ func (u *Updater) fetchManifest(ctx context.Context, url string) (*Manifest, err
 		return nil, msg.UpdateBadManifest()
 	}
 	return &m, nil
+}
+
+// Manifest 读取发布清单，供控制端升级其他电脑。
+func (u *Updater) Manifest(ctx context.Context) (*Manifest, error) {
+	return u.fetchManifest(ctx, u.Status().URL)
+}
+
+// Fetch 打开清单中的一个文件，供控制端转送。
+func (u *Updater) Fetch(ctx context.Context, url string) (io.ReadCloser, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "rsagent/"+u.st.Current)
+	resp, err := u.client.Do(req)
+	if err != nil {
+		return nil, msg.UpdateDownloadFailed().With(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		_ = resp.Body.Close()
+		return nil, msg.UpdateDownloadFailed().With(fmt.Errorf("HTTP %d", resp.StatusCode))
+	}
+	return resp.Body, nil
 }
 
 // StartDownload 在后台下载最新版本，立即返回。进度通过 Status 查看。

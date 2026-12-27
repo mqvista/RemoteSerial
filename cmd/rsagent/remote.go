@@ -132,6 +132,9 @@ from stdin because they are secrets. On the remote, "rsagent channel address" pr
 			_, err := a.call("DELETE", remotePath(r), nil)
 			return err
 		}),
+		on("update <remote>", "Update rsagent on the remote; it returns to the previous version if it does not come back", cobra.ExactArgs(1), func(a *apiClient, r remote.Status, _ []string) error {
+			return updateRemote(a, r)
+		}),
 		open,
 		on("close <remote> <device>|web", "Close a local port and remove the virtual serial port", cobra.ExactArgs(2), func(a *apiClient, r remote.Status, args []string) error {
 			f, err := findForward(r, args[0])
@@ -143,6 +146,34 @@ from stdin because they are secrets. On the remote, "rsagent channel address" pr
 			return err
 		}),
 	)
+}
+
+// updateRemote 开始升级并等到结果。
+func updateRemote(a *apiClient, r remote.Status) error {
+	if _, err := a.call("POST", remotePath(r)+"/update", nil); err != nil {
+		return err
+	}
+	shown := ""
+	for ; ; time.Sleep(time.Second) {
+		now, err := findRemote(a, r.ID)
+		if err != nil {
+			return err
+		}
+		u := now.Update
+		if u == nil {
+			return errors.New("the update was interrupted; see rsagent remote list")
+		}
+		if u.Phase != shown {
+			shown = u.Phase
+			fmt.Println(strings.TrimSpace(u.Phase + " " + u.Version))
+		}
+		switch u.Phase {
+		case remote.PhaseDone:
+			return nil
+		case remote.PhaseFailed:
+			return errors.New(u.Problem.In("en"))
+		}
+	}
 }
 
 // openVirtual 开启虚拟串口并等到系统分配串口名。

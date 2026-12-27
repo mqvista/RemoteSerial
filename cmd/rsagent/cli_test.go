@@ -52,6 +52,7 @@ func TestCommandsUsedElsewhere(t *testing.T) {
 		"tailscale start",
 		"screen photonicat install",
 		"update --check --force --url u",
+		"update-watch --data-dir /d --listen 127.0.0.1:1",
 		"quit",
 		"version",
 		"ctl status --data-dir /d",

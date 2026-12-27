@@ -16,7 +16,6 @@ import (
 	"rsagent/internal/config"
 	"rsagent/internal/deploy"
 	"rsagent/internal/msg"
-	"rsagent/internal/platform"
 	"rsagent/internal/update"
 )
 
@@ -76,12 +75,12 @@ func (c *cli) runService() error {
 	o := c.o
 	o.Mode = "service"
 	return deploy.RunAsService(dopts, func(ctx context.Context) error {
-		if runtime.GOOS != "darwin" && !platform.OpenWrt() {
+		if runtime.GOOS == "windows" {
 			return app.Run(ctx, o)
 		}
-		// macOS 的服务以用户身份运行，没有权限让 launchd 重启自己；OpenWrt 上让 procd 重启自己
-		// 又会连带结束发起重启的进程。两者都在更新后于本进程内停掉 core，再 exec 新程序，
-		// PID 不变，服务管理器不会察觉。
+		// macOS 的服务以用户身份运行，没有权限让 launchd 重启自己；systemd 与 procd 重启服务时
+		// 又会连带结束发起重启的进程。所以更新后都在本进程内停掉 core，再 exec 新程序，PID 不变，
+		// 服务管理器不会察觉。
 		cctx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		var restart atomic.Bool
