@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 外壳：左侧对象树，右侧当前对象的工作区。窄窗口里对象树收成抽屉。
-import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import TreeLink from './TreeLink.vue'
 import MenuButton from '@/ui/MenuButton.vue'
@@ -35,23 +35,22 @@ const open = ref(false)
 const side = ref<HTMLElement>()
 let opener: HTMLElement | null = null
 
-function show() {
+async function show() {
   opener = document.activeElement as HTMLElement | null
   open.value = true
-  side.value?.showPopover()
-  side.value?.querySelector<HTMLElement>('[aria-current], a')?.focus()
+  await nextTick() // 收起时不可聚焦
+  side.value?.querySelector<HTMLElement>('[aria-current], a')?.focus({ preventScroll: true })
 }
 function hide() {
   if (!open.value) return
   open.value = false
-  if (side.value?.matches(':popover-open')) side.value.hidePopover()
-  opener?.focus()
+  void nextTick(() => opener?.focus({ preventScroll: true }))
 }
 function onResize(e: MediaQueryListEvent) {
   hide()
   narrow.value = e.matches
 }
-// popover="manual" 不会自己关闭：按 Esc、点抽屉以外、选了一项都关
+// 按 Esc、点抽屉以外、选了一项都关
 const onKey = (e: KeyboardEvent) => e.key === 'Escape' && hide()
 const onPress = (e: PointerEvent) => open.value && !side.value?.contains(e.target as Node) && hide()
 onMounted(() => {
@@ -69,8 +68,8 @@ provide(menuKey, { narrow, open, show })
 </script>
 
 <template>
-  <div class="app">
-    <nav id="side" ref="side" class="side" :aria-label="m('nav.label')" :popover="narrow ? 'manual' : undefined" :role="narrow ? 'dialog' : undefined" :aria-modal="open || undefined">
+  <div class="app" :class="{ open }">
+    <nav id="side" ref="side" class="side" :aria-label="m('nav.label')" :inert="narrow && !open" :role="narrow ? 'dialog' : undefined" :aria-modal="open || undefined">
       <b class="host clip" :title="status?.host">{{ status?.host }}</b>
       <div class="tree">
         <TreeLink :to="{ name: 'overview' }" icon="home" :label="m('nav.overview')" />
@@ -140,20 +139,26 @@ provide(menuKey, { narrow, open, show })
 </template>
 
 <style scoped>
+/* 侧栏贴着自己那一列的右边，列宽变化时它与右侧内容一起移动，像被推开 */
 .app {
+  --side: 248px;
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: var(--side) minmax(0, 1fr);
   height: 100dvh;
+  overflow: clip;
+  transition: grid-template-columns 0.32s cubic-bezier(0.2, 0, 0, 1);
 }
 main {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  position: relative;
   container: page / inline-size;
 }
 .side {
-  border: 0;
+  justify-self: end;
+  width: var(--side);
   border-right: 1px solid var(--line);
   background: var(--soft);
   color: inherit;
@@ -223,31 +228,33 @@ main {
 }
 @media (max-width: 820px) {
   .app {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 0 minmax(0, 1fr);
+  }
+  .app.open {
+    grid-template-columns: var(--side) minmax(0, 1fr);
+  }
+  /* 展开时内容保持原宽，整体右移，不挤压 */
+  main {
+    width: 100vw;
+  }
+  main::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgb(0 0 0 / 0.35);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.32s cubic-bezier(0.2, 0, 0, 1);
+  }
+  .open main::after {
+    opacity: 1;
   }
   .side {
-    position: fixed;
-    inset: 0 auto 0 0;
-    margin: 0;
-    padding: 0;
-    width: min(280px, 86vw);
-    height: 100dvh;
-    max-height: none;
-    display: none;
-    translate: -100%;
-    transition: translate 0.2s, overlay 0.2s allow-discrete, display 0.2s allow-discrete;
+    visibility: hidden;
+    transition: visibility 0.32s;
   }
-  .side:popover-open {
-    display: flex;
-    translate: 0;
-  }
-  @starting-style {
-    .side:popover-open {
-      translate: -100%;
-    }
-  }
-  .side::backdrop {
-    background: rgb(0 0 0 / 0.35);
+  .open .side {
+    visibility: visible;
   }
 }
 </style>

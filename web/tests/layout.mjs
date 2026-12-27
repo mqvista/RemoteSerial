@@ -176,6 +176,38 @@ for (const [scene, list] of scenes) {
     }
   }
 }
+// 侧栏的展开与收起：右侧内容要始终贴着侧栏一起移动，先快后慢
+if (!readme && !only) {
+  mock.setScene('full')
+  const size = (width) => page('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: 1, mobile: false })
+  await size(1000)
+  await page('Page.navigate', { url: mock.url + '/' })
+  await run("new Promise((ok) => setTimeout(ok, 800))")
+  const record = "(window.moves = [], new Promise((ok) => { const t0 = performance.now(); const f = () => { const s = document.querySelector('#side').getBoundingClientRect(), m = document.querySelector('main').getBoundingClientRect(); moves.push([performance.now() - t0, s.right, m.left]); performance.now() - t0 < 700 ? requestAnimationFrame(f) : ok(moves) }; f() }))"
+  const steps = [
+    ['narrowing the window', () => size(700), 0],
+    ['opening the menu', () => run("document.querySelector('.menu').click()"), 248],
+    ['closing the menu', () => run("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))"), 0],
+    ['widening the window', () => size(1000), 248],
+  ]
+  for (const [what, act, end] of steps) {
+    const rec = run(record)
+    await act()
+    const moves = await rec
+    if (shots && what === 'opening the menu') await writeFile(join(shots, 'menu-open.png'), Buffer.from((await page('Page.captureScreenshot', { format: 'png' })).data, 'base64'))
+    const between = moves.filter(([, x]) => x > 2 && x < 246)
+    const found = []
+    if (between.length < 4) found.push('jumps instead of moving (' + between.length + ' frames)')
+    if (moves.some(([, a, b]) => Math.abs(a - b) > 1)) found.push('the content does not move with the sidebar')
+    if (Math.abs(moves.at(-1)[1] - end) > 1) found.push('stops at ' + moves.at(-1)[1] + ' instead of ' + end)
+    if (process.argv.includes('--moves')) console.log(what, between.map(([t, x]) => Math.round(t) + 'ms:' + Math.round(x)).join(' '))
+    count++
+    if (found.length) {
+      bad++
+      console.log(what + '\n  ' + found.join('\n  '))
+    }
+  }
+}
 mock.close()
 ws.close()
 proc.kill()
