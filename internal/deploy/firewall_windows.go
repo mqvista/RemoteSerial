@@ -22,14 +22,19 @@ func FirewallOK(o Options) bool {
 	if firewallOff() {
 		return true
 	}
+	rules, err := firewallRules()
+	return err != nil || firewallAllows(rules, o.ExePath, o.DirectPort)
+}
+
+func firewallRules() ([]string, error) {
 	k, err := registry.OpenKey(registry.LOCAL_MACHINE, firewallPolicy+`\FirewallRules`, registry.QUERY_VALUE)
 	if err != nil {
-		return true
+		return nil, err
 	}
 	defer k.Close()
 	names, err := k.ReadValueNames(0)
 	if err != nil {
-		return true
+		return nil, err
 	}
 	rules := make([]string, 0, len(names))
 	for _, n := range names {
@@ -37,7 +42,7 @@ func FirewallOK(o Options) bool {
 			rules = append(rules, v)
 		}
 	}
-	return firewallAllows(rules, o.ExePath, o.DirectPort)
+	return rules, nil
 }
 
 // firewallOff 三种网络的防火墙都已关闭。
@@ -119,9 +124,10 @@ func sameExe(app, exe string) bool {
 }
 
 func firewallAdd(o Options) error {
-	_ = firewallRemove()
-	// 连同 Windows 询问时留下的一起删，否则拒绝规则会盖过下面放行的。没有时 netsh 报错，不管
-	_, _ = runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name=all", "dir=in", "program="+o.ExePath)
+	// 先删旧的：Windows 询问时留下的拒绝规则会盖过下面放行的
+	if err := firewallRemove(o); err != nil {
+		return err
+	}
 	port := o.UDPPort
 	if port <= 0 {
 		port = 41641
@@ -144,10 +150,29 @@ func firewallAdd(o Options) error {
 	return nil
 }
 
-func firewallRemove() error {
-	out, err := runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name="+firewallRule)
-	if err != nil {
+// firewallRemove 删除放行与拒绝本程序的入站规则，包括 Windows 询问时加的。没有可删的时 netsh 也报错，而且
+// 文字随系统语言变化，所以不看它的结果，只看还有没有剩下。
+func firewallRemove(o Options) error {
+	_, _ = runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name="+firewallRule)
+	out, err := runHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name=all", "dir=in", "program="+o.ExePath)
+	if rules, rerr := firewallRules(); err != nil && rerr == nil && mentions(rules, o.ExePath) {
 		return fmt.Errorf("netsh failed to delete the rule: %s", strings.TrimSpace(decodeConsole(out)))
 	}
 	return nil
+}
+
+// mentions 判断有没有针对本程序的入站规则。
+func mentions(rules []string, exe string) bool {
+	for _, r := range rules {
+		in, app := false, false
+		for f := range strings.SplitSeq(r, "|") {
+			k, v, _ := strings.Cut(f, "=")
+			in = in || k == "Dir" && v == "In"
+			app = app || k == "App" && sameExe(v, exe)
+		}
+		if in && app {
+			return true
+		}
+	}
+	return false
 }

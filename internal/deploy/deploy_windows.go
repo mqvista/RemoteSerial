@@ -58,7 +58,7 @@ func runAction(o Options, action string) error {
 	case ActionFirewallAdd:
 		return firewallAdd(o)
 	case ActionFirewallRemove:
-		return firewallRemove()
+		return firewallRemove(o)
 	case ActionWebView2Install:
 		return webview2Install()
 	case ActionUSBIPInstall:

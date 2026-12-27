@@ -1,6 +1,8 @@
 package deploy
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestFirewallAllows(t *testing.T) {
 	const (
@@ -34,6 +36,20 @@ func TestFirewallAllows(t *testing.T) {
 	} {
 		if got := firewallAllows(c.rules, exe, c.port); got != c.want {
 			t.Errorf("%s: %v", c.name, got)
+		}
+	}
+}
+
+// 移除后只要还有本程序的入站规则，就算没有移除，包括 Windows 询问时加的拒绝规则。
+func TestFirewallMentions(t *testing.T) {
+	const exe = `C:\Tools\rsagent.exe`
+	for rule, want := range map[string]bool{
+		`v2.10|Action=Block|Active=TRUE|Dir=In|Protocol=6|App=C:\tools\rsagent.exe|Name=rsagent.exe|`:  true,
+		`v2.10|Action=Allow|Active=TRUE|Dir=Out|Protocol=6|App=C:\tools\rsagent.exe|Name=rsagent.exe|`: false,
+		`v2.10|Action=Allow|Active=TRUE|Dir=In|Protocol=6|App=C:\old\rsagent.exe|Name=rsagent.exe|`:    false,
+	} {
+		if got := mentions([]string{rule}, exe); got != want {
+			t.Errorf("%s: %v", rule, got)
 		}
 	}
 }
