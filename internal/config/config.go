@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"rsagent/internal/fsutil"
 	"rsagent/internal/i18n"
 	"strconv"
 	"strings"
@@ -36,6 +37,7 @@ type Config struct {
 	Update    Update    `json:"update"`
 	Bridges   []Bridge  `json:"bridges"`
 	Proxy     Proxy     `json:"proxy"`
+	Channels  Channels  `json:"channels"` // Tailscale 之外的接入通道
 	// StatusFile 非空时每 2 秒把精简状态写到这个文件（JSON），供外部显示（如 Photonicat 小屏幕）读取
 	StatusFile string `json:"statusFile,omitempty"`
 }
@@ -55,6 +57,29 @@ type Proxy struct {
 	Update    bool   `json:"update,omitempty"`    // 检查与下载更新、安装套件时使用
 	Tailscale bool   `json:"tailscale,omitempty"` // Tailscale 连接控制服务器与中继服务器时使用
 }
+
+// Channels 是 Tailscale 之外的接入通道。密钥、证书与信任名单不在配置里，见 internal/access。
+type Channels struct {
+	Tailcat TailcatChannel `json:"tailcat"`
+	Direct  DirectChannel  `json:"direct"`
+}
+
+// TailcatChannel 是免账号的 Tailcat 通道。
+type TailcatChannel struct {
+	Enabled    bool   `json:"enabled"`
+	Open       bool   `json:"open,omitempty"`       // 持有地址即可连接，不逐个批准
+	DERPMapURL string `json:"derpMapURL,omitempty"` // 自建中继的 DERP map；空为 Tailcat 的公共中继
+}
+
+// DirectChannel 是直连 TLS 端口。
+type DirectChannel struct {
+	Enabled bool   `json:"enabled"`
+	Bind    string `json:"bind,omitempty"` // 绑定的本机 IP，空为所有地址
+	Port    int    `json:"port"`
+}
+
+// DefaultDirectPort 是直连的默认端口。
+const DefaultDirectPort = 7891
 
 // ParseProxyURL 解析代理地址，只接受 http、https、socks5、socks5h。
 func ParseProxyURL(s string) (*url.URL, error) {
@@ -231,9 +256,10 @@ func Default() *Config {
 			AdvertiseRoutes: []string{},
 			Tags:            []string{},
 		},
-		Access:  Access{AllowedLogins: []string{}},
-		Update:  Update{URL: DefaultUpdateURL, AutoCheck: true},
-		Bridges: []Bridge{},
+		Access:   Access{AllowedLogins: []string{}},
+		Update:   Update{URL: DefaultUpdateURL, AutoCheck: true},
+		Bridges:  []Bridge{},
+		Channels: Channels{Direct: DirectChannel{Port: DefaultDirectPort}},
 	}
 }
 
@@ -279,6 +305,7 @@ func (c *Config) cloneLocked() *Config {
 		Access:     c.Access,
 		Update:     c.Update,
 		Proxy:      c.Proxy,
+		Channels:   c.Channels,
 		StatusFile: c.StatusFile,
 	}
 	cp.Tailscale.AdvertiseRoutes = append([]string{}, c.Tailscale.AdvertiseRoutes...)
@@ -306,6 +333,7 @@ func (c *Config) copyFieldsLocked(src *Config) {
 	c.Update = src.Update
 	c.Bridges = src.Bridges
 	c.Proxy = src.Proxy
+	c.Channels = src.Channels
 	c.StatusFile = src.StatusFile
 }
 
@@ -351,23 +379,11 @@ func (c *Config) saveUnlocked(path string) error {
 	if err := c.Validate(); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
 	data, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {
 		return err
 	}
-	data = append(data, '\n')
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	return nil
+	return fsutil.WriteFile(path, append(data, '\n'), 0o644, 0o755)
 }
 
 // Validate 检查配置自洽性。
@@ -419,6 +435,14 @@ func (c *Config) Validate() error {
 		}
 	} else if c.Proxy.Update || c.Proxy.Tailscale {
 		return i18n.New("启用代理时必须填写代理地址")
+	}
+	if d := c.Channels.Direct; d.Port < 1 || d.Port > 65535 {
+		return i18n.Errorf("直连端口越界: %d", d.Port)
+	} else if d.Bind != "" && net.ParseIP(d.Bind) == nil {
+		return i18n.Errorf("直连绑定的地址必须是 IP: %q", d.Bind)
+	}
+	if u := c.Channels.Tailcat.DERPMapURL; u != "" && !strings.HasPrefix(u, "https://") {
+		return i18n.Errorf("DERP map 必须是 https 地址: %q", u)
 	}
 	if u := c.Update.URL; u != "" && !strings.HasPrefix(u, "https://") && !strings.HasPrefix(u, "http://") {
 		return i18n.Errorf("update.url 必须是 http(s) 地址: %q", u)

@@ -26,6 +26,11 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			}
 			return
 		}
+		// 控制端把管理界面开在它自己的回环端口上，那台电脑的浏览器里任何网页都能向它发请求
+		if SourceOf(r) == SourceRemote && crossSiteWrite(r) {
+			writeError(w, http.StatusForbidden, i18n.T("拒绝跨站请求"))
+			return
+		}
 		if SourceOf(r) != SourceTailnet {
 			// 本机来源也处理 LuCI 跳转带来的令牌，去掉地址里的令牌
 			if s.redeemFromQuery(w, r) {

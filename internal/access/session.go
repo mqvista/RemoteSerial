@@ -1,0 +1,205 @@
+package access
+
+import (
+	"context"
+	"net"
+	"sync"
+	"time"
+
+	"rsagent/internal/link"
+)
+
+// session 是登记在 Host 中的一条连接，关闭时自动注销。
+type session struct {
+	net.Conn
+	h      *Host
+	peer   Peer
+	target string
+	device string
+	since  time.Time
+	once   sync.Once
+}
+
+func (s *session) Close() error {
+	err := s.Conn.Close()
+	s.once.Do(func() {
+		s.h.mu.Lock()
+		delete(s.h.sessions, s)
+		s.h.mu.Unlock()
+		s.h.o.OnChange()
+	})
+	return err
+}
+
+// closeSessions 断开符合条件的连接，返回条数。
+func (h *Host) closeSessions(match func(*session) bool) int {
+	h.mu.Lock()
+	var hit []*session
+	for s := range h.sessions {
+		if match(s) {
+			hit = append(hit, s)
+		}
+	}
+	h.mu.Unlock()
+	for _, s := range hit {
+		_ = s.Close()
+	}
+	return len(hit)
+}
+
+// enter 为一次握手占一个名额，防止不认证的连接耗尽资源。
+func (h *Host) enter(source string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.inProgress >= maxHandshakes || h.handshakes[source] >= maxHandshakesPerHost {
+		return false
+	}
+	h.inProgress++
+	h.handshakes[source]++
+	return true
+}
+
+func (h *Host) leave(source string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.inProgress--
+	if h.handshakes[source]--; h.handshakes[source] <= 0 {
+		delete(h.handshakes, source)
+	}
+}
+
+// handle 认证一条连接并交给目标。source 用于限制同一来源的握手数；secure 完成通道自身的握手
+// （直连为 TLS），可为 nil。ctx 取消时中止。返回时连接已关闭或已由目标接管。
+func (h *Host) handle(ctx context.Context, c net.Conn, channel, peerKey, source string, secure func(context.Context) error) {
+	if !h.enter(source) {
+		_ = c.Close()
+		return
+	}
+	defer h.leave(source)
+	defer context.AfterFunc(ctx, func() { _ = c.Close() })()
+	_ = c.SetDeadline(time.Now().Add(link.HandshakeTimeout))
+	if secure != nil {
+		if err := secure(ctx); err != nil {
+			h.o.Log.Debug("channel handshake failed", "channel", channel, "remote", source, "err", err)
+			_ = c.Close()
+			return
+		}
+	}
+	var hello link.Hello
+	if err := link.ReadFrame(c, &hello); err != nil {
+		h.o.Log.Debug("not a valid hello", "channel", channel, "remote", source, "err", err)
+		_ = c.Close()
+		return
+	}
+	peer, code := h.store.authorize(channel, peerKey, hello.Token, hello.Name, channel == link.ChannelTailcat && h.open.Load())
+	if code != "" {
+		if code != link.CodePairingRequired && code != link.CodeRejected {
+			h.o.Log.Warn("connection refused", "channel", channel, "remote", source, "code", code)
+		}
+		refuse(c, code)
+		h.o.OnChange()
+		return
+	}
+	s := &session{Conn: c, h: h, peer: peer, target: hello.Target, device: hello.ID, since: time.Now()}
+	h.mu.Lock()
+	h.sessions[s] = struct{}{}
+	h.mu.Unlock()
+	if !h.store.trusted(peer, h.open.Load()) {
+		refuse(s, link.CodeRejected)
+		return
+	}
+	if code := h.deliver(s, hello); code != "" {
+		refuse(s, code)
+		return
+	}
+	h.o.OnChange()
+}
+
+func refuse(c net.Conn, code link.Code) {
+	_ = link.WriteFrame(c, link.Reply{Code: code})
+	_ = c.Close()
+}
+
+// accept 告诉对方已通过，此后连接上只有目标的数据。
+func accept(c net.Conn) bool {
+	if link.WriteFrame(c, link.Reply{}) != nil || c.SetDeadline(time.Time{}) != nil {
+		_ = c.Close()
+		return false
+	}
+	return true
+}
+
+// deliver 把连接交给目标；返回非空表示不能交付，连接仍由调用方处理。
+func (h *Host) deliver(s *session, hello link.Hello) link.Code {
+	switch hello.Target {
+	case link.TargetWeb:
+		if h.o.Web == nil {
+			return link.CodeUnsupported
+		}
+		if accept(s) && !h.web.push(s) {
+			_ = s.Close()
+		}
+		return ""
+	case link.TargetSerial:
+		if hello.Form != link.FormControl && hello.Form != link.FormRaw {
+			return link.CodeUnsupported
+		}
+		if h.o.Serial == nil {
+			return link.CodeDeviceNotFound
+		}
+		dev, ok := h.o.Serial(hello.ID)
+		if !ok {
+			return link.CodeDeviceNotFound
+		}
+		if code := dev.Check(); code != "" {
+			return code
+		}
+		if accept(s) {
+			h.o.Log.Info("remote client connected", "channel", s.peer.Channel, "peer", s.peer.Name, "serial", hello.ID)
+			dev.Serve(s, s.peer.Name, hello.Form == link.FormControl)
+		}
+		return ""
+	}
+	return link.CodeUnsupported
+}
+
+// connListener 把已通过认证的连接当作监听器交给 HTTP 服务。
+type connListener struct {
+	conns chan net.Conn
+	done  chan struct{}
+	once  sync.Once
+}
+
+func newConnListener() *connListener {
+	return &connListener{conns: make(chan net.Conn), done: make(chan struct{})}
+}
+
+func (l *connListener) push(c net.Conn) bool {
+	select {
+	case l.conns <- c:
+		return true
+	case <-l.done:
+		return false
+	}
+}
+
+func (l *connListener) Accept() (net.Conn, error) {
+	select {
+	case c := <-l.conns:
+		return c, nil
+	case <-l.done:
+		return nil, net.ErrClosed
+	}
+}
+
+func (l *connListener) Close() error {
+	l.once.Do(func() { close(l.done) })
+	return nil
+}
+
+func (l *connListener) Addr() net.Addr { return remoteAddr{} }
+
+type remoteAddr struct{}
+
+func (remoteAddr) Network() string { return "rsagent" }
+func (remoteAddr) String() string  { return "remote" }

@@ -151,6 +151,14 @@ func Run(ctx context.Context, o Options) error {
 		Proxy:       prx,
 	})
 	con.srv = srv
+	remote, err := newAccess(paths, lg.Logger.With("mod", "access"), srv, bridges, hub.Notify)
+	if err != nil {
+		// 信任名单读不出来时不开放通道，其余功能照常
+		lg.Error("remote access unavailable", "err", err)
+	} else {
+		defer remote.Close()
+		remote.Apply(cfg.Snapshot().Channels)
+	}
 	go statusFileLoop(ctx, cfg, node, bridges, lg.Logger.Warn)
 	go devWatchLoop(ctx, lg.Logger.With("mod", "devwatch"))
 

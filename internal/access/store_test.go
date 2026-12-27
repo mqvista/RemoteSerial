@@ -1,0 +1,140 @@
+package access
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"rsagent/internal/link"
+	"rsagent/internal/msg"
+)
+
+const (
+	keyA = "nodekey:aaaaaaaa11111111aaaaaaaa11111111aaaaaaaa11111111aaaaaaaa11111111"
+	keyB = "nodekey:bbbbbbbb22222222bbbbbbbb22222222bbbbbbbb22222222bbbbbbbb22222222"
+)
+
+func testStore(t *testing.T) (*store, *time.Time) {
+	t.Helper()
+	s, err := openStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	s.now = func() time.Time { return now }
+	return s, &now
+}
+
+func ask(t *testing.T, s *store, key string, want link.Code) Peer {
+	t.Helper()
+	p, code := s.authorize(link.ChannelTailcat, key, "", "laptop", false)
+	if code != want {
+		t.Fatalf("code %q, want %q", code, want)
+	}
+	return p
+}
+
+func pendingID(t *testing.T, s *store) string {
+	t.Helper()
+	_, p := s.snapshot()
+	if len(p) != 1 {
+		t.Fatalf("%d pending, want 1", len(p))
+	}
+	return p[0].ID
+}
+
+func TestApprovalIsPerKeyAndPersistent(t *testing.T) {
+	s, _ := testStore(t)
+	ask(t, s, keyA, link.CodePairingRequired)
+	ask(t, s, keyA, link.CodePairingRequired) // 重试不会重复列出
+	if _, err := s.decide(pendingID(t, s), DecideApprove); err != nil {
+		t.Fatal(err)
+	}
+	p := ask(t, s, keyA, "")
+	ask(t, s, keyB, link.CodePairingRequired)
+
+	again, err := openStore(s.dir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ask(t, again, keyA, "")
+	if err := again.remove(p.ID); err != nil {
+		t.Fatal(err)
+	}
+	ask(t, again, keyA, link.CodePairingRequired)
+}
+
+func TestRejectCoolsDownThenAsksAgain(t *testing.T) {
+	s, now := testStore(t)
+	ask(t, s, keyA, link.CodePairingRequired)
+	if _, err := s.decide(pendingID(t, s), DecideReject); err != nil {
+		t.Fatal(err)
+	}
+	ask(t, s, keyA, link.CodeRejected)
+	*now = now.Add(rejectCooldown + time.Second)
+	ask(t, s, keyA, link.CodePairingRequired)
+}
+
+// 拉黑优先于一切：即使持有有效令牌，或打开了「持有地址即可连接」。
+func TestBlockWins(t *testing.T) {
+	s, _ := testStore(t)
+	_, token, err := s.newToken("spare")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ask(t, s, keyA, link.CodePairingRequired)
+	if _, err := s.decide(pendingID(t, s), DecideBlock); err != nil {
+		t.Fatal(err)
+	}
+	if _, code := s.authorize(link.ChannelTailcat, keyA, token, "x", true); code != link.CodeBlocked {
+		t.Fatalf("code %q", code)
+	}
+	if !s.isBlocked(keyA) || s.isBlocked(keyB) {
+		t.Fatal("isBlocked is wrong")
+	}
+}
+
+// 认证与登记之间被吊销的，复查时必须拦下。
+func TestTrustedAfterChanges(t *testing.T) {
+	s, _ := testStore(t)
+	e, token, _ := s.newToken("patrol")
+	byToken, _ := s.authorize(link.ChannelTailcat, keyA, token, "x", false)
+	byAddress, _ := s.authorize(link.ChannelTailcat, keyB, "", "x", true)
+	if !s.trusted(byToken, false) || !s.trusted(byAddress, true) {
+		t.Fatal("freshly authorized peers are not trusted")
+	}
+	if s.trusted(byAddress, false) {
+		t.Error("still trusted after open access was turned off")
+	}
+	if err := s.remove(e.ID); err != nil {
+		t.Fatal(err)
+	}
+	if s.trusted(byToken, false) {
+		t.Error("still trusted after the token was revoked")
+	}
+}
+
+func TestPendingExpiresAndIsBounded(t *testing.T) {
+	s, now := testStore(t)
+	for i := range maxPending {
+		ask(t, s, keyA+string(rune('a'+i)), link.CodePairingRequired)
+	}
+	ask(t, s, keyB, link.CodeBusy)
+	_, p := s.snapshot()
+	*now = now.Add(pendingTTL + time.Second)
+	if _, err := s.decide(p[0].ID, DecideApprove); !errors.Is(err, msg.AccessPendingExpired()) {
+		t.Fatalf("got %v", err)
+	}
+	ask(t, s, keyB, link.CodePairingRequired)
+}
+
+func TestNamesAreCleaned(t *testing.T) {
+	s, _ := testStore(t)
+	if _, _, err := s.newToken(" " + string(rune(0)) + " "); !errors.Is(err, msg.AccessTokenNameRequired()) {
+		t.Fatalf("got %v", err)
+	}
+	// 控制字符，以及能把后面的文字倒过来显示的方向控制符
+	if got := cleanName("a" + string(rune(27)) + "[31mb" + string(rune(0x202e)) + "c"); got != "a[31mbc" {
+		t.Errorf("cleanName = %q", got)
+	}
+}

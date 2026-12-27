@@ -1,8 +1,9 @@
 // Package bridge 把串口桥接到 TCP。每个桥接独占一个串口和一个 TCP 端口。
 //
-// 运行模型：串口在桥接启用期间始终保持打开（设备拔出时等待重插），
-// TCP 监听始终存在，同一时刻只允许一个客户端。双向流量带时间戳记入最近历史
-// 并分发给订阅者（网页终端），供回显与监看。
+// 运行模型：串口在桥接运行期间始终保持打开（设备拔出时等待重插），同一时刻只允许一个客户端。
+// 客户端有三个来源：tailnet 侧的监听（随 Tailscale 节点上线、离线增减，见 setTailnet）、本机端口
+// 的监听，以及 Tailcat 与直连通道交来的连接（ServeConn）。双向流量带时间戳记入最近历史并分发给
+// 订阅者（网页终端），供回显与监看。
 package bridge
 
 import (
@@ -70,6 +71,13 @@ type ListenFunc func(network, addr string) (net.Listener, error)
 // WhoIsFunc 把来源地址解析成可读的身份标签。
 type WhoIsFunc func(ctx context.Context, remoteAddr string) string
 
+// 客户端的来源。
+const (
+	kindTailnet = "tailnet"
+	kindLocal   = "local"
+	kindRemote  = "remote" // 经 Tailcat 或直连通道
+)
+
 const (
 	deviceRetryInterval = 3 * time.Second
 	listenRetryInterval = 5 * time.Second
@@ -96,13 +104,15 @@ type Bridge struct {
 	active       rfc2217.Mode
 	paramsBy     string
 	dtr, rts     bool
-	listeners    []net.Listener
 	client       io.ReadWriteCloser
 	clientNet    net.Conn
 	clientLabel  string
+	clientKind   string // kindTailnet | kindLocal | kindRemote
 	clientSince  time.Time
 	clientCancel context.CancelFunc
+	runCtx       context.Context // 运行期间有效，停止后为 nil
 	cancel       context.CancelFunc
+	tnCancel     context.CancelFunc // 停止 tailnet 侧的监听
 	wg           sync.WaitGroup
 	cap          *capture
 	holder       func(port, self string) string // 返回已打开该串口的其他桥接名称，由 Manager 设置
@@ -271,51 +281,112 @@ func (b *Bridge) WriteClient(p []byte) error {
 	return err
 }
 
-// start 启动桥接的串口循环与 TCP 监听循环。
+// start 启动桥接的串口循环与各监听。listen 为 nil 表示 Tailscale 节点不在线：只服务本机端口与
+// 其他通道，节点上线后由 setTailnet 补上监听。
 func (b *Bridge) start(listen ListenFunc) {
 	b.mu.Lock()
 	if b.cancel != nil {
 		b.mu.Unlock()
+		b.setTailnet(listen)
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	b.cancel = cancel
+	b.runCtx, b.cancel = ctx, cancel
 	b.setStateLocked(StateWaitingDevice, nil)
 	b.mu.Unlock()
 	b.notify()
 
-	b.wg.Add(2)
+	b.wg.Add(1)
 	go b.deviceLoop(ctx)
-	go b.listenLoop(ctx, listen, fmt.Sprintf(":%d", b.cfg.TCPPort), "tailnet")
 	if b.cfg.LocalPort > 0 {
 		b.wg.Add(1)
-		go b.listenLoop(ctx, net.Listen, fmt.Sprintf("127.0.0.1:%d", b.cfg.LocalPort), "local")
+		go b.listenLoop(ctx, net.Listen, fmt.Sprintf("127.0.0.1:%d", b.cfg.LocalPort), kindLocal)
 	}
+	b.setTailnet(listen)
+}
+
+// setTailnet 让 tailnet 侧的监听与节点状态一致。listen 为 nil 时停止监听并断开经 tailnet 来的客户端，
+// 其他来源的客户端不受影响。
+func (b *Bridge) setTailnet(listen ListenFunc) {
+	b.mu.Lock()
+	if b.runCtx == nil {
+		b.mu.Unlock()
+		return
+	}
+	if listen != nil {
+		if b.tnCancel == nil {
+			ctx, cancel := context.WithCancel(b.runCtx)
+			b.tnCancel = cancel
+			b.wg.Add(1)
+			go b.listenLoop(ctx, listen, fmt.Sprintf(":%d", b.cfg.TCPPort), kindTailnet)
+		}
+		b.mu.Unlock()
+		return
+	}
+	cancel := b.tnCancel
+	b.tnCancel = nil
+	tailnetClient := b.client != nil && b.clientKind == kindTailnet
+	b.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	if tailnetClient {
+		b.dropClient(i18n.T("Tailscale 节点已离线"))
+	}
+}
+
+// 现在不能接入的原因，供其他通道在答复对方之前查询。
+var (
+	ErrStopped   = errors.New("bridge: not running")
+	ErrBusy      = errors.New("bridge: in use")
+	ErrUnplugged = errors.New("bridge: device not connected")
+)
+
+// Ready 报告现在能否接入新的连接，规则与 acceptClient 相同。
+func (b *Bridge) Ready() error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	switch {
+	case b.runCtx == nil:
+		return ErrStopped
+	case b.cfg.DisconnectOnUnplug && !b.cfg.OpenOnConnect && b.port == nil:
+		return ErrUnplugged
+	case b.client != nil && b.cfg.ClientPolicy == "reject":
+		return ErrBusy
+	}
+	return nil
+}
+
+// ServeConn 接入一条由 Tailcat 或直连通道认证过的连接，label 是对端的可读名称。control 表示带波特率
+// 与控制线（RFC2217），与桥接对外的协议设置无关（R-010）。
+// 立即返回；连接由桥接持有，断开时关闭 c。桥接没有在运行时返回错误，c 由调用方关闭。
+func (b *Bridge) ServeConn(c net.Conn, label string, control bool) error {
+	b.mu.Lock()
+	ctx := b.runCtx
+	if ctx == nil {
+		b.mu.Unlock()
+		return ErrStopped
+	}
+	b.wg.Add(1)
+	b.mu.Unlock()
+	defer b.wg.Done()
+	b.acceptClient(ctx, c, kindRemote, label, control)
+	return nil
 }
 
 // stop 停止桥接并释放串口、监听和客户端。
 func (b *Bridge) stop(next State) {
 	b.mu.Lock()
 	cancel := b.cancel
-	b.cancel = nil
-	lns := b.listeners
-	b.listeners = nil
+	b.runCtx, b.cancel, b.tnCancel = nil, nil, nil
 	b.mu.Unlock()
-	if cancel == nil {
-		b.mu.Lock()
-		b.setStateLocked(next, nil)
-		b.mu.Unlock()
-		b.notify()
-		return
+	if cancel != nil {
+		cancel()
+		b.dropClient(i18n.T("桥接停止"))
+		b.closePort()
+		b.wg.Wait()
+		_ = b.StopCapture()
 	}
-	cancel()
-	for _, ln := range lns {
-		_ = ln.Close()
-	}
-	b.dropClient(i18n.T("桥接停止"))
-	b.closePort()
-	b.wg.Wait()
-	_ = b.StopCapture()
 	b.mu.Lock()
 	b.setStateLocked(next, nil)
 	b.mu.Unlock()
@@ -695,6 +766,7 @@ func (b *Bridge) restoreConfigMode() {
 
 // ---- TCP 侧 ----
 
+// listenLoop 监听直到 ctx 取消，失败后定时重试。
 func (b *Bridge) listenLoop(ctx context.Context, listen ListenFunc, addr, kind string) {
 	defer b.wg.Done()
 	for ctx.Err() == nil {
@@ -712,9 +784,8 @@ func (b *Bridge) listenLoop(ctx context.Context, listen ListenFunc, addr, kind s
 			}
 			continue
 		}
-		b.mu.Lock()
-		b.listeners = append(b.listeners, ln)
-		b.mu.Unlock()
+		unhook := context.AfterFunc(ctx, func() { _ = ln.Close() })
+		b.listenOK()
 		b.log.Info(i18n.T("TCP 已监听"), "kind", kind, "addr", addr)
 
 		for {
@@ -726,8 +797,9 @@ func (b *Bridge) listenLoop(ctx context.Context, listen ListenFunc, addr, kind s
 				b.log.Warn(i18n.T("接受连接失败"), "kind", kind, "err", err)
 				break
 			}
-			b.acceptClient(ctx, c, kind)
+			b.acceptClient(ctx, c, kind, b.labelOf(ctx, c, kind), b.cfg.Mode == "rfc2217")
 		}
+		unhook()
 		_ = ln.Close()
 		select {
 		case <-ctx.Done():
@@ -737,33 +809,64 @@ func (b *Bridge) listenLoop(ctx context.Context, listen ListenFunc, addr, kind s
 	}
 }
 
-func (b *Bridge) acceptClient(ctx context.Context, c net.Conn, kind string) {
-	remote := c.RemoteAddr().String()
-	label := remote
-	if kind == "local" {
-		label = i18n.Sprintf("本机 %s", remote)
-	} else if b.whois != nil {
-		wctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		if who := b.whois(wctx, remote); who != "" {
-			label = who + " (" + remote + ")"
+// listenOK 在监听成功后清除此前监听失败留下的错误状态。
+func (b *Bridge) listenOK() {
+	b.mu.Lock()
+	recovered := b.state == StateError
+	if recovered {
+		b.lastErr = nil
+		switch {
+		case b.client != nil && b.port != nil:
+			b.state = StateConnected
+		case b.port != nil || b.cfg.OpenOnConnect:
+			b.state = StateListening
+		default:
+			b.state = StateWaitingDevice
 		}
-		cancel()
 	}
+	b.mu.Unlock()
+	if recovered {
+		b.notify()
+	}
+}
 
+// labelOf 给出客户端的可读名称：本机连接标明来源，tailnet 连接查询身份。
+func (b *Bridge) labelOf(ctx context.Context, c net.Conn, kind string) string {
+	remote := c.RemoteAddr().String()
+	if kind == kindLocal {
+		return i18n.Sprintf("本机 %s", remote)
+	}
+	if b.whois != nil {
+		wctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		if who := b.whois(wctx, remote); who != "" {
+			return who + " (" + remote + ")"
+		}
+	}
+	return remote
+}
+
+// acceptClient 按占用策略接入一条连接，之后由 serveClient 转发。
+func (b *Bridge) acceptClient(ctx context.Context, c net.Conn, kind, label string, control bool) {
+	// 给直接用 TCP 连端口的人看的一行原因；其他通道已在握手时说明，数据流里不能混入文字
+	deny := func(reason string) {
+		if kind != kindRemote {
+			_, _ = c.Write([]byte("rsagent: " + reason + "\r\n"))
+		}
+		_ = c.Close()
+	}
 	b.mu.Lock()
 	if b.cfg.DisconnectOnUnplug && !b.cfg.OpenOnConnect && b.port == nil {
 		b.mu.Unlock()
 		b.log.Info(i18n.T("串口不在，拒绝新连接"), "new", label)
-		_, _ = c.Write([]byte("rsagent: device not connected\r\n"))
-		_ = c.Close()
+		deny("device not connected")
 		return
 	}
 	if b.client != nil {
 		if b.cfg.ClientPolicy == "reject" {
 			b.mu.Unlock()
 			b.log.Info(i18n.T("已有客户端，拒绝新连接"), "new", label)
-			_, _ = c.Write([]byte("rsagent: port busy\r\n"))
-			_ = c.Close()
+			deny("port busy")
 			return
 		}
 		b.mu.Unlock()
@@ -773,7 +876,9 @@ func (b *Bridge) acceptClient(ctx context.Context, c net.Conn, kind string) {
 	tuneConn(c)
 
 	var client io.ReadWriteCloser = c
-	if b.cfg.Mode == "rfc2217" {
+	mode := "raw"
+	if control {
+		mode = "rfc2217"
 		srv := rfc2217.NewServer(c, b, b.log)
 		srv.OnChange = b.notify
 		b.mu.Unlock()
@@ -796,8 +901,7 @@ func (b *Bridge) acceptClient(ctx context.Context, c net.Conn, kind string) {
 		if b.cfg.ClientPolicy == "reject" {
 			b.mu.Unlock()
 			b.log.Info(i18n.T("已有客户端，拒绝新连接"), "new", label)
-			_, _ = c.Write([]byte("rsagent: port busy\r\n"))
-			_ = c.Close()
+			deny("port busy")
 			return
 		}
 		prev := b.client
@@ -815,13 +919,14 @@ func (b *Bridge) acceptClient(ctx context.Context, c net.Conn, kind string) {
 	b.client = client
 	b.clientNet = c
 	b.clientLabel = label
+	b.clientKind = kind
 	b.clientSince = time.Now()
 	b.clientCancel = ccancel
 	if b.port != nil {
 		b.setStateLocked(StateConnected, nil)
 	}
 	b.mu.Unlock()
-	b.log.Info(i18n.T("客户端已连接"), "client", label, "mode", b.cfg.Mode)
+	b.log.Info(i18n.T("客户端已连接"), "client", label, "mode", mode)
 	b.notify()
 	if b.cfg.OpenOnConnect {
 		select {
@@ -900,7 +1005,7 @@ func (b *Bridge) dropClientConn(c io.ReadWriteCloser, reason string) {
 	cancel := b.clientCancel
 	b.client = nil
 	b.clientNet = nil
-	b.clientLabel = ""
+	b.clientLabel, b.clientKind = "", ""
 	b.clientSince = time.Time{}
 	b.clientCancel = nil
 	if b.state == StateConnected {

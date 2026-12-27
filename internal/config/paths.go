@@ -16,6 +16,7 @@ type Paths struct {
 	ConfigFile string // config.json
 	StateDir   string // tsstate，tsnet 节点状态，含私钥
 	LogDir     string // logs；也存放串口录制文件
+	RemoteDir  string // remote，Tailcat 密钥、直连证书、信任名单与已保存的远端，经 internal/secret 保存
 }
 
 // OpenWrtRuntimeDir 是 OpenWrt 上存放日志与录制的目录：位于内存（tmpfs），避免磨损闪存，重启后清空。
@@ -33,6 +34,7 @@ func ResolvePaths(override string) Paths {
 		ConfigFile: filepath.Join(dir, "config.json"),
 		StateDir:   filepath.Join(dir, "tsstate"),
 		LogDir:     filepath.Join(dir, "logs"),
+		RemoteDir:  filepath.Join(dir, "remote"),
 	}
 	if platform.OpenWrt() {
 		p.LogDir = filepath.Join(OpenWrtRuntimeDir, "logs")

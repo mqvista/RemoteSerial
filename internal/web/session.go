@@ -201,6 +201,12 @@ func sameOrigin(r *http.Request) bool {
 	return err == nil && strings.EqualFold(u.Host, r.Host)
 }
 
+// crossSiteWrite 报告这是不是别的网站发起的写请求或 WebSocket。
+func crossSiteWrite(r *http.Request) bool {
+	writes := r.Method != http.MethodGet && r.Method != http.MethodHead
+	return (writes || strings.HasPrefix(r.URL.Path, "/ws/")) && !sameOrigin(r)
+}
+
 // redeemFromQuery 处理 ?rsagent_token=…：令牌有效就发会话 Cookie，然后跳转到去掉令牌的地址。
 func (s *Server) redeemFromQuery(w http.ResponseWriter, r *http.Request) bool {
 	q := r.URL.Query()
@@ -226,11 +232,9 @@ func (s *Server) lanGate(w http.ResponseWriter, r *http.Request) bool {
 	if s.redeemFromQuery(w, r) {
 		return false
 	}
-	if (r.Method != http.MethodGet && r.Method != http.MethodHead) || strings.HasPrefix(r.URL.Path, "/ws/") {
-		if !sameOrigin(r) {
-			writeError(w, http.StatusForbidden, i18n.T("拒绝跨站请求"))
-			return false
-		}
+	if crossSiteWrite(r) {
+		writeError(w, http.StatusForbidden, i18n.T("拒绝跨站请求"))
+		return false
 	}
 	// 前端页面本身与登录接口不需要登录
 	if !strings.HasPrefix(r.URL.Path, "/api/") && !strings.HasPrefix(r.URL.Path, "/ws/") {

@@ -10,14 +10,18 @@ import (
 	"rsagent/internal/config"
 )
 
-// Manager 维护全部桥接实例，并根据节点状态启停它们。
+// Manager 维护全部桥接实例，并根据网络状态启停它们：启用的桥接在 Tailscale 节点在线、
+// 有其他通道（Tailcat、直连）开启接入，或自己设有本机端口时运行，否则标为等待网络。
 type Manager struct {
 	log      *slog.Logger
 	whois    WhoIsFunc
 	onChange func()
 
+	opMu sync.Mutex // 串行化会启停桥接的操作；持有它时可以再取 mu，反过来不行
+
 	mu      sync.Mutex
-	listen  ListenFunc
+	listen  ListenFunc // Tailscale 节点在线时非空
+	hosted  bool       // 有其他通道开启接入
 	bridges map[string]*Bridge
 	order   []string
 }
@@ -55,39 +59,57 @@ func (m *Manager) rateLoop() {
 	}
 }
 
-// SetListener 在节点可监听时调用，启动所有启用的桥接。
-func (m *Manager) SetListener(f ListenFunc) {
-	m.mu.Lock()
-	m.listen = f
-	list := m.enabledLocked()
-	m.mu.Unlock()
-	for _, b := range list {
-		b.start(f)
-	}
-}
+// SetListener 在节点可监听时调用：启动启用的桥接，已在运行的补上 tailnet 侧的监听。
+func (m *Manager) SetListener(f ListenFunc) { m.setNetwork(func() { m.listen = f }) }
 
-// ClearListener 在节点停止时调用，停止所有桥接并标记为等待网络。
-func (m *Manager) ClearListener() {
+// ClearListener 在节点停止时调用。还有其他通道可用的桥接继续运行，其余停止并标为等待网络。
+func (m *Manager) ClearListener() { m.setNetwork(func() { m.listen = nil }) }
+
+// SetHosted 报告是否有 Tailcat 或直连通道开启了接入。
+func (m *Manager) SetHosted(on bool) { m.setNetwork(func() { m.hosted = on }) }
+
+func (m *Manager) setNetwork(change func()) {
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 	m.mu.Lock()
-	m.listen = nil
+	change()
 	all := m.allLocked()
 	m.mu.Unlock()
 	for _, b := range all {
-		if b.cfg.Enabled {
-			b.stop(StateWaitingNetwork)
-		} else {
+		m.sync(b)
+	}
+}
+
+// sync 让一个桥接的运行状态与配置、网络一致。调用方持有 opMu。
+func (m *Manager) sync(b *Bridge) {
+	m.mu.Lock()
+	listen, hosted := m.listen, m.hosted
+	m.mu.Unlock()
+	b.mu.Lock()
+	enabled, running, state := b.cfg.Enabled, b.cancel != nil, b.state
+	b.mu.Unlock()
+	switch {
+	case !enabled:
+		if running || state != StateDisabled {
 			b.stop(StateDisabled)
+		}
+	case listen != nil || hosted || b.cfg.LocalPort > 0:
+		b.start(listen)
+		b.setTailnet(listen)
+	default:
+		if running || state != StateWaitingNetwork {
+			b.stop(StateWaitingNetwork)
 		}
 	}
 }
 
 // Apply 用新的配置列表对齐运行中的桥接：变更的重建，删除的停止，新增的启动。
 func (m *Manager) Apply(cfgs []config.Bridge) {
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 	m.mu.Lock()
-	listen := m.listen
 	seen := map[string]bool{}
-	var toStop []*Bridge
-	var toStart []*Bridge
+	var toStop, toSync []*Bridge
 	newOrder := make([]string, 0, len(cfgs))
 	for _, c := range cfgs {
 		seen[c.ID] = true
@@ -102,9 +124,7 @@ func (m *Manager) Apply(cfgs []config.Bridge) {
 		nb := newBridge(c, m.log, m.whois, m.onChange)
 		nb.holder = m.holderOf
 		m.bridges[c.ID] = nb
-		if c.Enabled && listen != nil {
-			toStart = append(toStart, nb)
-		}
+		toSync = append(toSync, nb)
 	}
 	for id, b := range m.bridges {
 		if !seen[id] {
@@ -118,8 +138,8 @@ func (m *Manager) Apply(cfgs []config.Bridge) {
 	for _, b := range toStop {
 		b.stop(StateDisabled)
 	}
-	for _, b := range toStart {
-		b.start(listen)
+	for _, b := range toSync {
+		m.sync(b)
 	}
 	if m.onChange != nil {
 		m.onChange()
@@ -128,27 +148,19 @@ func (m *Manager) Apply(cfgs []config.Bridge) {
 
 // SetEnabled 启用或停用一个桥接。调用方负责把 Enabled 持久化到配置。
 func (m *Manager) SetEnabled(id string, enabled bool) error {
-	m.mu.Lock()
-	b, ok := m.bridges[id]
-	listen := m.listen
-	if ok {
-		b.mu.Lock()
-		b.cfg.Enabled = enabled
-		b.mu.Unlock()
-	}
-	m.mu.Unlock()
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
+	b, ok := m.Get(id)
 	if !ok {
 		return i18n.Errorf("桥接 %q 不存在", id)
 	}
-	if !enabled {
-		b.stop(StateDisabled)
-		return nil
+	b.mu.Lock()
+	b.cfg.Enabled = enabled
+	b.mu.Unlock()
+	m.sync(b)
+	if enabled && b.Status().State == StateWaitingNetwork {
+		return i18n.New("没有可用的网络通道，桥接将在 Tailscale 上线或开启其他接入方式后自动启动")
 	}
-	if listen == nil {
-		b.stop(StateWaitingNetwork)
-		return i18n.New("Tailscale 节点未运行，桥接将在节点上线后自动启动")
-	}
-	b.start(listen)
 	return nil
 }
 
@@ -226,6 +238,8 @@ func (m *Manager) holderOf(port, self string) string {
 
 // StopAll 停止全部桥接，进程退出时调用。
 func (m *Manager) StopAll() {
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 	m.mu.Lock()
 	all := m.allLocked()
 	m.mu.Unlock()
@@ -238,16 +252,6 @@ func (m *Manager) allLocked() []*Bridge {
 	out := make([]*Bridge, 0, len(m.order))
 	for _, id := range m.order {
 		if b, ok := m.bridges[id]; ok {
-			out = append(out, b)
-		}
-	}
-	return out
-}
-
-func (m *Manager) enabledLocked() []*Bridge {
-	var out []*Bridge
-	for _, b := range m.allLocked() {
-		if b.cfg.Enabled {
 			out = append(out, b)
 		}
 	}

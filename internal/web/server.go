@@ -31,6 +31,8 @@ const (
 	SourceTailnet Source = "tailnet"
 	// SourceLAN 是本机监听收到的非回环请求（允许局域网访问时），需要登录。
 	SourceLAN Source = "lan"
+	// SourceRemote 经 Tailcat 或直连通道而来，已由 internal/access 认证。
+	SourceRemote Source = "remote"
 )
 
 type ctxKey int

@@ -36,7 +36,10 @@ func (p *fakePort) Write(b []byte) (int, error) { return len(b), nil }
 func (p *fakePort) SetMode(*serial.Mode) error  { return nil }
 func (p *fakePort) SetDTR(bool) error           { return nil }
 func (p *fakePort) SetRTS(bool) error           { return nil }
-func (p *fakePort) Close() error                { p.once.Do(func() { close(p.closed) }); return nil }
+func (p *fakePort) GetModemStatusBits() (*serial.ModemStatusBits, error) {
+	return &serial.ModemStatusBits{}, nil
+}
+func (p *fakePort) Close() error { p.once.Do(func() { close(p.closed) }); return nil }
 
 func (d *fakeDevice) openFn(string, *serial.Mode) (serial.Port, error) {
 	d.mu.Lock()

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"path/filepath"
 	"testing"
 
 	"rsagent/internal/platform"
@@ -23,7 +24,7 @@ func TestOpenWrtDefaults(t *testing.T) {
 		t.Errorf("socket = %q", c.Tailscale.Socket())
 	}
 	p := ResolvePaths("/etc/rsagent")
-	if p.LogDir != "/tmp/rsagent/logs" || p.ConfigFile != "/etc/rsagent/config.json" {
+	if filepath.ToSlash(p.LogDir) != "/tmp/rsagent/logs" || filepath.ToSlash(p.ConfigFile) != "/etc/rsagent/config.json" {
 		t.Errorf("paths = %+v", p)
 	}
 	c.Tailscale.Backend = "bogus"
