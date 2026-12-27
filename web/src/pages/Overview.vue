@@ -1,115 +1,177 @@
 <script setup lang="ts">
-import { computed, h } from 'vue'
-import { RouterLink } from 'vue-router'
-import { NAlert, NCard, NDataTable, NDescriptions, NDescriptionsItem, NGrid, NGi, NStatistic, NTag, NText } from 'naive-ui'
-import type { DataTableColumns } from 'naive-ui'
-import { formatBytes, formatRate, formatUptime } from '@/utils/format'
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import Page from '@/ui/Page.vue'
+import SectionHead from '@/ui/SectionHead.vue'
+import DataGrid, { type Column } from '@/ui/DataGrid.vue'
+import AlertBar from '@/ui/AlertBar.vue'
+import Btn from '@/ui/Btn.vue'
+import Icon from '@/ui/Icon.vue'
+import CopyButton from '@/ui/CopyButton.vue'
+import ChannelMark from '@/ui/ChannelMark.vue'
+import type { IconName } from '@/ui/icons'
+import { api } from '@/api'
 import type { BridgeStatus } from '@/api'
-import { useStatus } from '@/stores/status'
-import { t, tOr } from '@/i18n'
+import { connected, error, status } from '@/stores/status'
+import { bridgeName, bridgePort, channelLight, channelNames, channelStateText, channelUsers, clientVia, pathText, remoteName, serialUse, subnets, subnetSlug, tailscaleLight, tailscaleStateText, tailscaleUsers, useText } from '@/stores/devices'
+import { formatRate, sinceText } from '@/utils/format'
+import { m } from '@/i18n/msg'
 
-const { status, connected, error } = useStatus()
+const router = useRouter()
+const access = computed(() => status.value?.access)
+const update = computed(() => status.value?.update)
 
-const ts = computed(() => status.value?.tailscale)
-
-function tsTagType(state?: string) {
-  if (state === 'Running') return 'success'
-  if (state === 'Starting') return 'info'
-  if (state === 'Error') return 'error'
-  return 'warning'
+interface Row {
+  id: string
+  icon: IconName
+  name: string
+  place: string
+  params: string
+  who: string
+  channel: string
+  since: string
+  rx: string
+  tx: string
+  off: boolean
+  idle: boolean
+  to: { name: string; params: Record<string, string> }
 }
-const tsLabel = computed(() => {
-  const s = ts.value?.state
-  return s ? tOr(`ts.${s}`, s) : '-'
+
+function serialRow(b: BridgeStatus): Row {
+  const use = serialUse(b)
+  const used = use === 'used'
+  return {
+    id: b.id,
+    icon: 'serial',
+    name: bridgeName(b),
+    place: bridgePort(b),
+    params: b.active,
+    who: useText(b),
+    channel: clientVia(b)?.channel ?? '',
+    since: sinceText(b.clientSince),
+    rx: used ? formatRate(b.rateFromDevice) : '',
+    tx: used ? formatRate(b.rateToDevice) : '',
+    off: ['stopped', 'absent', 'error'].includes(use),
+    idle: !used,
+    to: { name: 'serial', params: { id: b.id } },
+  }
+}
+
+const local = computed<Row[]>(() => [
+  ...(status.value?.bridges ?? []).map(serialRow),
+  ...subnets.value.advertised.map((c) => {
+    const ok = subnets.value.approved.includes(c)
+    return { id: c, icon: 'net' as const, name: c, place: m('subnet.subnet'), params: '', who: ok ? m('subnet.everyNode') : m('subnet.waiting'), channel: ok ? 'Tailscale' : '', since: '', rx: '', tx: '', off: false, idle: !ok, to: { name: 'subnet', params: { slug: subnetSlug(c) } } }
+  }),
+])
+
+const remote = computed<Row[]>(() =>
+  (status.value?.remotes ?? []).flatMap((r) =>
+    r.forwards
+      .filter((f) => f.target === 'serial' && f.enabled)
+      .map((f) => {
+        const d = r.info?.devices.find((x) => x.id === f.device)
+        const on = r.state === 'online'
+        return {
+          id: r.id + '/' + f.device,
+          icon: 'serial' as const,
+          name: f.name || f.device || '',
+          place: remoteName(r),
+          params: d?.params ?? '',
+          who: `127.0.0.1:${f.port}`,
+          channel: on ? channelNames[r.channel]() : m('remote.offline'),
+          since: f.clients ? m('serial.used') : '',
+          rx: '',
+          tx: '',
+          off: !on,
+          idle: false,
+          to: { name: 'remote', params: { id: r.id } },
+        }
+      }),
+  ),
+)
+
+const columns = computed<Column<Row>[]>(() => [
+  { key: 'name', title: m('ui.name'), width: '20%', text: (r) => r.name },
+  { key: 'place', title: m('ui.location'), width: '15%', text: (r) => r.place },
+  { key: 'params', title: m('serial.params'), width: '12%', wide: true, text: (r) => r.params },
+  { key: 'who', title: m('serial.user'), width: '16%', text: (r) => r.who },
+  { key: 'channel', title: m('channel.channel'), width: '12%', text: (r) => r.channel },
+  { key: 'since', title: m('ui.duration'), wide: true, text: (r) => r.since },
+  { key: 'rx', title: m('serial.rx'), width: '92px', kind: 'num', wide: true, label: m('serial.rx'), text: (r) => r.rx },
+  { key: 'tx', title: m('serial.tx'), width: '92px', kind: 'num', wide: true, label: m('serial.tx'), text: (r) => r.tx },
+])
+// 与上表同一套列宽，只换两列的含义
+const remoteColumns = computed(() =>
+  columns.value
+    .filter((c) => c.key !== 'rx' && c.key !== 'tx')
+    .map((c) => (c.key === 'place' ? { ...c, title: m('remote.remote') } : c.key === 'who' ? { ...c, title: m('remote.localPort') } : c.key === 'since' ? { ...c, title: m('ui.state') } : c)),
+)
+
+interface ChannelRow {
+  id: string
+  name: string
+  light: 'on' | 'off' | 'bad'
+  state: string
+  path: string
+  address: string
+  users: number
+  copy?: () => Promise<string>
+}
+const firstAddress = (c: 'tailcat' | 'direct') => async () => (await api.channelAddress(c)).addresses[0] ?? ''
+const channels = computed<ChannelRow[]>(() => {
+  const ts = status.value?.tailscale
+  const a = access.value
+  return [
+    { id: 'tailscale', name: 'Tailscale', light: tailscaleLight(ts), state: tailscaleStateText(ts), path: ts?.homeRelay ? pathText('', ts.homeRelay) : '', address: ts?.ip ?? '', users: tailscaleUsers(), copy: ts?.ip ? async () => ts.ip! : undefined },
+    { id: 'tailcat', name: 'Tailcat', light: channelLight(a?.tailcat.state ?? 'off'), state: channelStateText(a?.tailcat.state ?? 'off'), path: a?.tailcat.region ? pathText('', a.tailcat.region) : '', address: a?.tailcat.key ?? '', users: channelUsers('tailcat'), copy: a?.tailcat.state === 'online' ? firstAddress('tailcat') : undefined },
+    { id: 'direct', name: channelNames.direct(), light: channelLight(a?.direct.state ?? 'off'), state: channelStateText(a?.direct.state ?? 'off'), path: '', address: a?.direct.listen ?? '', users: channelUsers('direct'), copy: a?.direct.state === 'online' ? firstAddress('direct') : undefined },
+  ]
 })
-
-const connectedCount = computed(() => (status.value?.bridges ?? []).filter((b) => b.state === 'Connected').length)
-
-type TagType = 'default' | 'info' | 'success' | 'warning' | 'error'
-const bridgeTypes: Record<string, TagType> = {
-  Disabled: 'default',
-  WaitingNetwork: 'warning',
-  WaitingDevice: 'warning',
-  Listening: 'info',
-  Connected: 'success',
-  Error: 'error',
-}
-
-const bridgeColumns = computed<DataTableColumns<BridgeStatus>>(() => [
-  { title: t('col.name'), key: 'name', minWidth: 110, ellipsis: { tooltip: true }, render: (b) => b.name || b.id },
-  { title: t('col.port'), key: 'port', minWidth: 200, ellipsis: { tooltip: true }, render: (b) => b.resolvedPort || b.port },
-  { title: 'TCP', key: 'tcpPort', width: 70 },
-  {
-    title: t('col.state'),
-    key: 'state',
-    width: 150,
-    render: (b) => h(NTag, { size: 'small', type: bridgeTypes[b.state] ?? 'default' }, { default: () => tOr(`bridgeState.${b.state}`, b.state) }),
-  },
-  { title: t('col.client'), key: 'client', minWidth: 150, ellipsis: { tooltip: true }, render: (b) => b.client || '-' },
-  { title: t('col.traffic'), key: 'bytes', width: 160, render: (b) => `↓ ${formatBytes(b.fromDevice)} ↑ ${formatBytes(b.toDevice)}` },
-  { title: t('col.rate'), key: 'rate', width: 170, render: (b) => `↓ ${formatRate(b.rateFromDevice)} ↑ ${formatRate(b.rateToDevice)}` },
-  { title: t('col.error'), key: 'lastError', minWidth: 120, ellipsis: { tooltip: true }, render: (b) => h(NText, { type: 'error', style: 'font-size:12px' }, { default: () => b.lastError || '' }) },
+const channelColumns = computed<Column<ChannelRow>[]>(() => [
+  { key: 'name', title: m('ui.name'), width: '20%', text: (r) => r.name },
+  { key: 'state', title: m('ui.state'), width: '15%', text: (r) => r.state },
+  { key: 'path', title: m('channel.path'), width: '12%', wide: true, text: (r) => r.path },
+  { key: 'address', title: m('channel.localAddress'), text: (r) => r.address },
+  { key: 'users', title: m('channel.users'), width: '92px', kind: 'num', wide: true, label: m('channel.users'), text: (r) => r.users || '' },
+  { key: 'act', title: '', width: '56px', kind: 'act' },
 ])
 </script>
 
 <template>
-  <NAlert v-if="error" type="error" :title="t('overview.coreUnreachable')" style="margin-bottom: 16px">{{ error }}</NAlert>
-  <NAlert v-else-if="!connected" type="warning" style="margin-bottom: 16px">{{ t('overview.polling') }}</NAlert>
-  <NAlert v-if="status?.accessWarning && status?.source === 'tailnet'" type="warning" style="margin-bottom: 16px">
-    {{ t('overview.accessWarning') }}
-  </NAlert>
-  <NAlert v-if="status?.update?.available" type="info" style="margin-bottom: 16px">
-    {{ t('overview.updateAvailable', { v: status.update.latest ?? '' }) }}<template v-if="status.update.downloaded === status.update.latest">{{ t('overview.updateDownloaded') }}</template>{{ t('overview.updateGoto') }}
-    <RouterLink to="/deploy">{{ t('overview.updateGotoPage') }}</RouterLink> {{ t('overview.updateGotoSuffix') }}
-  </NAlert>
+  <Page :title="m('nav.overview')">
+    <AlertBar v-if="error" kind="err">{{ m('overview.unreachable') }}: {{ error }}</AlertBar>
+    <AlertBar v-else-if="status && !connected" kind="info">{{ m('overview.reconnecting') }}</AlertBar>
+    <AlertBar v-if="access?.pending.length">
+      {{ m('overview.pending', { count: access.pending.length }) }}
+      <template #action><Btn @click="router.push({ name: 'access' })">{{ m('ui.view') }}</Btn></template>
+    </AlertBar>
+    <AlertBar v-if="status?.accessWarning && status.tailscale.state === 'Running'">
+      {{ m('overview.openTailnet') }}
+      <template #action><Btn @click="router.push({ name: 'access' })">{{ m('ui.view') }}</Btn></template>
+    </AlertBar>
+    <AlertBar v-if="update?.available" kind="info">
+      {{ m('update.available', { version: update.latest ?? '' }) }}
+      <template #action><Btn @click="router.push({ name: 'settings', hash: '#update' })">{{ m('ui.view') }}</Btn></template>
+    </AlertBar>
 
-  <NGrid v-if="status" :cols="4" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
-    <NGi span="4 m:2 l:1">
-      <NCard>
-        <NStatistic label="Tailscale">
-          <NTag :type="tsTagType(ts?.state)">{{ tsLabel }}</NTag>
-        </NStatistic>
-      </NCard>
-    </NGi>
-    <NGi span="4 m:2 l:1">
-      <NCard>
-        <NStatistic :label="t('overview.nodeIP')" :value="ts?.ip || '-'" />
-      </NCard>
-    </NGi>
-    <NGi span="4 m:2 l:1">
-      <NCard>
-        <NStatistic :label="t('overview.bridges')" :value="`${connectedCount} / ${status.bridges.length}`">
-          <template #suffix><NText depth="3" style="font-size: 12px">{{ t('overview.connectedTotal') }}</NText></template>
-        </NStatistic>
-      </NCard>
-    </NGi>
-    <NGi span="4 m:2 l:1">
-      <NCard>
-        <NStatistic :label="t('overview.uptime')" :value="formatUptime(status.uptimeSec)" />
-      </NCard>
-    </NGi>
-    <NGi span="4">
-      <NCard :title="t('overview.bridges')">
-        <NDataTable :columns="bridgeColumns" :data="status.bridges" size="small" :bordered="false" :scroll-x="860" />
-      </NCard>
-    </NGi>
-    <NGi span="4">
-      <NCard :title="t('overview.runtime')">
-        <NDescriptions :column="2" label-placement="left" size="small">
-          <NDescriptionsItem label="MagicDNS">{{ ts?.dnsName || '-' }}</NDescriptionsItem>
-          <NDescriptionsItem :label="t('overview.adminURL')">
-            <template v-if="ts?.dnsName">http://{{ ts.dnsName }}{{ status.webPort === 80 ? '' : ':' + status.webPort }}/</template>
-            <template v-else>-</template>
-          </NDescriptionsItem>
-          <NDescriptionsItem :label="t('overview.version')">{{ status.version }} ({{ status.commit }})</NDescriptionsItem>
-          <NDescriptionsItem :label="t('overview.mode')">{{ tOr(`mode.${status.mode}`, status.mode) }}</NDescriptionsItem>
-          <NDescriptionsItem :label="t('overview.dataDir')">{{ status.dataDir }}</NDescriptionsItem>
-          <NDescriptionsItem :label="t('overview.source')">
-            {{ status.source }}
-            <template v-if="status.identity"> · {{ status.identity.tags?.length ? status.identity.node : status.identity.loginName }}</template>
-          </NDescriptionsItem>
-        </NDescriptions>
-      </NCard>
-    </NGi>
-  </NGrid>
+    <SectionHead :title="m('nav.localDevices')" :count="local.length" />
+    <DataGrid :label="m('nav.localDevices')" :columns="columns" :rows="local" :row-key="(r) => r.id" :off="(r) => r.off" :to="(r) => r.to" :empty="status ? m('ui.none') : ''">
+      <template #lead="{ row }"><Icon :name="row.icon" /></template>
+      <template #who="{ row }"><span :class="{ dim: row.idle }">{{ row.who }}</span></template>
+      <template #channel="{ row }"><ChannelMark v-if="row.channel" :name="row.channel" state="on" /></template>
+    </DataGrid>
+
+    <SectionHead :title="m('nav.remoteDevices')" :count="remote.length" />
+    <DataGrid :label="m('nav.remoteDevices')" :columns="remoteColumns" :rows="remote" :row-key="(r) => r.id" :off="(r) => r.off" :to="(r) => r.to" :empty="status ? m('ui.none') : ''">
+      <template #lead="{ row }"><Icon :name="row.icon" /></template>
+      <template #channel="{ row }"><ChannelMark v-if="row.channel" :name="row.channel" :state="row.off ? 'off' : 'on'" /></template>
+    </DataGrid>
+
+    <SectionHead :title="m('channel.channels')" />
+    <DataGrid :label="m('channel.channels')" :columns="channelColumns" :rows="channels" :row-key="(r) => r.id" :off="(r) => r.light === 'off'" :to="(r) => ({ name: r.id })">
+      <template #name="{ row }"><ChannelMark :name="row.name" :state="row.light" /></template>
+      <template #act="{ row }"><span class="set"><CopyButton :load="row.copy" :disabled="!row.copy" :why="row.state" /></span></template>
+    </DataGrid>
+  </Page>
 </template>

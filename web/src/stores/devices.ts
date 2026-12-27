@@ -1,0 +1,102 @@
+// 由状态得出界面上要说的话：一个串口现在怎样、谁在用、经哪个通道；一台远端、一个通道现在怎样。
+import { ref } from 'vue'
+import { api } from '@/api'
+import type { BridgeStatus, Channel, ChannelState, RemoteStatus, RouteStatus, TailscaleSnapshot } from '@/api'
+import { status } from './status'
+import { m } from '@/i18n/msg'
+
+/** 显示用的串口名，去掉 /dev/ 前缀。 */
+export const portName = (port?: string) => (port ?? '').replace(/^\/dev\//, '')
+
+export const bridgeName = (b: { name: string; id: string }) => b.name || b.id
+export const bridgePort = (b: BridgeStatus) => portName(b.resolvedPort || b.port)
+
+export type SerialUse = 'stopped' | 'absent' | 'noChannel' | 'error' | 'used' | 'idle'
+
+export function serialUse(b: BridgeStatus): SerialUse {
+  if (!b.enabled) return 'stopped'
+  if (b.client) return 'used'
+  if (b.state === 'WaitingDevice') return 'absent'
+  if (b.state === 'WaitingNetwork') return 'noChannel'
+  if (b.state === 'Error') return 'error'
+  return 'idle'
+}
+
+export function useText(b: BridgeStatus): string {
+  const use = serialUse(b)
+  return use === 'used' ? (b.client ?? '') : m(`serial.${use}`)
+}
+
+export const channelNames: Record<Channel, () => string> = {
+  tailscale: () => 'Tailscale',
+  tailcat: () => 'Tailcat',
+  direct: () => m('channel.direct'),
+}
+
+/** 正在使用串口的人经过的通道与路径。 */
+export function clientVia(b: BridgeStatus): { channel: string; path: string } | null {
+  if (!b.client) return null
+  if (b.clientKind === 'local') return { channel: m('serial.thisComputer'), path: '' }
+  if (b.clientKind === 'tailnet') return { channel: 'Tailscale', path: '' }
+  // 刚被替换的旧连接可能还没移除，取最新的一条
+  const s = status.value?.access?.sessions.filter((x) => x.target === 'serial' && x.device === b.id).at(-1)
+  return { channel: s ? channelNames[s.channel]() : '', path: s ? pathText(s.remote, s.relay) : '' }
+}
+
+/** 直接到达写对端地址，经中继写中继名。 */
+export function pathText(addr?: string, relay?: string): string {
+  if (relay) return m('channel.relay', { name: relay })
+  return addr ? m('channel.directPath') : ''
+}
+
+export function channelStateText(s: ChannelState): string {
+  return m(`channel.${s}`)
+}
+export const channelLight = (s: ChannelState) => (s === 'online' ? 'on' : s === 'error' ? 'bad' : 'off')
+
+const tsOnline = (t?: TailscaleSnapshot) => t?.state === 'Running'
+export const tailscaleLight = (t?: TailscaleSnapshot) => (tsOnline(t) ? 'on' : t?.state === 'Error' ? 'bad' : 'off')
+const tsStates = {
+  NotConfigured: 'tailscale.notConfigured',
+  Starting: 'tailscale.starting',
+  NeedsLogin: 'tailscale.needsLogin',
+  NeedsMachineAuth: 'tailscale.needsApproval',
+  Running: 'tailscale.running',
+  Stopped: 'tailscale.stopped',
+  Error: 'tailscale.error',
+  NotInstalled: 'tailscale.notInstalled',
+  NotRunning: 'tailscale.notRunning',
+} as const
+export function tailscaleStateText(t?: TailscaleSnapshot): string {
+  const key = tsStates[t?.state as keyof typeof tsStates]
+  return key ? m(key) : (t?.state ?? '')
+}
+
+export const remoteName = (r: RemoteStatus) => r.name || r.address
+export function remoteStateText(r: RemoteStatus): string {
+  return m(`remote.${r.state}`)
+}
+
+/** 正在经 Tailscale 使用本机设备或管理界面的数量。 */
+export function tailscaleUsers(): number {
+  const s = status.value
+  if (!s) return 0
+  return s.bridges.filter((b) => b.clientKind === 'tailnet').length + channelUsers('tailscale')
+}
+/** 经某个通道接入的控制端数量，同一台只算一次。 */
+export function channelUsers(c: Channel): number {
+  return new Set(status.value?.access?.sessions.filter((s) => s.channel === c).map((s) => s.id)).size
+}
+
+// ---- 经 Tailscale 共享的局域网段 ----
+export const subnets = ref<RouteStatus>({ advertised: [], approved: [] })
+export async function loadSubnets() {
+  try {
+    subnets.value = await api.routes()
+  } catch {
+    // Tailscale 未就绪或没有权限时保留上一次的内容
+  }
+}
+/** 网段在网址里的写法。 */
+export const subnetSlug = (cidr: string) => cidr.replace('/', '_')
+export const subnetOf = (slug: string) => slug.replace('_', '/')

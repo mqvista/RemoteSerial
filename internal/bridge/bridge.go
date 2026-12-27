@@ -54,6 +54,7 @@ type Status struct {
 	State        State     `json:"state"`
 	DeviceOpen   bool      `json:"deviceOpen"`
 	Client       string    `json:"client,omitempty"`
+	ClientKind   string    `json:"clientKind,omitempty"` // tailnet | local | remote
 	ClientSince  time.Time `json:"clientSince,omitzero"`
 	FromDevice   int64     `json:"fromDevice"` // 串口 → TCP 字节数
 	ToDevice     int64     `json:"toDevice"`   // TCP → 串口 字节数
@@ -214,6 +215,7 @@ func (b *Bridge) Status() Status {
 		State:          b.state,
 		DeviceOpen:     b.port != nil,
 		Client:         b.clientLabel,
+		ClientKind:     b.clientKind,
 		ClientSince:    b.clientSince,
 		FromDevice:     b.fromDevice.Load(),
 		ToDevice:       b.toDevice.Load(),

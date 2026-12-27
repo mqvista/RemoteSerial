@@ -1,42 +1,33 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
-import { watch } from 'vue'
 import Overview from '@/pages/Overview.vue'
-import Tailscale from '@/pages/Tailscale.vue'
-import Bridges from '@/pages/Bridges.vue'
-import Routes from '@/pages/Routes.vue'
-import TerminalPage from '@/pages/Terminal.vue'
-import Logs from '@/pages/Logs.vue'
-import Deploy from '@/pages/Deploy.vue'
-import Settings from '@/pages/Settings.vue'
-import { locale, t } from '@/i18n'
-import type { MessageKey } from '@/i18n'
 
-export const routes: RouteRecordRaw[] = [
-  { path: '/', name: 'overview', component: Overview, meta: { titleKey: 'nav.overview' } },
-  { path: '/tailscale', name: 'tailscale', component: Tailscale, meta: { titleKey: 'nav.tailscale' } },
-  { path: '/bridges', name: 'bridges', component: Bridges, meta: { titleKey: 'nav.bridges' } },
-  { path: '/routes', name: 'routes', component: Routes, meta: { titleKey: 'nav.routes' } },
-  { path: '/terminal', name: 'terminal', component: TerminalPage, meta: { titleKey: 'nav.terminal' } },
-  { path: '/logs', name: 'logs', component: Logs, meta: { titleKey: 'nav.logs' } },
-  { path: '/deploy', name: 'deploy', component: Deploy, meta: { titleKey: 'nav.deploy' } },
-  { path: '/settings', name: 'settings', component: Settings, meta: { titleKey: 'nav.settings' } },
+// 旧网址（R-005 第 7 条）：书签、LuCI 与托盘里可能还有
+const moved: RouteRecordRaw[] = [
+  { path: '/bridges', redirect: '/' },
+  { path: '/terminal', redirect: (to) => (typeof to.query.id === 'string' ? { name: 'serial', params: { id: to.query.id }, query: {} } : '/') },
+  { path: '/routes', redirect: { name: 'subnet-new' } },
+  { path: '/deploy', redirect: { name: 'settings' } },
+  { path: '/:rest(.*)*', redirect: '/' },
 ]
 
 export const router = createRouter({
   history: createWebHistory(),
-  routes,
+  routes: [
+    { path: '/', name: 'overview', component: Overview },
+    { path: '/serial/new', name: 'serial-new', component: () => import('@/pages/SerialNew.vue') },
+    { path: '/serial/:id/:tab(recordings|settings)?', name: 'serial', component: () => import('@/pages/Serial.vue'), props: true },
+    { path: '/subnets/new', name: 'subnet-new', component: () => import('@/pages/SubnetNew.vue') },
+    { path: '/subnets/:slug', name: 'subnet', component: () => import('@/pages/Subnet.vue'), props: true },
+    { path: '/remotes/new', name: 'remote-new', component: () => import('@/pages/RemoteNew.vue') },
+    { path: '/remotes/:id/:tab(settings)?', name: 'remote', component: () => import('@/pages/Remote.vue'), props: true },
+    { path: '/tailscale/:tab(peers|settings)?', name: 'tailscale', component: () => import('@/pages/Tailscale.vue'), props: true },
+    { path: '/tailcat', name: 'tailcat', component: () => import('@/pages/Tailcat.vue') },
+    { path: '/direct', name: 'direct', component: () => import('@/pages/Direct.vue') },
+    { path: '/access', name: 'access', component: () => import('@/pages/Access.vue') },
+    { path: '/settings', name: 'settings', component: () => import('@/pages/Settings.vue') },
+    { path: '/logs', name: 'logs', component: () => import('@/pages/Logs.vue') },
+    { path: '/about', name: 'about', component: () => import('@/pages/About.vue') },
+    ...moved,
+  ],
 })
-
-/** 路由的页面标题，随语言切换。 */
-export function routeTitle(meta: Record<string | number | symbol, unknown>): string {
-  const k = meta.titleKey as MessageKey | undefined
-  return k ? t(k) : ''
-}
-
-function updateDocTitle() {
-  const title = routeTitle(router.currentRoute.value.meta)
-  document.title = title ? `${title} · rsagent` : 'rsagent'
-}
-router.afterEach(updateDocTitle)
-watch(locale, updateDocTitle)

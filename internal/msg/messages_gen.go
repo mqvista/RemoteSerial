@@ -2,9 +2,64 @@
 
 package msg
 
+// AboutBuilt: Built
+func AboutBuilt() Msg {
+	return Msg{Code: "about.built"}
+}
+
+// AboutCommit: Commit
+func AboutCommit() Msg {
+	return Msg{Code: "about.commit"}
+}
+
+// AboutDataDir: Data folder
+func AboutDataDir() Msg {
+	return Msg{Code: "about.dataDir"}
+}
+
+// AboutDependencies: Components
+func AboutDependencies() Msg {
+	return Msg{Code: "about.dependencies"}
+}
+
 // AboutNewer: {version} was available at build time
 func AboutNewer(version any) Msg {
 	return Msg{Code: "about.newer", Args: map[string]any{"version": version}}
+}
+
+// AboutPath: Program file
+func AboutPath() Msg {
+	return Msg{Code: "about.path"}
+}
+
+// AboutProgram: Program
+func AboutProgram() Msg {
+	return Msg{Code: "about.program"}
+}
+
+// AboutUptime: Running for
+func AboutUptime() Msg {
+	return Msg{Code: "about.uptime"}
+}
+
+// AccessAccount: Account
+func AccessAccount() Msg {
+	return Msg{Code: "access.account"}
+}
+
+// AccessAllowlist: Tailscale allowlist
+func AccessAllowlist() Msg {
+	return Msg{Code: "access.allowlist"}
+}
+
+// AccessApprove: Approve
+func AccessApprove() Msg {
+	return Msg{Code: "access.approve"}
+}
+
+// AccessAuthorized: Authorized
+func AccessAuthorized() Msg {
+	return Msg{Code: "access.authorized"}
 }
 
 // AccessBadDecision: Unknown decision
@@ -12,9 +67,24 @@ func AccessBadDecision() Msg {
 	return Msg{Code: "access.badDecision"}
 }
 
+// AccessBlock: Block
+func AccessBlock() Msg {
+	return Msg{Code: "access.block"}
+}
+
+// AccessBlocked: Blocked
+func AccessBlocked() Msg {
+	return Msg{Code: "access.blocked"}
+}
+
 // AccessChannelNotOnline: The channel is not online
 func AccessChannelNotOnline() Msg {
 	return Msg{Code: "access.channelNotOnline"}
+}
+
+// AccessCredential: Credential
+func AccessCredential() Msg {
+	return Msg{Code: "access.credential"}
 }
 
 // AccessCutsSelf: This would cut off your own connection
@@ -22,9 +92,39 @@ func AccessCutsSelf() Msg {
 	return Msg{Code: "access.cutsSelf"}
 }
 
+// AccessEveryone: Everyone in the tailnet
+func AccessEveryone() Msg {
+	return Msg{Code: "access.everyone"}
+}
+
 // AccessGrantNotFound: This authorization no longer exists
 func AccessGrantNotFound() Msg {
 	return Msg{Code: "access.grantNotFound"}
+}
+
+// AccessIdentity: Identity
+func AccessIdentity() Msg {
+	return Msg{Code: "access.identity"}
+}
+
+// AccessIdentityRequired: Enter an account, tag or node name
+func AccessIdentityRequired() Msg {
+	return Msg{Code: "access.identityRequired"}
+}
+
+// AccessLastSeen: Last seen
+func AccessLastSeen() Msg {
+	return Msg{Code: "access.lastSeen"}
+}
+
+// AccessNewToken: New token
+func AccessNewToken() Msg {
+	return Msg{Code: "access.newToken"}
+}
+
+// AccessNoGrant: Not authorized individually
+func AccessNoGrant() Msg {
+	return Msg{Code: "access.noGrant"}
 }
 
 // AccessNotConnected: The device is not connected
@@ -32,9 +132,34 @@ func AccessNotConnected() Msg {
 	return Msg{Code: "access.notConnected"}
 }
 
+// AccessPending: Waiting for approval
+func AccessPending() Msg {
+	return Msg{Code: "access.pending"}
+}
+
 // AccessPendingExpired: The request has expired
 func AccessPendingExpired() Msg {
 	return Msg{Code: "access.pendingExpired"}
+}
+
+// AccessReject: Decline
+func AccessReject() Msg {
+	return Msg{Code: "access.reject"}
+}
+
+// AccessRevoke: Revoke
+func AccessRevoke() Msg {
+	return Msg{Code: "access.revoke"}
+}
+
+// AccessRevokeText: {name} is disconnected and can no longer connect.
+func AccessRevokeText(name any) Msg {
+	return Msg{Code: "access.revokeText", Args: map[string]any{"name": name}}
+}
+
+// AccessToken: Token
+func AccessToken() Msg {
+	return Msg{Code: "access.token"}
 }
 
 // AccessTokenNameRequired: Enter a name for the token
@@ -42,9 +167,34 @@ func AccessTokenNameRequired() Msg {
 	return Msg{Code: "access.tokenNameRequired"}
 }
 
+// AccessTokenOnce: The token cannot be shown again after closing.
+func AccessTokenOnce() Msg {
+	return Msg{Code: "access.tokenOnce"}
+}
+
+// AccessType: Type
+func AccessType() Msg {
+	return Msg{Code: "access.type"}
+}
+
 // AccessUnavailable: Remote access is unavailable; see the log
 func AccessUnavailable() Msg {
 	return Msg{Code: "access.unavailable"}
+}
+
+// AccessUnblock: Unblock
+func AccessUnblock() Msg {
+	return Msg{Code: "access.unblock"}
+}
+
+// AccessUnblockText: {name} can ask to connect again.
+func AccessUnblockText(name any) Msg {
+	return Msg{Code: "access.unblockText", Args: map[string]any{"name": name}}
+}
+
+// AccessUnused: Not used yet
+func AccessUnused() Msg {
+	return Msg{Code: "access.unused"}
 }
 
 // AddressBadDirect: Invalid direct address
@@ -97,9 +247,49 @@ func CaptureDeleteFailed() Msg {
 	return Msg{Code: "capture.deleteFailed"}
 }
 
+// CaptureDeleteTitle: Delete recording
+func CaptureDeleteTitle() Msg {
+	return Msg{Code: "capture.deleteTitle"}
+}
+
+// CaptureFile: File
+func CaptureFile() Msg {
+	return Msg{Code: "capture.file"}
+}
+
 // CaptureNotFound: The file no longer exists
 func CaptureNotFound() Msg {
 	return Msg{Code: "capture.notFound"}
+}
+
+// CaptureScope: Show
+func CaptureScope() Msg {
+	return Msg{Code: "capture.scope"}
+}
+
+// CaptureStart: Start recording
+func CaptureStart() Msg {
+	return Msg{Code: "capture.start"}
+}
+
+// CaptureStop: Stop recording
+func CaptureStop() Msg {
+	return Msg{Code: "capture.stop"}
+}
+
+// CaptureThisPort: This serial port
+func CaptureThisPort() Msg {
+	return Msg{Code: "capture.thisPort"}
+}
+
+// ChannelAllow: Allow connections
+func ChannelAllow() Msg {
+	return Msg{Code: "channel.allow"}
+}
+
+// ChannelAllowAtOnce: Allow at once
+func ChannelAllowAtOnce() Msg {
+	return Msg{Code: "channel.allowAtOnce"}
 }
 
 // ChannelBadBind: The address to listen on must be an IP address: {value}
@@ -112,9 +302,54 @@ func ChannelBadDerpMap(value any) Msg {
 	return Msg{Code: "channel.badDerpMap", Args: map[string]any{"value": value}}
 }
 
+// ChannelChannel: Channel
+func ChannelChannel() Msg {
+	return Msg{Code: "channel.channel"}
+}
+
+// ChannelChannels: Channels
+func ChannelChannels() Msg {
+	return Msg{Code: "channel.channels"}
+}
+
+// ChannelDirect: Direct
+func ChannelDirect() Msg {
+	return Msg{Code: "channel.direct"}
+}
+
+// ChannelDirectPath: Direct path
+func ChannelDirectPath() Msg {
+	return Msg{Code: "channel.directPath"}
+}
+
 // ChannelError: Error
 func ChannelError() Msg {
 	return Msg{Code: "channel.error"}
+}
+
+// ChannelFingerprint: Fingerprint
+func ChannelFingerprint() Msg {
+	return Msg{Code: "channel.fingerprint"}
+}
+
+// ChannelIncoming: Incoming
+func ChannelIncoming() Msg {
+	return Msg{Code: "channel.incoming"}
+}
+
+// ChannelLocalAddress: Address of this computer
+func ChannelLocalAddress() Msg {
+	return Msg{Code: "channel.localAddress"}
+}
+
+// ChannelNeedApproval: Need approval
+func ChannelNeedApproval() Msg {
+	return Msg{Code: "channel.needApproval"}
+}
+
+// ChannelNewDevices: New devices
+func ChannelNewDevices() Msg {
+	return Msg{Code: "channel.newDevices"}
 }
 
 // ChannelOff: Off
@@ -127,6 +362,21 @@ func ChannelOnline() Msg {
 	return Msg{Code: "channel.online"}
 }
 
+// ChannelPath: Path
+func ChannelPath() Msg {
+	return Msg{Code: "channel.path"}
+}
+
+// ChannelRelay: Relay {name}
+func ChannelRelay(name any) Msg {
+	return Msg{Code: "channel.relay", Args: map[string]any{"name": name}}
+}
+
+// ChannelRelays: Relay
+func ChannelRelays() Msg {
+	return Msg{Code: "channel.relays"}
+}
+
 // ChannelStarting: Connecting
 func ChannelStarting() Msg {
 	return Msg{Code: "channel.starting"}
@@ -135,6 +385,11 @@ func ChannelStarting() Msg {
 // ChannelUnknown: Unknown channel
 func ChannelUnknown() Msg {
 	return Msg{Code: "channel.unknown"}
+}
+
+// ChannelUsers: Connected
+func ChannelUsers() Msg {
+	return Msg{Code: "channel.users"}
 }
 
 // ConfigBadListen: Invalid listen address
@@ -192,6 +447,61 @@ func ConfigTooNew(version, supported any) Msg {
 	return Msg{Code: "config.tooNew", Args: map[string]any{"version": version, "supported": supported}}
 }
 
+// DeployAddAgain: Add again
+func DeployAddAgain() Msg {
+	return Msg{Code: "deploy.addAgain"}
+}
+
+// DeployAdded: Added
+func DeployAdded() Msg {
+	return Msg{Code: "deploy.added"}
+}
+
+// DeployAsAdmin: As administrator
+func DeployAsAdmin() Msg {
+	return Msg{Code: "deploy.asAdmin"}
+}
+
+// DeployAtLogin: Start at login
+func DeployAtLogin() Msg {
+	return Msg{Code: "deploy.atLogin"}
+}
+
+// DeployAutoLogon: Automatic login
+func DeployAutoLogon() Msg {
+	return Msg{Code: "deploy.autoLogon"}
+}
+
+// DeployBootOff: not started at boot
+func DeployBootOff() Msg {
+	return Msg{Code: "deploy.bootOff"}
+}
+
+// DeployBootOn: starts at boot
+func DeployBootOn() Msg {
+	return Msg{Code: "deploy.bootOn"}
+}
+
+// DeployComponents: System components
+func DeployComponents() Msg {
+	return Msg{Code: "deploy.components"}
+}
+
+// DeployFirewall: Firewall rule
+func DeployFirewall() Msg {
+	return Msg{Code: "deploy.firewall"}
+}
+
+// DeployInstallService: Install the system service
+func DeployInstallService() Msg {
+	return Msg{Code: "deploy.installService"}
+}
+
+// DeployInterrupts: rsagent restarts and connections in use are interrupted.
+func DeployInterrupts() Msg {
+	return Msg{Code: "deploy.interrupts"}
+}
+
 // DeployNeedsSession: This needs a signed-in user; run “rsagent deploy {action}” on that computer
 func DeployNeedsSession(action any) Msg {
 	return Msg{Code: "deploy.needsSession", Args: map[string]any{"action": action}}
@@ -200,6 +510,46 @@ func DeployNeedsSession(action any) Msg {
 // DeployNeedsWindow: This needs administrator rights; use the RemoteSerial Agent window on that Mac
 func DeployNeedsWindow() Msg {
 	return Msg{Code: "deploy.needsWindow"}
+}
+
+// DeployNotAdded: Not added
+func DeployNotAdded() Msg {
+	return Msg{Code: "deploy.notAdded"}
+}
+
+// DeployRemoveService: Remove the system service
+func DeployRemoveService() Msg {
+	return Msg{Code: "deploy.removeService"}
+}
+
+// DeployRemoveText: rsagent stops until it is opened again on that computer.
+func DeployRemoveText() Msg {
+	return Msg{Code: "deploy.removeText"}
+}
+
+// DeployRestarting: rsagent is restarting
+func DeployRestarting() Msg {
+	return Msg{Code: "deploy.restarting"}
+}
+
+// DeployService: System service
+func DeployService() Msg {
+	return Msg{Code: "deploy.service"}
+}
+
+// DeployStartup: Startup
+func DeployStartup() Msg {
+	return Msg{Code: "deploy.startup"}
+}
+
+// DeployStopRemoteText: rsagent may no longer be reachable from here.
+func DeployStopRemoteText() Msg {
+	return Msg{Code: "deploy.stopRemoteText"}
+}
+
+// DeployStopService: Stop the system service
+func DeployStopService() Msg {
+	return Msg{Code: "deploy.stopService"}
 }
 
 // LinkBadRequest: The remote device did not understand the request
@@ -252,14 +602,144 @@ func LinkUnsupported() Msg {
 	return Msg{Code: "link.UNSUPPORTED"}
 }
 
+// LogAndAbove: {level} and above
+func LogAndAbove(level any) Msg {
+	return Msg{Code: "log.andAbove", Args: map[string]any{"level": level}}
+}
+
+// LogDebug: Debug
+func LogDebug() Msg {
+	return Msg{Code: "log.debug"}
+}
+
+// LogError: Error
+func LogError() Msg {
+	return Msg{Code: "log.error"}
+}
+
+// LogFields: Fields
+func LogFields() Msg {
+	return Msg{Code: "log.fields"}
+}
+
+// LogInfo: Info
+func LogInfo() Msg {
+	return Msg{Code: "log.info"}
+}
+
+// LogLevel: Level
+func LogLevel() Msg {
+	return Msg{Code: "log.level"}
+}
+
+// LogMessage: Message
+func LogMessage() Msg {
+	return Msg{Code: "log.message"}
+}
+
+// LogPause: Pause refreshing
+func LogPause() Msg {
+	return Msg{Code: "log.pause"}
+}
+
+// LogWarn: Warning
+func LogWarn() Msg {
+	return Msg{Code: "log.warn"}
+}
+
+// NavAbout: About
+func NavAbout() Msg {
+	return Msg{Code: "nav.about"}
+}
+
+// NavAccess: Access
+func NavAccess() Msg {
+	return Msg{Code: "nav.access"}
+}
+
+// NavAddDevice: Share a device
+func NavAddDevice() Msg {
+	return Msg{Code: "nav.addDevice"}
+}
+
+// NavAddRemote: Connect to a remote device
+func NavAddRemote() Msg {
+	return Msg{Code: "nav.addRemote"}
+}
+
+// NavLabel: Devices and connections
+func NavLabel() Msg {
+	return Msg{Code: "nav.label"}
+}
+
+// NavLocalDevices: Local devices
+func NavLocalDevices() Msg {
+	return Msg{Code: "nav.localDevices"}
+}
+
+// NavLogs: Logs
+func NavLogs() Msg {
+	return Msg{Code: "nav.logs"}
+}
+
+// NavNetwork: Network
+func NavNetwork() Msg {
+	return Msg{Code: "nav.network"}
+}
+
+// NavOverview: Overview
+func NavOverview() Msg {
+	return Msg{Code: "nav.overview"}
+}
+
+// NavRemoteDevices: Remote devices
+func NavRemoteDevices() Msg {
+	return Msg{Code: "nav.remoteDevices"}
+}
+
+// NavSettings: Settings
+func NavSettings() Msg {
+	return Msg{Code: "nav.settings"}
+}
+
 // NetworkBadAddress: Enter an address as host:port
 func NetworkBadAddress() Msg {
 	return Msg{Code: "network.badAddress"}
 }
 
+// OverviewOpenTailnet: Everyone in the tailnet can manage this computer
+func OverviewOpenTailnet() Msg {
+	return Msg{Code: "overview.openTailnet"}
+}
+
+// OverviewPending: {count} waiting for approval
+func OverviewPending(count any) Msg {
+	return Msg{Code: "overview.pending", Args: map[string]any{"count": count}}
+}
+
+// OverviewReconnecting: Live updates interrupted; reconnecting
+func OverviewReconnecting() Msg {
+	return Msg{Code: "overview.reconnecting"}
+}
+
+// OverviewUnreachable: Cannot reach rsagent
+func OverviewUnreachable() Msg {
+	return Msg{Code: "overview.unreachable"}
+}
+
 // ProxyAddressRequired: Enter a proxy address
 func ProxyAddressRequired() Msg {
 	return Msg{Code: "proxy.addressRequired"}
+}
+
+// ProxyApplied: Applied to Tailscale
+func ProxyApplied() Msg {
+	return Msg{Code: "proxy.applied"}
+}
+
+// ProxyApplying: Applying
+func ProxyApplying() Msg {
+	return Msg{Code: "proxy.applying"}
 }
 
 // ProxyBadAddress: Invalid proxy address
@@ -277,14 +757,79 @@ func ProxyBadScheme(value any) Msg {
 	return Msg{Code: "proxy.badScheme", Args: map[string]any{"value": value}}
 }
 
+// ProxyForTailscale: Use for Tailscale
+func ProxyForTailscale() Msg {
+	return Msg{Code: "proxy.forTailscale"}
+}
+
+// ProxyForUpdate: Use for updates
+func ProxyForUpdate() Msg {
+	return Msg{Code: "proxy.forUpdate"}
+}
+
 // ProxyNoHost: The proxy address has no host: {value}
 func ProxyNoHost(value any) Msg {
 	return Msg{Code: "proxy.noHost", Args: map[string]any{"value": value}}
 }
 
+// ProxyProxy: Proxy
+func ProxyProxy() Msg {
+	return Msg{Code: "proxy.proxy"}
+}
+
+// RemoteAddTitle: Connect to a remote device
+func RemoteAddTitle() Msg {
+	return Msg{Code: "remote.addTitle"}
+}
+
+// RemoteAddress: Address
+func RemoteAddress() Msg {
+	return Msg{Code: "remote.address"}
+}
+
 // RemoteBadForward: This device cannot be opened on a local port
 func RemoteBadForward() Msg {
 	return Msg{Code: "remote.badForward"}
+}
+
+// RemoteComputer: Computer
+func RemoteComputer() Msg {
+	return Msg{Code: "remote.computer"}
+}
+
+// RemoteConnect: Connect
+func RemoteConnect() Msg {
+	return Msg{Code: "remote.connect"}
+}
+
+// RemoteConnecting: Connecting
+func RemoteConnecting() Msg {
+	return Msg{Code: "remote.connecting"}
+}
+
+// RemoteConnection: Connection
+func RemoteConnection() Msg {
+	return Msg{Code: "remote.connection"}
+}
+
+// RemoteDelete: Delete remote device
+func RemoteDelete() Msg {
+	return Msg{Code: "remote.delete"}
+}
+
+// RemoteDeleteText: The address, token and local ports of {name} are deleted.
+func RemoteDeleteText(name any) Msg {
+	return Msg{Code: "remote.deleteText", Args: map[string]any{"name": name}}
+}
+
+// RemoteDevices: Devices
+func RemoteDevices() Msg {
+	return Msg{Code: "remote.devices"}
+}
+
+// RemoteDisconnect: Disconnect
+func RemoteDisconnect() Msg {
+	return Msg{Code: "remote.disconnect"}
 }
 
 // RemoteExists: This remote device is already in the list
@@ -295,6 +840,11 @@ func RemoteExists() Msg {
 // RemoteFingerprintMismatch: The certificate does not match the saved fingerprint
 func RemoteFingerprintMismatch() Msg {
 	return Msg{Code: "remote.fingerprintMismatch"}
+}
+
+// RemoteLocalPort: Local port
+func RemoteLocalPort() Msg {
+	return Msg{Code: "remote.localPort"}
 }
 
 // RemoteNoFreePort: No free local port
@@ -312,6 +862,31 @@ func RemoteNotOnline() Msg {
 	return Msg{Code: "remote.notOnline"}
 }
 
+// RemoteOff: Off
+func RemoteOff() Msg {
+	return Msg{Code: "remote.off"}
+}
+
+// RemoteOffline: Offline
+func RemoteOffline() Msg {
+	return Msg{Code: "remote.offline"}
+}
+
+// RemoteOnline: Connected
+func RemoteOnline() Msg {
+	return Msg{Code: "remote.online"}
+}
+
+// RemoteOpenAdmin: Open admin page
+func RemoteOpenAdmin() Msg {
+	return Msg{Code: "remote.openAdmin"}
+}
+
+// RemotePairing: Waiting for approval
+func RemotePairing() Msg {
+	return Msg{Code: "remote.pairing"}
+}
+
 // RemotePortInUse: Local port {port} is in use by another program
 func RemotePortInUse(port any) Msg {
 	return Msg{Code: "remote.portInUse", Args: map[string]any{"port": port}}
@@ -322,6 +897,21 @@ func RemotePortTaken(port any) Msg {
 	return Msg{Code: "remote.portTaken", Args: map[string]any{"port": port}}
 }
 
+// RemoteRefused: Refused
+func RemoteRefused() Msg {
+	return Msg{Code: "remote.refused"}
+}
+
+// RemoteRemote: Remote device
+func RemoteRemote() Msg {
+	return Msg{Code: "remote.remote"}
+}
+
+// RemoteRetry: Try again
+func RemoteRetry() Msg {
+	return Msg{Code: "remote.retry"}
+}
+
 // RemoteTailnetDenied: This node is not on the allowlist of the remote device
 func RemoteTailnetDenied() Msg {
 	return Msg{Code: "remote.tailnetDenied"}
@@ -330,6 +920,11 @@ func RemoteTailnetDenied() Msg {
 // RemoteTailscaleOffline: Tailscale is not connected on this computer
 func RemoteTailscaleOffline() Msg {
 	return Msg{Code: "remote.tailscaleOffline"}
+}
+
+// RemoteToken: Token
+func RemoteToken() Msg {
+	return Msg{Code: "remote.token"}
 }
 
 // RemoteUnavailable: The saved remote devices cannot be read; see the log
@@ -382,6 +977,26 @@ func RequestUnknownIdentity() Msg {
 	return Msg{Code: "request.unknownIdentity"}
 }
 
+// SerialAbsent: Not connected
+func SerialAbsent() Msg {
+	return Msg{Code: "serial.absent"}
+}
+
+// SerialAccess: Access
+func SerialAccess() Msg {
+	return Msg{Code: "serial.access"}
+}
+
+// SerialAdapter: Adapter
+func SerialAdapter() Msg {
+	return Msg{Code: "serial.adapter"}
+}
+
+// SerialAddTitle: Share a serial port
+func SerialAddTitle() Msg {
+	return Msg{Code: "serial.addTitle"}
+}
+
 // SerialBadIdleTimeout: {name}: the idle timeout must not be negative
 func SerialBadIdleTimeout(name any) Msg {
 	return Msg{Code: "serial.badIdleTimeout", Args: map[string]any{"name": name}}
@@ -392,9 +1007,74 @@ func SerialBadValue(name, field, value any) Msg {
 	return Msg{Code: "serial.badValue", Args: map[string]any{"name": name, "field": field, "value": value}}
 }
 
+// SerialBaud: Baud rate
+func SerialBaud() Msg {
+	return Msg{Code: "serial.baud"}
+}
+
+// SerialByPort: Port name
+func SerialByPort() Msg {
+	return Msg{Code: "serial.byPort"}
+}
+
+// SerialByUsb: USB identity
+func SerialByUsb() Msg {
+	return Msg{Code: "serial.byUsb"}
+}
+
+// SerialChip: Chip
+func SerialChip() Msg {
+	return Msg{Code: "serial.chip"}
+}
+
+// SerialChoosePort: Choose a serial port
+func SerialChoosePort() Msg {
+	return Msg{Code: "serial.choosePort"}
+}
+
+// SerialDataBits: {count} bits
+func SerialDataBits(count any) Msg {
+	return Msg{Code: "serial.dataBits", Args: map[string]any{"count": count}}
+}
+
+// SerialDelete: Delete serial port
+func SerialDelete() Msg {
+	return Msg{Code: "serial.delete"}
+}
+
+// SerialDeleteText: The settings of {name} are deleted and its user is disconnected.
+func SerialDeleteText(name any) Msg {
+	return Msg{Code: "serial.deleteText", Args: map[string]any{"name": name}}
+}
+
+// SerialDevice: Device
+func SerialDevice() Msg {
+	return Msg{Code: "serial.device"}
+}
+
+// SerialDisconnectUser: Disconnect user
+func SerialDisconnectUser() Msg {
+	return Msg{Code: "serial.disconnectUser"}
+}
+
+// SerialDropUser: Disconnect
+func SerialDropUser() Msg {
+	return Msg{Code: "serial.dropUser"}
+}
+
 // SerialDuplicateId: Duplicate serial port ID: {id}
 func SerialDuplicateId(id any) Msg {
 	return Msg{Code: "serial.duplicateId", Args: map[string]any{"id": id}}
+}
+
+// SerialError: Error
+func SerialError() Msg {
+	return Msg{Code: "serial.error"}
+}
+
+// SerialFrame: Data format
+func SerialFrame() Msg {
+	return Msg{Code: "serial.frame"}
 }
 
 // SerialIdRequired: Serial port {index} has no ID
@@ -402,9 +1082,54 @@ func SerialIdRequired(index any) Msg {
 	return Msg{Code: "serial.idRequired", Args: map[string]any{"index": index}}
 }
 
+// SerialIdentifyBy: Identify by
+func SerialIdentifyBy() Msg {
+	return Msg{Code: "serial.identifyBy"}
+}
+
+// SerialIdle: Idle
+func SerialIdle() Msg {
+	return Msg{Code: "serial.idle"}
+}
+
+// SerialIdleTimeout: Disconnect when idle
+func SerialIdleTimeout() Msg {
+	return Msg{Code: "serial.idleTimeout"}
+}
+
+// SerialInterrupts: This interrupts {user}.
+func SerialInterrupts(user any) Msg {
+	return Msg{Code: "serial.interrupts", Args: map[string]any{"user": user}}
+}
+
+// SerialKeepUser: Keep connection
+func SerialKeepUser() Msg {
+	return Msg{Code: "serial.keepUser"}
+}
+
+// SerialLines: Control lines
+func SerialLines() Msg {
+	return Msg{Code: "serial.lines"}
+}
+
 // SerialListFailed: Cannot list the serial ports
 func SerialListFailed() Msg {
 	return Msg{Code: "serial.listFailed"}
+}
+
+// SerialLocalPort: Local port
+func SerialLocalPort() Msg {
+	return Msg{Code: "serial.localPort"}
+}
+
+// SerialNetworkPort: Network port
+func SerialNetworkPort() Msg {
+	return Msg{Code: "serial.networkPort"}
+}
+
+// SerialNoChannel: No channel online
+func SerialNoChannel() Msg {
+	return Msg{Code: "serial.noChannel"}
 }
 
 // SerialNoPort: {name}: choose a serial port or a USB device
@@ -417,9 +1142,149 @@ func SerialNotFound() Msg {
 	return Msg{Code: "serial.notFound"}
 }
 
+// SerialOpenAlways: Always
+func SerialOpenAlways() Msg {
+	return Msg{Code: "serial.openAlways"}
+}
+
+// SerialOpenOnUse: While in use
+func SerialOpenOnUse() Msg {
+	return Msg{Code: "serial.openOnUse"}
+}
+
+// SerialOpenWhen: Open the port
+func SerialOpenWhen() Msg {
+	return Msg{Code: "serial.openWhen"}
+}
+
+// SerialParams: Parameters
+func SerialParams() Msg {
+	return Msg{Code: "serial.params"}
+}
+
+// SerialParity: Parity
+func SerialParity() Msg {
+	return Msg{Code: "serial.parity"}
+}
+
+// SerialParityEven: Even parity
+func SerialParityEven() Msg {
+	return Msg{Code: "serial.parityEven"}
+}
+
+// SerialParityNone: No parity
+func SerialParityNone() Msg {
+	return Msg{Code: "serial.parityNone"}
+}
+
+// SerialParityOdd: Odd parity
+func SerialParityOdd() Msg {
+	return Msg{Code: "serial.parityOdd"}
+}
+
 // SerialPortConflict: {name} and {other} use the same port {port}
 func SerialPortConflict(name, other, port any) Msg {
 	return Msg{Code: "serial.portConflict", Args: map[string]any{"name": name, "other": other, "port": port}}
+}
+
+// SerialProtocol: Protocol
+func SerialProtocol() Msg {
+	return Msg{Code: "serial.protocol"}
+}
+
+// SerialRawTcp: Raw TCP
+func SerialRawTcp() Msg {
+	return Msg{Code: "serial.rawTcp"}
+}
+
+// SerialRecordings: Recordings
+func SerialRecordings() Msg {
+	return Msg{Code: "serial.recordings"}
+}
+
+// SerialReject: Refuse
+func SerialReject() Msg {
+	return Msg{Code: "serial.reject"}
+}
+
+// SerialReplace: Replace
+func SerialReplace() Msg {
+	return Msg{Code: "serial.replace"}
+}
+
+// SerialRules: Connection rules
+func SerialRules() Msg {
+	return Msg{Code: "serial.rules"}
+}
+
+// SerialRx: Received
+func SerialRx() Msg {
+	return Msg{Code: "serial.rx"}
+}
+
+// SerialSameDevice: {name} already uses this USB device
+func SerialSameDevice(name any) Msg {
+	return Msg{Code: "serial.sameDevice", Args: map[string]any{"name": name}}
+}
+
+// SerialSecondsUnit: seconds
+func SerialSecondsUnit() Msg {
+	return Msg{Code: "serial.secondsUnit"}
+}
+
+// SerialSerialNumber: Serial number
+func SerialSerialNumber() Msg {
+	return Msg{Code: "serial.serialNumber"}
+}
+
+// SerialSerialPort: Serial port
+func SerialSerialPort() Msg {
+	return Msg{Code: "serial.serialPort"}
+}
+
+// SerialStartSharing: Start sharing
+func SerialStartSharing() Msg {
+	return Msg{Code: "serial.startSharing"}
+}
+
+// SerialStopBits: {count} stop
+func SerialStopBits(count any) Msg {
+	return Msg{Code: "serial.stopBits", Args: map[string]any{"count": count}}
+}
+
+// SerialStopBitsLabel: Stop bits
+func SerialStopBitsLabel() Msg {
+	return Msg{Code: "serial.stopBitsLabel"}
+}
+
+// SerialStopSharing: Stop sharing
+func SerialStopSharing() Msg {
+	return Msg{Code: "serial.stopSharing"}
+}
+
+// SerialStopped: Not shared
+func SerialStopped() Msg {
+	return Msg{Code: "serial.stopped"}
+}
+
+// SerialThisComputer: This computer
+func SerialThisComputer() Msg {
+	return Msg{Code: "serial.thisComputer"}
+}
+
+// SerialTotals: Totals
+func SerialTotals() Msg {
+	return Msg{Code: "serial.totals"}
+}
+
+// SerialTraffic: Traffic
+func SerialTraffic() Msg {
+	return Msg{Code: "serial.traffic"}
+}
+
+// SerialTx: Sent
+func SerialTx() Msg {
+	return Msg{Code: "serial.tx"}
 }
 
 // SerialUnavailable: Serial port sharing is unavailable
@@ -427,9 +1292,59 @@ func SerialUnavailable() Msg {
 	return Msg{Code: "serial.unavailable"}
 }
 
+// SerialUsbId: USB ID
+func SerialUsbId() Msg {
+	return Msg{Code: "serial.usbId"}
+}
+
+// SerialUsed: In use
+func SerialUsed() Msg {
+	return Msg{Code: "serial.used"}
+}
+
+// SerialUsedBy: In use by {name}
+func SerialUsedBy(name any) Msg {
+	return Msg{Code: "serial.usedBy", Args: map[string]any{"name": name}}
+}
+
+// SerialUser: User
+func SerialUser() Msg {
+	return Msg{Code: "serial.user"}
+}
+
+// SerialViewers: Web viewers
+func SerialViewers() Msg {
+	return Msg{Code: "serial.viewers"}
+}
+
+// SerialWhenInUse: When already in use
+func SerialWhenInUse() Msg {
+	return Msg{Code: "serial.whenInUse"}
+}
+
+// SerialWhenUnplugged: When unplugged
+func SerialWhenUnplugged() Msg {
+	return Msg{Code: "serial.whenUnplugged"}
+}
+
+// SessionLogin: Log in
+func SessionLogin() Msg {
+	return Msg{Code: "session.login"}
+}
+
+// SessionLogout: Log out
+func SessionLogout() Msg {
+	return Msg{Code: "session.logout"}
+}
+
 // SessionNoPassword: No LAN password is set
 func SessionNoPassword() Msg {
 	return Msg{Code: "session.noPassword"}
+}
+
+// SessionPassword: LAN password
+func SessionPassword() Msg {
+	return Msg{Code: "session.password"}
 }
 
 // SessionPasswordLong: The password must not exceed 72 bytes
@@ -457,6 +1372,166 @@ func SessionWrongPassword() Msg {
 	return Msg{Code: "session.wrongPassword"}
 }
 
+// SettingsConsole: Admin page
+func SettingsConsole() Msg {
+	return Msg{Code: "settings.console"}
+}
+
+// SettingsConsolePort: Admin page port
+func SettingsConsolePort() Msg {
+	return Msg{Code: "settings.consolePort"}
+}
+
+// SettingsFollowSystem: Same as system
+func SettingsFollowSystem() Msg {
+	return Msg{Code: "settings.followSystem"}
+}
+
+// SettingsGeneral: General
+func SettingsGeneral() Msg {
+	return Msg{Code: "settings.general"}
+}
+
+// SettingsInSettings: Set under Settings
+func SettingsInSettings() Msg {
+	return Msg{Code: "settings.inSettings"}
+}
+
+// SettingsLan: LAN access
+func SettingsLan() Msg {
+	return Msg{Code: "settings.lan"}
+}
+
+// SettingsLanPassword: LAN password
+func SettingsLanPassword() Msg {
+	return Msg{Code: "settings.lanPassword"}
+}
+
+// SettingsLanSelf: You are connected over the LAN
+func SettingsLanSelf() Msg {
+	return Msg{Code: "settings.lanSelf"}
+}
+
+// SettingsLanguage: Language
+func SettingsLanguage() Msg {
+	return Msg{Code: "settings.language"}
+}
+
+// SettingsLogLevel: Log level
+func SettingsLogLevel() Msg {
+	return Msg{Code: "settings.logLevel"}
+}
+
+// SettingsRestartNeeded: Some changes take effect after rsagent restarts
+func SettingsRestartNeeded() Msg {
+	return Msg{Code: "settings.restartNeeded"}
+}
+
+// SubnetAddTitle: Share a subnet
+func SubnetAddTitle() Msg {
+	return Msg{Code: "subnet.addTitle"}
+}
+
+// SubnetApproved: Approved
+func SubnetApproved() Msg {
+	return Msg{Code: "subnet.approved"}
+}
+
+// SubnetEnterSubnet: Enter a subnet
+func SubnetEnterSubnet() Msg {
+	return Msg{Code: "subnet.enterSubnet"}
+}
+
+// SubnetEveryNode: All nodes
+func SubnetEveryNode() Msg {
+	return Msg{Code: "subnet.everyNode"}
+}
+
+// SubnetInterface: Network adapter
+func SubnetInterface() Msg {
+	return Msg{Code: "subnet.interface"}
+}
+
+// SubnetLocalAddress: Address
+func SubnetLocalAddress() Msg {
+	return Msg{Code: "subnet.localAddress"}
+}
+
+// SubnetLuciManaged: Saving in the Tailscale page of LuCI replaces these subnets
+func SubnetLuciManaged() Msg {
+	return Msg{Code: "subnet.luciManaged"}
+}
+
+// SubnetPhysical: Physical
+func SubnetPhysical() Msg {
+	return Msg{Code: "subnet.physical"}
+}
+
+// SubnetReached: Reached in {ms} ms
+func SubnetReached(ms any) Msg {
+	return Msg{Code: "subnet.reached", Args: map[string]any{"ms": ms}}
+}
+
+// SubnetResult: Result
+func SubnetResult() Msg {
+	return Msg{Code: "subnet.result"}
+}
+
+// SubnetShare: Share
+func SubnetShare() Msg {
+	return Msg{Code: "subnet.share"}
+}
+
+// SubnetShared: Shared
+func SubnetShared() Msg {
+	return Msg{Code: "subnet.shared"}
+}
+
+// SubnetStopText: Other nodes can no longer reach {subnet}.
+func SubnetStopText(subnet any) Msg {
+	return Msg{Code: "subnet.stopText", Args: map[string]any{"subnet": subnet}}
+}
+
+// SubnetSubnet: Subnet
+func SubnetSubnet() Msg {
+	return Msg{Code: "subnet.subnet"}
+}
+
+// SubnetTarget: Target
+func SubnetTarget() Msg {
+	return Msg{Code: "subnet.target"}
+}
+
+// SubnetTest: Connection test
+func SubnetTest() Msg {
+	return Msg{Code: "subnet.test"}
+}
+
+// SubnetWaiting: Waiting for approval in Tailscale
+func SubnetWaiting() Msg {
+	return Msg{Code: "subnet.waiting"}
+}
+
+// TailcatRegion: Current relay
+func TailcatRegion() Msg {
+	return Msg{Code: "tailcat.region"}
+}
+
+// TailcatReset: Reset address
+func TailcatReset() Msg {
+	return Msg{Code: "tailcat.reset"}
+}
+
+// TailcatResetText: The current address stops working; connected devices: {count}.
+func TailcatResetText(count any) Msg {
+	return Msg{Code: "tailcat.resetText", Args: map[string]any{"count": count}}
+}
+
+// TailscaleAuthKey: Auth key
+func TailscaleAuthKey() Msg {
+	return Msg{Code: "tailscale.authKey"}
+}
+
 // TailscaleBadBackend: Unknown Tailscale source: {value}
 func TailscaleBadBackend(value any) Msg {
 	return Msg{Code: "tailscale.badBackend", Args: map[string]any{"value": value}}
@@ -472,6 +1547,71 @@ func TailscaleBadTag(tag any) Msg {
 	return Msg{Code: "tailscale.badTag", Args: map[string]any{"tag": tag}}
 }
 
+// TailscaleBrowserLogin: Browser login
+func TailscaleBrowserLogin() Msg {
+	return Msg{Code: "tailscale.browserLogin"}
+}
+
+// TailscaleCaptivePortal: Captive portal
+func TailscaleCaptivePortal() Msg {
+	return Msg{Code: "tailscale.captivePortal"}
+}
+
+// TailscaleCommand: Command
+func TailscaleCommand() Msg {
+	return Msg{Code: "tailscale.command"}
+}
+
+// TailscaleControlServer: Control server
+func TailscaleControlServer() Msg {
+	return Msg{Code: "tailscale.controlServer"}
+}
+
+// TailscaleDiagnosis: Network check
+func TailscaleDiagnosis() Msg {
+	return Msg{Code: "tailscale.diagnosis"}
+}
+
+// TailscaleEmbedded: Built-in node
+func TailscaleEmbedded() Msg {
+	return Msg{Code: "tailscale.embedded"}
+}
+
+// TailscaleError: Error
+func TailscaleError() Msg {
+	return Msg{Code: "tailscale.error"}
+}
+
+// TailscaleFirewallMissing: No firewall zone
+func TailscaleFirewallMissing() Msg {
+	return Msg{Code: "tailscale.firewallMissing"}
+}
+
+// TailscaleGetLink: Get link
+func TailscaleGetLink() Msg {
+	return Msg{Code: "tailscale.getLink"}
+}
+
+// TailscaleHardNat: Hard NAT
+func TailscaleHardNat() Msg {
+	return Msg{Code: "tailscale.hardNat"}
+}
+
+// TailscaleInstall: Install
+func TailscaleInstall() Msg {
+	return Msg{Code: "tailscale.install"}
+}
+
+// TailscaleKeyExpiry: Key expires
+func TailscaleKeyExpiry() Msg {
+	return Msg{Code: "tailscale.keyExpiry"}
+}
+
+// TailscaleKeyLogin: Auth key login
+func TailscaleKeyLogin() Msg {
+	return Msg{Code: "tailscale.keyLogin"}
+}
+
 // TailscaleKeyRequired: Enter an auth key
 func TailscaleKeyRequired() Msg {
 	return Msg{Code: "tailscale.keyRequired"}
@@ -482,9 +1622,34 @@ func TailscaleLocalFound() Msg {
 	return Msg{Code: "tailscale.localFound"}
 }
 
+// TailscaleLocalSetup: Tailscale on this computer
+func TailscaleLocalSetup() Msg {
+	return Msg{Code: "tailscale.localSetup"}
+}
+
+// TailscaleLoginLink: Login link
+func TailscaleLoginLink() Msg {
+	return Msg{Code: "tailscale.loginLink"}
+}
+
 // TailscaleLogoutElsewhere: Log out in Tailscale itself
 func TailscaleLogoutElsewhere() Msg {
 	return Msg{Code: "tailscale.logoutElsewhere"}
+}
+
+// TailscaleManagedElsewhere: Managed by the Tailscale on this computer
+func TailscaleManagedElsewhere() Msg {
+	return Msg{Code: "tailscale.managedElsewhere"}
+}
+
+// TailscaleNeedsApproval: Waiting for approval
+func TailscaleNeedsApproval() Msg {
+	return Msg{Code: "tailscale.needsApproval"}
+}
+
+// TailscaleNeedsLogin: Login needed
+func TailscaleNeedsLogin() Msg {
+	return Msg{Code: "tailscale.needsLogin"}
 }
 
 // TailscaleNetcheckElsewhere: Run “tailscale netcheck” on that computer
@@ -492,9 +1657,169 @@ func TailscaleNetcheckElsewhere() Msg {
 	return Msg{Code: "tailscale.netcheckElsewhere"}
 }
 
+// TailscaleNoReply: No reply
+func TailscaleNoReply() Msg {
+	return Msg{Code: "tailscale.noReply"}
+}
+
+// TailscaleNoService: The package {name} is missing
+func TailscaleNoService(name any) Msg {
+	return Msg{Code: "tailscale.noService", Args: map[string]any{"name": name}}
+}
+
+// TailscaleNode: Node
+func TailscaleNode() Msg {
+	return Msg{Code: "tailscale.node"}
+}
+
+// TailscaleNodeName: Node name
+func TailscaleNodeName() Msg {
+	return Msg{Code: "tailscale.nodeName"}
+}
+
+// TailscaleNotConfigured: Not logged in
+func TailscaleNotConfigured() Msg {
+	return Msg{Code: "tailscale.notConfigured"}
+}
+
+// TailscaleNotInstalled: Not installed
+func TailscaleNotInstalled() Msg {
+	return Msg{Code: "tailscale.notInstalled"}
+}
+
 // TailscaleNotReady: Tailscale is not ready
 func TailscaleNotReady() Msg {
 	return Msg{Code: "tailscale.notReady"}
+}
+
+// TailscaleNotRunning: Not running
+func TailscaleNotRunning() Msg {
+	return Msg{Code: "tailscale.notRunning"}
+}
+
+// TailscaleOfficial: Official
+func TailscaleOfficial() Msg {
+	return Msg{Code: "tailscale.official"}
+}
+
+// TailscaleOffline: Tailscale is offline
+func TailscaleOffline() Msg {
+	return Msg{Code: "tailscale.offline"}
+}
+
+// TailscaleOverview: Overview
+func TailscaleOverview() Msg {
+	return Msg{Code: "tailscale.overview"}
+}
+
+// TailscaleOwner: Owner
+func TailscaleOwner() Msg {
+	return Msg{Code: "tailscale.owner"}
+}
+
+// TailscalePeers: Nodes
+func TailscalePeers() Msg {
+	return Msg{Code: "tailscale.peers"}
+}
+
+// TailscalePortMapping: Port mapping
+func TailscalePortMapping() Msg {
+	return Msg{Code: "tailscale.portMapping"}
+}
+
+// TailscalePublicAddress: Public address
+func TailscalePublicAddress() Msg {
+	return Msg{Code: "tailscale.publicAddress"}
+}
+
+// TailscaleQrCode: QR code
+func TailscaleQrCode() Msg {
+	return Msg{Code: "tailscale.qrCode"}
+}
+
+// TailscaleReset: Log out and reset
+func TailscaleReset() Msg {
+	return Msg{Code: "tailscale.reset"}
+}
+
+// TailscaleResetText: The node key is deleted; a new login is required.
+func TailscaleResetText() Msg {
+	return Msg{Code: "tailscale.resetText"}
+}
+
+// TailscaleRun: Run
+func TailscaleRun() Msg {
+	return Msg{Code: "tailscale.run"}
+}
+
+// TailscaleRunAgain: Run again
+func TailscaleRunAgain() Msg {
+	return Msg{Code: "tailscale.runAgain"}
+}
+
+// TailscaleRunning: Online
+func TailscaleRunning() Msg {
+	return Msg{Code: "tailscale.running"}
+}
+
+// TailscaleSource: Source
+func TailscaleSource() Msg {
+	return Msg{Code: "tailscale.source"}
+}
+
+// TailscaleSpace: {need} MB needed, {free} MB free
+func TailscaleSpace(need, free any) Msg {
+	return Msg{Code: "tailscale.space", Args: map[string]any{"need": need, "free": free}}
+}
+
+// TailscaleStarting: Connecting
+func TailscaleStarting() Msg {
+	return Msg{Code: "tailscale.starting"}
+}
+
+// TailscaleStopFirst: Stop the node first
+func TailscaleStopFirst() Msg {
+	return Msg{Code: "tailscale.stopFirst"}
+}
+
+// TailscaleStopped: Stopped
+func TailscaleStopped() Msg {
+	return Msg{Code: "tailscale.stopped"}
+}
+
+// TailscaleStorage: Storage
+func TailscaleStorage() Msg {
+	return Msg{Code: "tailscale.storage"}
+}
+
+// TailscaleSwitch: Switch
+func TailscaleSwitch() Msg {
+	return Msg{Code: "tailscale.switch"}
+}
+
+// TailscaleSwitchText: Connections over Tailscale are interrupted.
+func TailscaleSwitchText() Msg {
+	return Msg{Code: "tailscale.switchText"}
+}
+
+// TailscaleTag: Tag
+func TailscaleTag() Msg {
+	return Msg{Code: "tailscale.tag"}
+}
+
+// TailscaleTags: Tags
+func TailscaleTags() Msg {
+	return Msg{Code: "tailscale.tags"}
+}
+
+// TailscaleTook: Duration
+func TailscaleTook() Msg {
+	return Msg{Code: "tailscale.took"}
+}
+
+// TailscaleUdpPort: UDP port
+func TailscaleUdpPort() Msg {
+	return Msg{Code: "tailscale.udpPort"}
 }
 
 // TailscaleUseLocal: Use it
@@ -502,9 +1827,484 @@ func TailscaleUseLocal() Msg {
 	return Msg{Code: "tailscale.useLocal"}
 }
 
+// TimeDaysHours: {days} d {hours} h
+func TimeDaysHours(days, hours any) Msg {
+	return Msg{Code: "time.daysHours", Args: map[string]any{"days": days, "hours": hours}}
+}
+
+// TimeHoursMinutes: {hours} h {minutes} min
+func TimeHoursMinutes(hours, minutes any) Msg {
+	return Msg{Code: "time.hoursMinutes", Args: map[string]any{"hours": hours, "minutes": minutes}}
+}
+
+// TimeMinutes: {count} min
+func TimeMinutes(count any) Msg {
+	return Msg{Code: "time.minutes", Args: map[string]any{"count": count}}
+}
+
+// TimeSeconds: {count} s
+func TimeSeconds(count any) Msg {
+	return Msg{Code: "time.seconds", Args: map[string]any{"count": count}}
+}
+
+// TrafficBadHex: The HEX input is not valid
+func TrafficBadHex() Msg {
+	return Msg{Code: "traffic.badHex"}
+}
+
+// TrafficClear: Clear
+func TrafficClear() Msg {
+	return Msg{Code: "traffic.clear"}
+}
+
+// TrafficDirection: Direction
+func TrafficDirection() Msg {
+	return Msg{Code: "traffic.direction"}
+}
+
+// TrafficDisconnected: Not connected
+func TrafficDisconnected() Msg {
+	return Msg{Code: "traffic.disconnected"}
+}
+
+// TrafficEnding: Line ending
+func TrafficEnding() Msg {
+	return Msg{Code: "traffic.ending"}
+}
+
+// TrafficFormat: Format
+func TrafficFormat() Msg {
+	return Msg{Code: "traffic.format"}
+}
+
+// TrafficMode: Mode
+func TrafficMode() Msg {
+	return Msg{Code: "traffic.mode"}
+}
+
+// TrafficMonitor: Monitor
+func TrafficMonitor() Msg {
+	return Msg{Code: "traffic.monitor"}
+}
+
+// TrafficMonitorOnly: Only in the monitor view
+func TrafficMonitorOnly() Msg {
+	return Msg{Code: "traffic.monitorOnly"}
+}
+
+// TrafficNoEnding: None
+func TrafficNoEnding() Msg {
+	return Msg{Code: "traffic.noEnding"}
+}
+
+// TrafficNoUser: Nobody is using this serial port
+func TrafficNoUser() Msg {
+	return Msg{Code: "traffic.noUser"}
+}
+
+// TrafficNoWrap: No line wrap
+func TrafficNoWrap() Msg {
+	return Msg{Code: "traffic.noWrap"}
+}
+
+// TrafficPause: Pause
+func TrafficPause() Msg {
+	return Msg{Code: "traffic.pause"}
+}
+
+// TrafficReadOnly: Read-only
+func TrafficReadOnly() Msg {
+	return Msg{Code: "traffic.readOnly"}
+}
+
+// TrafficSend: Send
+func TrafficSend() Msg {
+	return Msg{Code: "traffic.send"}
+}
+
+// TrafficSendTo: Send to
+func TrafficSendTo() Msg {
+	return Msg{Code: "traffic.sendTo"}
+}
+
+// TrafficTerminal: Terminal
+func TrafficTerminal() Msg {
+	return Msg{Code: "traffic.terminal"}
+}
+
+// TrafficText: Text
+func TrafficText() Msg {
+	return Msg{Code: "traffic.text"}
+}
+
+// TrafficTextOnly: Only for text
+func TrafficTextOnly() Msg {
+	return Msg{Code: "traffic.textOnly"}
+}
+
+// TrafficTimestamp: Timestamps
+func TrafficTimestamp() Msg {
+	return Msg{Code: "traffic.timestamp"}
+}
+
+// TrafficToSerial: To serial
+func TrafficToSerial() Msg {
+	return Msg{Code: "traffic.toSerial"}
+}
+
+// TrafficToUser: To user
+func TrafficToUser() Msg {
+	return Msg{Code: "traffic.toUser"}
+}
+
+// TrafficView: View
+func TrafficView() Msg {
+	return Msg{Code: "traffic.view"}
+}
+
+// TrafficWrap: Line wrap
+func TrafficWrap() Msg {
+	return Msg{Code: "traffic.wrap"}
+}
+
+// TrafficWrapAfter: Wrap {ms} ms
+func TrafficWrapAfter(ms any) Msg {
+	return Msg{Code: "traffic.wrapAfter", Args: map[string]any{"ms": ms}}
+}
+
+// TrafficWrite: Write
+func TrafficWrite() Msg {
+	return Msg{Code: "traffic.write"}
+}
+
+// UiAdd: Add
+func UiAdd() Msg {
+	return Msg{Code: "ui.add"}
+}
+
+// UiAddress: Address
+func UiAddress() Msg {
+	return Msg{Code: "ui.address"}
+}
+
+// UiAll: All
+func UiAll() Msg {
+	return Msg{Code: "ui.all"}
+}
+
+// UiAuto: Auto
+func UiAuto() Msg {
+	return Msg{Code: "ui.auto"}
+}
+
+// UiAvailable: Available
+func UiAvailable() Msg {
+	return Msg{Code: "ui.available"}
+}
+
+// UiCancel: Cancel
+func UiCancel() Msg {
+	return Msg{Code: "ui.cancel"}
+}
+
+// UiChange: Change
+func UiChange() Msg {
+	return Msg{Code: "ui.change"}
+}
+
+// UiClear: Clear
+func UiClear() Msg {
+	return Msg{Code: "ui.clear"}
+}
+
+// UiClose: Close
+func UiClose() Msg {
+	return Msg{Code: "ui.close"}
+}
+
+// UiCopied: Copied
+func UiCopied() Msg {
+	return Msg{Code: "ui.copied"}
+}
+
+// UiCopy: Copy
+func UiCopy() Msg {
+	return Msg{Code: "ui.copy"}
+}
+
+// UiCreate: Create
+func UiCreate() Msg {
+	return Msg{Code: "ui.create"}
+}
+
+// UiDefault: Default
+func UiDefault() Msg {
+	return Msg{Code: "ui.default"}
+}
+
+// UiDelete: Delete
+func UiDelete() Msg {
+	return Msg{Code: "ui.delete"}
+}
+
+// UiDone: Done
+func UiDone() Msg {
+	return Msg{Code: "ui.done"}
+}
+
+// UiDownload: Download
+func UiDownload() Msg {
+	return Msg{Code: "ui.download"}
+}
+
+// UiDuration: Duration
+func UiDuration() Msg {
+	return Msg{Code: "ui.duration"}
+}
+
+// UiEnabled: Enabled
+func UiEnabled() Msg {
+	return Msg{Code: "ui.enabled"}
+}
+
+// UiFailed: Failed
+func UiFailed() Msg {
+	return Msg{Code: "ui.failed"}
+}
+
+// UiInstall: Install
+func UiInstall() Msg {
+	return Msg{Code: "ui.install"}
+}
+
+// UiInstalled: Installed
+func UiInstalled() Msg {
+	return Msg{Code: "ui.installed"}
+}
+
+// UiLatency: Latency
+func UiLatency() Msg {
+	return Msg{Code: "ui.latency"}
+}
+
+// UiLocation: Location
+func UiLocation() Msg {
+	return Msg{Code: "ui.location"}
+}
+
+// UiMenu: Menu
+func UiMenu() Msg {
+	return Msg{Code: "ui.menu"}
+}
+
+// UiName: Name
+func UiName() Msg {
+	return Msg{Code: "ui.name"}
+}
+
+// UiNever: Never
+func UiNever() Msg {
+	return Msg{Code: "ui.never"}
+}
+
+// UiNo: No
+func UiNo() Msg {
+	return Msg{Code: "ui.no"}
+}
+
+// UiNoChanges: No changes
+func UiNoChanges() Msg {
+	return Msg{Code: "ui.noChanges"}
+}
+
+// UiNone: None
+func UiNone() Msg {
+	return Msg{Code: "ui.none"}
+}
+
+// UiNotEnabled: Off
+func UiNotEnabled() Msg {
+	return Msg{Code: "ui.notEnabled"}
+}
+
+// UiNotInstalled: Not installed
+func UiNotInstalled() Msg {
+	return Msg{Code: "ui.notInstalled"}
+}
+
+// UiNotSet: Not set
+func UiNotSet() Msg {
+	return Msg{Code: "ui.notSet"}
+}
+
+// UiOff: Off
+func UiOff() Msg {
+	return Msg{Code: "ui.off"}
+}
+
+// UiOffline: Offline
+func UiOffline() Msg {
+	return Msg{Code: "ui.offline"}
+}
+
+// UiOnline: Online
+func UiOnline() Msg {
+	return Msg{Code: "ui.online"}
+}
+
+// UiOptional: Optional
+func UiOptional() Msg {
+	return Msg{Code: "ui.optional"}
+}
+
+// UiPort: Port
+func UiPort() Msg {
+	return Msg{Code: "ui.port"}
+}
+
+// UiPorts: Ports
+func UiPorts() Msg {
+	return Msg{Code: "ui.ports"}
+}
+
+// UiRemove: Remove
+func UiRemove() Msg {
+	return Msg{Code: "ui.remove"}
+}
+
+// UiResult: Result
+func UiResult() Msg {
+	return Msg{Code: "ui.result"}
+}
+
+// UiRevert: Revert
+func UiRevert() Msg {
+	return Msg{Code: "ui.revert"}
+}
+
+// UiRunning: Running
+func UiRunning() Msg {
+	return Msg{Code: "ui.running"}
+}
+
+// UiSave: Save
+func UiSave() Msg {
+	return Msg{Code: "ui.save"}
+}
+
+// UiSaved: Saved
+func UiSaved() Msg {
+	return Msg{Code: "ui.saved"}
+}
+
+// UiSet: Set
+func UiSet() Msg {
+	return Msg{Code: "ui.set"}
+}
+
+// UiSetUp: Set
+func UiSetUp() Msg {
+	return Msg{Code: "ui.setUp"}
+}
+
+// UiSize: Size
+func UiSize() Msg {
+	return Msg{Code: "ui.size"}
+}
+
+// UiStart: Start
+func UiStart() Msg {
+	return Msg{Code: "ui.start"}
+}
+
+// UiState: State
+func UiState() Msg {
+	return Msg{Code: "ui.state"}
+}
+
+// UiStop: Stop
+func UiStop() Msg {
+	return Msg{Code: "ui.stop"}
+}
+
+// UiStopped: Stopped
+func UiStopped() Msg {
+	return Msg{Code: "ui.stopped"}
+}
+
+// UiSystem: System
+func UiSystem() Msg {
+	return Msg{Code: "ui.system"}
+}
+
+// UiTest: Test
+func UiTest() Msg {
+	return Msg{Code: "ui.test"}
+}
+
+// UiTime: Time
+func UiTime() Msg {
+	return Msg{Code: "ui.time"}
+}
+
+// UiUnavailable: Unavailable
+func UiUnavailable() Msg {
+	return Msg{Code: "ui.unavailable"}
+}
+
+// UiUninstall: Uninstall
+func UiUninstall() Msg {
+	return Msg{Code: "ui.uninstall"}
+}
+
+// UiVersion: Version
+func UiVersion() Msg {
+	return Msg{Code: "ui.version"}
+}
+
+// UiView: View
+func UiView() Msg {
+	return Msg{Code: "ui.view"}
+}
+
+// UiYes: Yes
+func UiYes() Msg {
+	return Msg{Code: "ui.yes"}
+}
+
+// UpdateAuto: Check automatically
+func UpdateAuto() Msg {
+	return Msg{Code: "update.auto"}
+}
+
+// UpdateAvailable: Version {version} is available
+func UpdateAvailable(version any) Msg {
+	return Msg{Code: "update.available", Args: map[string]any{"version": version}}
+}
+
 // UpdateBadUrl: The update address must be an http or https address: {value}
 func UpdateBadUrl(value any) Msg {
 	return Msg{Code: "update.badUrl", Args: map[string]any{"value": value}}
+}
+
+// UpdateCheck: Check for updates
+func UpdateCheck() Msg {
+	return Msg{Code: "update.check"}
+}
+
+// UpdateCommand: Command
+func UpdateCommand() Msg {
+	return Msg{Code: "update.command"}
+}
+
+// UpdateCurrent: Current version
+func UpdateCurrent() Msg {
+	return Msg{Code: "update.current"}
+}
+
+// UpdateDiscard: Delete download
+func UpdateDiscard() Msg {
+	return Msg{Code: "update.discard"}
 }
 
 // UpdateDownloading: The download is still running
@@ -517,6 +2317,36 @@ func UpdateInProgress() Msg {
 	return Msg{Code: "update.inProgress"}
 }
 
+// UpdateInstall: Install {version}
+func UpdateInstall(version any) Msg {
+	return Msg{Code: "update.install", Args: map[string]any{"version": version}}
+}
+
+// UpdateInstallAction: Install
+func UpdateInstallAction() Msg {
+	return Msg{Code: "update.installAction"}
+}
+
+// UpdateLastCheck: Last check
+func UpdateLastCheck() Msg {
+	return Msg{Code: "update.lastCheck"}
+}
+
+// UpdateLatest: Latest version
+func UpdateLatest() Msg {
+	return Msg{Code: "update.latest"}
+}
+
+// UpdateManifest: Manifest address
+func UpdateManifest() Msg {
+	return Msg{Code: "update.manifest"}
+}
+
+// UpdateNotChecked: Not checked yet
+func UpdateNotChecked() Msg {
+	return Msg{Code: "update.notChecked"}
+}
+
 // UpdateNotDownloaded: Download the update first
 func UpdateNotDownloaded() Msg {
 	return Msg{Code: "update.notDownloaded"}
@@ -527,6 +2357,11 @@ func UpdateNotPackage() Msg {
 	return Msg{Code: "update.notPackage"}
 }
 
+// UpdateNotes: Changes
+func UpdateNotes() Msg {
+	return Msg{Code: "update.notes"}
+}
+
 // UpdateRestartFailed: The program was replaced, but the service could not be restarted
 func UpdateRestartFailed() Msg {
 	return Msg{Code: "update.restartFailed"}
@@ -535,4 +2370,14 @@ func UpdateRestartFailed() Msg {
 // UpdateUnsupported: This instance cannot update itself
 func UpdateUnsupported() Msg {
 	return Msg{Code: "update.unsupported"}
+}
+
+// UpdateUpToDate: up to date
+func UpdateUpToDate() Msg {
+	return Msg{Code: "update.upToDate"}
+}
+
+// UpdateUpdate: Updates
+func UpdateUpdate() Msg {
+	return Msg{Code: "update.update"}
 }

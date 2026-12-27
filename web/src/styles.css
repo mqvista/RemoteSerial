@@ -1,0 +1,183 @@
+/* 全部页面共用的尺寸、配色与三种版式（R-005 第 8 条）。单个控件的样式写在 ui/ 的组件里。 */
+:root {
+  --ink: #1f2225;
+  --text: #333639;
+  --dim: #6b7178;
+  --line: #e4e6eb;
+  --soft: #f5f7f9;
+  --hover: #eceff3;
+  --edge: #d5d8de;
+  --off: #8b929a; /* 停用的文字，仍要看得清 */
+  --off-fill: #a9afb7;
+  --ok: #18a058;
+  --ok-d: #0c7a43;
+  --ok-bg: #e8f5ee;
+  --info: #2080f0;
+  --warn: #8a5600;
+  --warn-bg: #fdf3e1;
+  --err: #d03050;
+  --err-bg: #fdecef;
+  --ui: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft JhengHei UI', 'PingFang TC', 'PingFang SC', system-ui, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, Menlo, monospace;
+  --pad: 20px;
+  --row: 36px;
+  --ctl: 28px;
+  --key: 128px;
+}
+@media (max-width: 820px) {
+  :root {
+    --pad: 16px;
+  }
+}
+*,
+::before,
+::after {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+}
+html {
+  scrollbar-color: #c3c9d1 transparent;
+}
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+}
+body {
+  font: 13px/20px var(--ui);
+  color: var(--text);
+  background: #fff;
+}
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
+h1,
+h2,
+p,
+dl,
+dd,
+pre {
+  margin: 0;
+}
+a {
+  color: var(--ok-d);
+}
+:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 1px;
+}
+.mono {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.dim {
+  color: var(--off);
+}
+.err {
+  color: var(--err);
+}
+.grow {
+  flex: 1;
+}
+.clip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.set {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.set.wrap {
+  flex-wrap: wrap;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--off-fill);
+  display: inline-block;
+  flex: none;
+}
+.dot.ok {
+  background: var(--ok);
+}
+.dot.bad {
+  background: var(--err);
+}
+
+/* 工具行：收发、录制顶部 */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 8px var(--pad);
+  flex: none;
+}
+
+/* 工作区：主区与 288 px 信息栏；窄时信息栏移到下方 */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 288px;
+  height: 100%;
+}
+.split > .mainc {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+.split > .info {
+  border-left: 1px solid var(--line);
+  overflow: auto;
+  padding: 4px 16px 16px;
+}
+.info section + section {
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+}
+/* 并排的事实，用在没有主区内容的页面 */
+.cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 48px;
+  padding: 4px var(--pad) 20px;
+}
+@container page (max-width: 860px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .split > .mainc {
+    overflow: visible;
+  }
+  .split > .info {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding-inline: var(--pad);
+  }
+}
+@container page (max-width: 600px) {
+  .cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    transition: none !important;
+  }
+}

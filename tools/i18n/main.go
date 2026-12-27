@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"go/format"
+	"go/token"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -109,7 +110,7 @@ func check(texts map[string]map[string]string) error {
 		}
 		names[goName(k)] = k
 		for _, p := range params(en[k]) {
-			if !identRe.MatchString(p) {
+			if !identRe.MatchString(p) || token.IsKeyword(p) {
 				fail("%s: bad placeholder {%s}", k, p)
 			}
 		}

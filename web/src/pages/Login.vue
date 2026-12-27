@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { NAlert, NButton, NCard, NConfigProvider, NInput, NSelect, NSpace, NText } from 'naive-ui'
+import Btn from '@/ui/Btn.vue'
+import TextBox from '@/ui/TextBox.vue'
+import { errorText } from '@/ui/feedback'
 import { api } from '@/api'
 import { needLogin, sessionInfo } from '@/stores/session'
-import { locale, localeOptions, naiveDateLocale, naiveLocale, t } from '@/i18n'
+import { m } from '@/i18n/msg'
 
-// 局域网访问的登录页：LuCI 的“打开管理界面”会带一次性令牌直接登录，这里是密码登录的入口。
+// 从局域网打开时的登录页。LuCI 的「打开管理界面」带一次性令牌，不经过这里。
 const password = ref('')
 const busy = ref(false)
 const error = ref('')
@@ -20,7 +22,7 @@ async function submit() {
     sessionInfo.value = await api.session()
     needLogin.value = false
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
+    error.value = errorText(e)
   } finally {
     busy.value = false
   }
@@ -28,46 +30,37 @@ async function submit() {
 </script>
 
 <template>
-  <NConfigProvider :locale="naiveLocale" :date-locale="naiveDateLocale">
-    <div class="login-wrap">
-      <NCard class="login-card" :title="t('login.title')">
-        <template #header-extra>
-          <NSelect v-model:value="locale" :options="localeOptions" size="small" style="width: 120px" :aria-label="t('lang.label')" />
-        </template>
-        <NSpace vertical :size="14">
-          <NText depth="3">{{ t('login.intro') }}</NText>
-          <template v-if="passwordSet">
-            <NInput
-              v-model:value="password"
-              type="password"
-              show-password-on="click"
-              :placeholder="t('login.password')"
-              :input-props="{ autocomplete: 'current-password' }"
-              autofocus
-              @keyup.enter="submit"
-            />
-            <NButton type="primary" block :loading="busy" :disabled="!password" @click="submit">{{ t('login.submit') }}</NButton>
-          </template>
-          <NAlert v-else type="info" :show-icon="false">{{ t('login.noPassword') }}</NAlert>
-          <NAlert v-if="error" type="error" :show-icon="false">{{ error }}</NAlert>
-          <NText depth="3" style="font-size: 12px">{{ t('login.luciHint') }}</NText>
-        </NSpace>
-      </NCard>
-    </div>
-  </NConfigProvider>
+  <main>
+    <form @submit.prevent="submit">
+      <h1><img src="/favicon.svg" alt="" width="28" height="28" />rsagent</h1>
+      <TextBox v-model="password" type="password" :label="m('session.password')" :placeholder="m('session.password')" autocomplete="current-password" autofocus :disabled="!passwordSet" />
+      <Btn submit kind="primary" :busy="busy" :disabled="!password">{{ m('session.login') }}</Btn>
+      <p class="err" role="alert">{{ passwordSet ? error : m('session.noPassword') }}</p>
+    </form>
+  </main>
 </template>
 
 <style scoped>
-.login-wrap {
-  min-height: 100vh;
+main {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+form {
+  display: grid;
+  gap: 10px;
+  width: min(280px, 100%);
+}
+h1 {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 16px;
-  box-sizing: border-box;
+  gap: 10px;
+  font-size: 18px;
+  color: var(--ink);
+  margin-bottom: 6px;
 }
-.login-card {
-  width: 100%;
-  max-width: 400px;
+p {
+  min-height: 20px;
 }
 </style>

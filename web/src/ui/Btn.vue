@@ -1,0 +1,52 @@
+<script setup lang="ts">
+// 不可用时用 why 给出原因，悬停可见。
+defineProps<{ kind?: 'primary' | 'danger'; disabled?: boolean; busy?: boolean; why?: string; submit?: boolean }>()
+</script>
+
+<template>
+  <button :type="submit ? 'submit' : 'button'" class="btn" :class="kind" :disabled="disabled || busy" :aria-busy="busy" :title="disabled ? why : undefined"><slot /></button>
+</template>
+
+<style scoped>
+.btn {
+  height: var(--ctl);
+  border: 1px solid var(--edge);
+  background: #fff;
+  color: var(--text);
+  border-radius: 4px;
+  padding: 0 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: none;
+}
+.btn:hover {
+  border-color: var(--ok);
+  color: var(--ok-d);
+}
+.primary {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #fff;
+}
+.primary:hover {
+  background: var(--ok-d);
+  color: #fff;
+}
+.danger {
+  color: var(--err);
+}
+.danger:hover {
+  border-color: var(--err);
+  background: var(--err-bg);
+  color: var(--err);
+}
+.btn:disabled {
+  color: var(--off);
+  border-color: var(--line);
+  background: var(--soft);
+  cursor: default;
+}
+.btn[aria-busy='true'] {
+  cursor: progress;
+}
+</style>

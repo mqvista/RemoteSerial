@@ -1,0 +1,139 @@
+// 界面检查用的模拟后端：给出内容齐全的状态，不接触真实串口与网络。
+// 单独运行 `node tests/mock.mjs` 可以在 http://127.0.0.1:7999 看界面。
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { extname, join, normalize, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const dist = resolve(fileURLToPath(import.meta.url), '../../../internal/web/dist')
+const ago = (sec) => new Date(Date.now() - sec * 1000).toISOString()
+const capture = { active: false, rxBytes: 0, txBytes: 0 }
+
+const serial = (id, name, port, params, more = {}) => ({
+  config: { id, name, port, match: null, baud: Number(params.split(' ')[0]), dataBits: 8, parity: params.split(' ')[1][1], stopBits: 1, mode: 'rfc2217', tcpPort: more.tcpPort, localPort: more.localPort, clientPolicy: 'replace', idleTimeoutSec: 0, enabled: true },
+  status: { id, name, port, resolvedPort: port, mode: 'rfc2217', baud: Number(params.split(' ')[0]), active: params, paramsBy: 'config', dtr: true, rts: true, enabled: true, state: 'Listening', deviceOpen: true, viewers: 0, capture, fromDevice: 0, toDevice: 0, ...more },
+})
+const bridges = [
+  serial('b1', 'Main board console', 'COM3', '115200 8N1', { tcpPort: 2217, localPort: 2217, state: 'Connected', client: 'service-laptop', clientKind: 'tailnet', clientSince: ago(7500), fromDevice: 4404019, toDevice: 317440, rateFromDevice: 11571, rateToDevice: 410, viewers: 1 }),
+  serial('b2', 'Inverter', 'COM7', '9600 8E1', { tcpPort: 2219 }),
+  serial('b3', 'Barcode scanner', 'COM9', '9600 8N1', { tcpPort: 2220, state: 'WaitingDevice', deviceOpen: false, lastError: 'COM9: The system cannot find the file specified.' }),
+  serial('b4', 'A very long device name that has to be cut off somewhere', '/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0', '1500000 8N1', { tcpPort: 2221, state: 'Connected', client: 'engineering-workstation-with-a-long-name', clientKind: 'remote', clientSince: ago(95), fromDevice: 1 << 20, toDevice: 2048, rateFromDevice: 130000, rateToDevice: 90 }),
+]
+const device = (id, name, port, params, more) => ({ kind: 'serial', id, name, port, params, ...more })
+const forward = (deviceId, name, port, more) => ({ target: 'serial', device: deviceId, name, port, form: 'control', enabled: true, listening: true, clients: 0, ...more })
+
+export const status = {
+  host: 'LINE-A', version: '0.7.0', commit: '8bc8cab', mode: 'service', platform: 'windows', uptimeSec: 273900, dataDir: 'C:\\ProgramData\\RemoteSerial', listen: '127.0.0.1:7890', source: 'local', accessWarning: false, webPort: 80,
+  tailscale: { state: 'Running', hostname: 'line-a', controlURL: '', hasState: true, ip: '100.64.0.12', ipv6: 'fd7a:115c:a1e0::12', dnsName: 'line-a.example.ts.net', tailnet: 'example.com', tags: ['tag:serial-agent'], homeRelay: 'Sydney', since: ago(273000), backend: 'embedded' },
+  bridges: bridges.map((b) => b.status),
+  update: { available: true, latest: '0.8.0' },
+  access: {
+    channels: { tailcat: { enabled: true }, direct: { enabled: true, port: 7891 } },
+    tailcat: { state: 'online', key: 'A41C-7F02', region: 'Sydney' },
+    direct: { state: 'online', listen: '0.0.0.0:7891', fingerprint: '5B0E-C913' },
+    pending: [{ id: 'p1', name: 'Engineer laptop', key: '7C1E-90AB', since: ago(60) }, { id: 'p2', name: 'DESKTOP-4F2K', key: '03DD-51EE', since: ago(360) }],
+    grants: [
+      { id: 'g1', name: 'engineering-workstation-with-a-long-name', kind: 'key', key: '90AC-1B2D', created: ago(900000), lastSeen: ago(5) },
+      { id: 'g2', name: 'Office desktop', kind: 'token', created: ago(500000), lastSeen: ago(260000) },
+      { id: 'g3', name: 'Spare tablet', kind: 'token', created: ago(300000) },
+      { id: 'g4', name: 'Unknown', kind: 'key', key: '11AA-22BB', blocked: true, created: ago(100000) },
+    ],
+    sessions: [{ id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'serial', device: 'b4', relay: 'Sydney', since: ago(95) }],
+  },
+  remotes: [
+    {
+      id: 'r1', name: 'Workshop 3', channel: 'tailcat', address: 'tc…GQEu', hasToken: false, enabled: true, state: 'online', since: ago(11520), rttMs: 4.2, path: { addr: '203.0.113.8:41641' },
+      info: { name: 'WORKSHOP-3', version: '0.7.0', os: 'windows', devices: [device('b1', 'PLC programming port', 'COM1', '19200 8E1'), device('b2', 'Temperature meter', 'COM4', '9600 8N1', { user: 'night shift' }), device('b3', 'Printer', 'COM5', '9600 8N1', { code: 'DEVICE_STOPPED' })] },
+      forwards: [forward('b1', 'PLC programming port', 2230, { clients: 1 }), forward('b2', 'Temperature meter', 2231, { problem: { code: 'link.BUSY' } })],
+    },
+    { id: 'r2', name: 'Test bench', channel: 'direct', address: '192.0.2.40:7891', hasToken: true, enabled: true, state: 'offline', problem: { code: 'remote.unreachable', detail: 'dial tcp 192.0.2.40:7891: i/o timeout' }, path: {}, info: { name: 'BENCH', version: '0.7.0', os: 'linux', devices: [device('b1', 'Load cell', 'ttyUSB0', '57600 8N1')] }, forwards: [forward('b1', 'Load cell', 2232)] },
+    { id: 'r3', name: 'New site', channel: 'tailcat', address: 'tc…9fKa', hasToken: false, enabled: true, state: 'pairing', problem: { code: 'link.PAIRING_REQUIRED' }, path: {}, forwards: [] },
+  ],
+}
+
+const config = { version: 1, listen: '127.0.0.1:7890', logLevel: 'info', tailscale: { hostname: 'line-a', controlURL: '', udpPort: 41641, webPort: 80, advertiseRoutes: ['192.0.2.0/24'], tags: ['tag:serial-agent'] }, access: { allowedLogins: ['tag:admin', 'you@example.com'] }, update: { url: 'https://example.com/releases/latest/download/manifest.json', autoCheck: true }, bridges: bridges.map((b) => b.config) }
+const peer = (name, ip, os, online, more) => ({ name: name + '.example.ts.net', hostName: name, ip, os, online, direct: false, lastHandshake: '', rxBytes: 0, txBytes: 0, ...more })
+const log = (sec, level, msg, attrs) => ({ time: ago(sec), level, msg, attrs })
+
+const replies = {
+  'session': { source: 'local', authenticated: true, passwordSet: false, lan: false },
+  'status': status,
+  'version': { version: '0.7.0', commit: '8bc8cab', date: '2026-12-27T09:00:00Z', dependencies: [{ name: 'Tailscale', version: '1.106.8' }, { name: 'Tailcat', version: '0.8.0', latest: '0.8.1' }, { name: 'Go', version: '1.27.5' }] },
+  'settings': config,
+  'bridges': { bridges },
+  'serial/ports': { ports: [{ name: 'COM3', isUSB: true, vid: '1A86', pid: '7523', chip: 'CH340', serialNumber: '5&2A1B', usedBy: 'Main board console' }, { name: 'COM7', isUSB: true, vid: '0403', pid: '6001', chip: 'FT232R', serialNumber: 'A50285BI', usedBy: 'Inverter' }, { name: 'COM12', isUSB: true, vid: '10C4', pid: 'EA60', chip: 'CP2102', serialNumber: '0001' }] },
+  'captures': { files: [{ name: 'capture-b1-20261227-170211.rx.bin', size: 1258291, modTime: ago(3600) }, { name: 'capture-b1-20261227-170211.tx.bin', size: 88064, modTime: ago(3600) }, { name: 'capture-b9-20261220-101500.rx.bin', size: 5120, modTime: ago(600000) }] },
+  'logs': { entries: [log(400, 'INFO', 'node online', 'ip=100.64.0.12'), log(300, 'INFO', 'serial port opened', 'bridge=b1 port=COM3 baud=115200'), log(200, 'WARN', 'serial port disconnected; waiting to reconnect', 'bridge=b3 port=COM9 err="The system cannot find the file specified."'), log(100, 'ERROR', 'update check failed', 'url=https://example.com/releases/latest/download/manifest.json err="Get \\"https://example.com/releases/latest/download/manifest.json\\": dial tcp: lookup example.com: no such host"'), log(20, 'DEBUG', 'client connected', 'bridge=b1 client=service-laptop')] },
+  'network/interfaces': { interfaces: [{ name: 'Ethernet', ip: '192.0.2.15', cidr: '192.0.2.0/24', hidden: false }, { name: 'Wi-Fi', ip: '198.51.100.7', cidr: '198.51.100.0/24', hidden: false }, { name: 'vEthernet (Default Switch)', ip: '172.20.0.1', cidr: '172.20.0.0/20', hidden: true }] },
+  'tailscale/routes': { advertised: ['192.0.2.0/24'], approved: ['192.0.2.0/24'] },
+  'tailscale/local': { online: true, name: 'office-pc.example.ts.net', ip: '100.64.0.30', version: '1.106.8' },
+  'tailscale/system/job': { running: false, ok: false, log: '' },
+  'tailscale/peers': { peers: [peer('service-laptop', '100.64.0.3', 'windows', true, { direct: true, curAddr: '203.0.113.8:41641', rxBytes: 2202009, txBytes: 14680064 }), peer('inspection-tablet', '100.64.0.5', 'iOS', true, { relay: 'Sydney', rxBytes: 317440, txBytes: 1887436 }), peer('a-server-with-a-rather-long-name-production-01', '100.64.0.9', 'linux', false)] },
+  'tailscale/netcheck': { udp: true, ipv4: true, ipv6: false, hardNAT: false, upnp: true, globalV4: '203.0.113.20:41641', preferredDERP: 'Sydney', tookMs: 5200, regions: [['Sydney', 12], ['Singapore', 96], ['Tokyo', 108], ['San Francisco', 148], ['Frankfurt', 262]].map(([name, latencyMs], id) => ({ id, code: name.slice(0, 3).toLowerCase(), name, latencyMs, preferred: !id })) },
+  'access': status.access,
+  'access/channels/tailcat/address': { addresses: ['tcExampleAddressOnly'] },
+  'access/channels/direct/address': { addresses: ['192.0.2.15', '198.51.100.7'].map((h) => `direct://${h}:7891#5b0ec9137f0de9b1c2a84d6630fe1b7a5b0ec9137f0de9b1c2a84d6630fe1b7a`) },
+  'access/tokens': { id: 'g9', token: 'rs_ExampleTokenOnlyExampleTokenOnlyExampleTokenOnly' },
+  'console': { port: 7890, lan: false, listen: '127.0.0.1:7890', bind: '', webPort: 80, passwordSet: true, live: true },
+  'proxy': { url: '', update: false, tailscale: false, backend: 'embedded', system: false, systemHooked: false, packageHttpOnly: false },
+  'update/status': { current: '0.7.0', platform: 'windows-amd64', url: config.update.url, autoCheck: true, checking: false, lastCheck: ago(5000), available: true, latest: { version: '0.8.0', notes: 'Virtual serial ports\nRemote updates', size: 31457280, url: '', sha256: '' }, downloading: false, received: 0, total: 0 },
+  'deploy/status': { os: 'windows', platform: 'windows', elevated: false, exePath: 'C:\\Program Files\\RemoteSerial\\rsagent.exe', dataDir: status.dataDir, mode: 'service', hasShell: true, task: { supported: true, installed: true, runLevel: 'Highest' }, service: { supported: true, installed: true, running: true }, firewall: { supported: true, installed: true, udpPort: 41641 }, webview2: { supported: true, installed: true, version: '142.0.3595.80' }, autoLogon: { supported: true, enabled: false } },
+}
+
+/** 登录前的样子：检查登录、二维码与空表格。 */
+const fresh = structuredClone(status)
+Object.assign(fresh, { bridges: [], remotes: [], update: { available: false } })
+fresh.tailscale = { state: 'NeedsLogin', hostname: 'line-a', controlURL: '', hasState: false, since: ago(10), backend: 'embedded', authURL: 'https://login.tailscale.com/a/0123456789ab' }
+Object.assign(fresh.access, { channels: { tailcat: { enabled: false }, direct: { enabled: false, port: 7891 } }, tailcat: { state: 'off' }, direct: { state: 'off' }, pending: [], grants: [], sessions: [] })
+const freshReplies = { 'status': fresh, 'access': fresh.access, 'bridges': { bridges: [] }, 'captures': { files: [] }, 'logs': { entries: [] }, 'tailscale/routes': { advertised: [], approved: [] }, 'settings': { ...config, access: { allowedLogins: [] }, bridges: [] } }
+
+function frame(op, payload) {
+  const head = payload.length < 126 ? Buffer.from([0x80 | op, payload.length]) : Buffer.from([0x80 | op, 126, payload.length >> 8, payload.length & 255])
+  return Buffer.concat([head, payload])
+}
+function traffic() {
+  const rows = [[1, '01 03 00 00 00 0A C5 CD'], [0, '01 03 14 00 64 00 C8 01 2C 01 90 01 F4 02 58 02 BC 03 20 03 84 03 E8 A1 7C'], [1, '01 06 00 10 00 01 49 CF'], [0, '01 06 00 10 00 01 49 CF']]
+  const start = Date.UTC(2026, 11, 27, 6, 2, 11, 204)
+  return Buffer.concat(rows.flatMap(([dir, hex], i) => {
+    const data = Buffer.from(hex.replaceAll(' ', ''), 'hex')
+    const head = Buffer.alloc(13)
+    head[0] = dir
+    head.writeBigUInt64BE(BigInt(start + i * 480) * 1000n, 1)
+    head.writeUInt32BE(data.length, 9)
+    return [head, data]
+  }))
+}
+
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' }
+
+export function start(port = 0) {
+  let scene = 'full'
+  const server = createServer(async (req, res) => {
+    const path = new URL(req.url, 'http://x').pathname
+    if (path.startsWith('/api/')) {
+      const key = path.slice(5)
+      const body = (scene === 'fresh' && freshReplies[key]) || replies[key]
+      res.writeHead(body ? 200 : 404, { 'Content-Type': 'application/json' })
+      return res.end(JSON.stringify(body ?? { error: 'not mocked: ' + path }))
+    }
+    const file = normalize(path)
+    try {
+      const data = await readFile(join(dist, file))
+      res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' }).end(data)
+    } catch {
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end(await readFile(join(dist, 'index.html')))
+    }
+  })
+  server.on('upgrade', (req, sock) => {
+    const accept = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')
+    sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`)
+    sock.on('error', () => {})
+    if (req.url.startsWith('/ws/events')) return sock.write(frame(1, Buffer.from(JSON.stringify({ type: 'status', status: scene === 'fresh' ? fresh : status }))))
+    sock.write(frame(1, Buffer.from(JSON.stringify({ type: 'status', deviceOpen: true, dtr: true, rts: true, client: 'service-laptop', viewers: 1 }))))
+    sock.write(frame(2, traffic()))
+  })
+  return new Promise((ok) => server.listen(port, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${server.address().port}`, setScene: (s) => (scene = s), close: () => (server.closeAllConnections(), server.close()) })))
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) console.log((await start(7999)).url)

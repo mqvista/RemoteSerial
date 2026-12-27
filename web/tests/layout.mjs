@@ -1,0 +1,155 @@
+// 布局检查（R-005 第 6 条）：每页在宽、中、窄窗口与各语言下不横向溢出、不裁剪、不重叠。
+// 先 `npm run build`。用本机的 Chrome 或 Edge；--shots <目录> 同时保存截图，--only <文字> 只看路径含该文字的页。
+import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { start } from './mock.mjs'
+
+const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : '')
+const shots = arg('--shots')
+const only = arg('--only')
+const scale = Number(arg('--scale') || 1)
+
+const pages = ['/', '/serial/b1', '/serial/b3', '/serial/b4', '/serial/b1/recordings', '/serial/b1/settings', '/serial/new', '/subnets/192.0.2.0_24', '/subnets/new', '/remotes/r1', '/remotes/r2', '/remotes/r1/settings', '/remotes/new', '/tailscale', '/tailscale/peers', '/tailscale/settings', '/tailcat', '/direct', '/access', '/settings', '/logs', '/about']
+const freshPages = ['/', '/tailscale', '/tailcat', '/direct', '/access', '/logs']
+const widths = [1280, 900, 390]
+const locales = ['en', 'zh-TW']
+const groups = Object.keys(JSON.parse(await readFile(new URL('../../locales/en.json', import.meta.url), 'utf8')))
+
+const candidates = [
+  process.env.CHROME,
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+]
+const chrome = candidates.find((p) => p && existsSync(p))
+if (!chrome) {
+  console.error('Chrome or Edge not found; set CHROME to its path')
+  process.exit(2)
+}
+
+// 在页面里运行，返回发现的问题
+function inspect(groups) {
+  const out = []
+  const name = (el) => (el.tagName.toLowerCase() + '.' + [...el.classList].join('.') + ' "' + (el.getAttribute('aria-label') || el.textContent.trim()).slice(0, 40) + '"')
+  const visible = (el) => el.checkVisibility({ visibilityProperty: true }) && el.getClientRects().length > 0
+  const scrolls = (el) => /auto|scroll/.test(getComputedStyle(el).overflowX)
+  if (document.scrollingElement.scrollWidth > innerWidth) out.push('page is wider than the window')
+  for (const el of document.querySelectorAll('main .view, main .split > *, dialog')) if (visible(el) && el.scrollWidth > el.clientWidth + 1) out.push('overflows sideways: ' + name(el))
+  // 省略号只允许出现在带全文的地方；其余文字必须放得下
+  for (const el of document.querySelectorAll('main *, nav *')) {
+    if (!visible(el) || el.closest('.xterm') || el.scrollWidth <= el.clientWidth + 1 || !el.clientWidth) continue
+    const s = getComputedStyle(el)
+    if (s.display === 'inline' || scrolls(el)) continue
+    const cut = s.overflowX !== 'visible'
+    const full = el.title || el.closest('[title]') || el.matches('input,select,.more')
+    if (el.matches('button:not(.more),th')) out.push('text does not fit: ' + name(el))
+    else if (cut && !full) out.push('cut off without the full text: ' + name(el))
+    else if (!cut && !el.querySelector(':scope > *')) out.push('text spills out: ' + name(el))
+  }
+  // 可点的东西不能互相盖住，也不能跑到窗口外
+  const hits = [...document.querySelectorAll('main :is(a,button,input,select), nav :is(a,button)')].filter((el) => visible(el) && !el.closest('.xterm') && !el.closest('.save'))
+  const boxes = hits.map((el) => ({ el, r: el.getBoundingClientRect() }))
+  for (const [i, a] of boxes.entries()) {
+    if (a.el.closest('main') && (a.r.right > innerWidth + 1 || a.r.left < -1)) out.push('outside the window: ' + name(a.el))
+    for (const b of boxes.slice(i + 1)) {
+      if (a.el.contains(b.el) || b.el.contains(a.el) || a.el.closest('nav') !== b.el.closest('nav')) continue
+      const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left)
+      const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top)
+      if (w > 1 && h > 1) out.push('overlap: ' + name(a.el) + ' and ' + name(b.el))
+    }
+  }
+  // 没有译文时会原样显示键名
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  while (walker.nextNode()) if (new RegExp('^(' + groups.join('|') + ')\\.\\w+$').test(walker.currentNode.data.trim())) out.push('missing text: ' + walker.currentNode.data)
+  return out
+}
+
+const profile = await mkdtemp(join(tmpdir(), 'rsagent-layout-'))
+const proc = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+const endpoint = await new Promise((ok, fail) => {
+  let text = ''
+  proc.stderr.on('data', (d) => {
+    text += d
+    const m = /ws:\/\/\S+/.exec(text)
+    if (m) ok(m[0])
+  })
+  proc.on('exit', () => fail(new Error('the browser did not start: ' + text)))
+})
+const ws = new WebSocket(endpoint)
+await new Promise((ok) => (ws.onopen = ok))
+let seq = 0
+const waiting = new Map()
+const listeners = new Set()
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data)
+  if (msg.id) {
+    const w = waiting.get(msg.id)
+    waiting.delete(msg.id)
+    msg.error ? w.fail(new Error(msg.error.message)) : w.ok(msg.result)
+  } else for (const l of listeners) l(msg)
+}
+const call = (method, params = {}, sessionId) => new Promise((ok, fail) => (waiting.set(++seq, { ok, fail }), ws.send(JSON.stringify({ id: seq, method, params, sessionId }))))
+
+const mock = await start()
+const { targetId } = await call('Target.createTarget', { url: 'about:blank' })
+const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true })
+const page = (method, params) => call(method, params, sessionId)
+const run = async (expression) => {
+  const r = await page('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
+  return r.result.value
+}
+await page('Page.enable')
+await page('Runtime.enable')
+await page('Log.enable')
+let errors = []
+listeners.add((m) => {
+  if (m.method === 'Runtime.exceptionThrown') errors.push('script error: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text))
+  if (m.method === 'Runtime.consoleAPICalled' && /error|warning/.test(m.params.type)) errors.push('console: ' + m.params.args.map((a) => a.value ?? a.description).join(' '))
+  if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') errors.push(m.params.entry.text + ' ' + (m.params.entry.url ?? ''))
+})
+
+let bad = 0
+let count = 0
+if (shots) await mkdir(shots, { recursive: true })
+for (const [scene, list] of [['full', pages], ['fresh', freshPages]]) {
+  mock.setScene(scene)
+  for (const locale of locales) {
+    await page('Page.navigate', { url: mock.url + '/favicon.svg' })
+    await new Promise((ok) => setTimeout(ok, 200))
+    await run(`localStorage.setItem('rsagent.locale', '${locale}')`)
+    for (const width of widths) {
+      await page('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: scale, mobile: false })
+      for (const path of list) {
+        if (only && !path.includes(only)) continue
+        errors = []
+        await page('Page.navigate', { url: mock.url + path })
+        // 等内容出现且不再变化
+        await run(`new Promise((ok) => { let last = '', same = 0; const t = setInterval(() => { const h = document.querySelector('main .view')?.innerHTML ?? ''; same = h && h === last ? same + 1 : 0; last = h; if (same >= 3) { clearInterval(t); ok() } }, 60); setTimeout(ok, 5000) })`)
+        const found = [...new Set([...(await run(`(${inspect})(${JSON.stringify(groups)})`)), ...errors])]
+        const label = [scene, locale, width, path].join(' ')
+        count++
+        if (found.length) {
+          bad++
+          console.log(label + '\n  ' + found.slice(0, 12).join('\n  '))
+        }
+        if (shots) {
+          const { data } = await page('Page.captureScreenshot', { format: 'png' })
+          await writeFile(join(shots, label.replaceAll(/[ /]+/g, '-').replace(/-$/, '-home') + '.png'), Buffer.from(data, 'base64'))
+        }
+      }
+    }
+  }
+}
+mock.close()
+ws.close()
+proc.kill()
+await new Promise((ok) => proc.once('exit', ok))
+await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
+console.log(`${count} layouts checked, ${bad} with problems`)
+process.exit(bad ? 1 : 0)

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"os"
 	"rsagent/internal/i18n"
 	"rsagent/internal/msg"
 	"rsagent/internal/netproxy"
@@ -92,6 +93,7 @@ func (s *Server) routes() {
 
 // StatusResponse 是 GET /api/status 与事件推送共用的总览结构。
 type StatusResponse struct {
+	Host          string           `json:"host"`
 	Version       string           `json:"version"`
 	Commit        string           `json:"commit"`
 	Mode          string           `json:"mode"`
@@ -123,7 +125,9 @@ type UpdateSummary struct {
 
 func (s *Server) buildStatus(r *http.Request) StatusResponse {
 	cfg := s.deps.Config.Snapshot()
+	host, _ := os.Hostname()
 	resp := StatusResponse{
+		Host:          host,
 		Version:       buildinfo.Version,
 		Commit:        buildinfo.Commit,
 		Mode:          s.deps.Mode,

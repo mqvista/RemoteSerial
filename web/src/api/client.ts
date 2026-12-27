@@ -30,6 +30,9 @@ import type {
   DeployAction,
   ConsoleInfo,
   Dependency,
+  AccessStatus,
+  RemoteStatus,
+  RemoteForwardConfig,
 } from './types'
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -67,6 +70,8 @@ export const api = {
   logs: (n = 500, level = 'debug') => request<{ entries: LogEntry[] }>(`/api/logs?n=${n}&level=${encodeURIComponent(level)}`),
   settings: () => request<Config>('/api/settings'),
   saveSettings: (u: SettingsUpdate) => request<SettingsResponse>('/api/settings', json('PUT', u)),
+  /** 托盘与命令行的语言改回跟随系统。 */
+  followLanguage: () => request<unknown>('/api/language/follow', { method: 'POST' }),
   interfaces: () => request<{ interfaces: InterfaceInfo[] }>('/api/network/interfaces'),
   probe: (target: string, timeoutMs = 3000) => request<ProbeResult>('/api/network/probe', json('POST', { target, timeoutMs })),
   deployStatus: () => request<DeployStatus>('/api/deploy/status'),
@@ -103,6 +108,24 @@ export const api = {
   updateApply: () => request<{ result: DeployResult }>('/api/update/apply', { method: 'POST' }),
   routes: () => request<RouteStatus>('/api/tailscale/routes'),
   setRoutes: (routes: string[]) => request<RouteStatus>('/api/tailscale/routes', json('PUT', { routes })),
+
+  setChannels: (u: { tailcat?: { enabled?: boolean; open?: boolean; derpMapURL?: string }; direct?: { enabled?: boolean; bind?: string; port?: number } }) =>
+    request<AccessStatus>('/api/access/channels', json('PUT', { tailcat: u.tailcat ?? {}, direct: u.direct ?? {} })),
+  channelAddress: (c: 'tailcat' | 'direct') => request<{ addresses: string[] }>(`/api/access/channels/${c}/address`),
+  resetTailcat: () => request<AccessStatus>('/api/access/channels/tailcat/reset', { method: 'POST' }),
+  decide: (id: string, decision: 'approve' | 'reject' | 'block') => request<AccessStatus>(`/api/access/pending/${encodeURIComponent(id)}/${decision}`, { method: 'POST' }),
+  createToken: (name: string) => request<{ id: string; token: string }>('/api/access/tokens', json('POST', { name })),
+  revokeGrant: (id: string) => request<AccessStatus>(`/api/access/grants/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  disconnectPeer: (id: string) => request<AccessStatus>(`/api/access/peers/${encodeURIComponent(id)}/disconnect`, { method: 'POST' }),
+
+  addRemote: (r: { name: string; address: string; token: string }) => request<{ id: string }>('/api/remotes', json('POST', r)),
+  updateRemote: (id: string, r: { name?: string; address?: string; token?: string; enabled?: boolean }) =>
+    request<{ remotes: RemoteStatus[] }>(`/api/remotes/${encodeURIComponent(id)}`, json('PATCH', r)),
+  deleteRemote: (id: string) => request<{ remotes: RemoteStatus[] }>(`/api/remotes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  retryRemote: (id: string) => request<{ remotes: RemoteStatus[] }>(`/api/remotes/${encodeURIComponent(id)}/retry`, { method: 'POST' }),
+  setForward: (id: string, f: RemoteForwardConfig) => request<{ port: number }>(`/api/remotes/${encodeURIComponent(id)}/forwards`, json('PUT', f)),
+  deleteForward: (id: string, target: string, device = '') =>
+    request<{ remotes: RemoteStatus[] }>(`/api/remotes/${encodeURIComponent(id)}/forwards?${new URLSearchParams({ target, device })}`, { method: 'DELETE' }),
 
   serialPorts: () => request<{ ports: SerialPort[] }>('/api/serial/ports'),
   bridges: () => request<{ bridges: BridgeView[] }>('/api/bridges'),

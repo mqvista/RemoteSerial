@@ -1,19 +1,20 @@
-// 全局状态：通过 /ws/events 接收推送，断开后退回轮询。
-import { onMounted, onUnmounted, ref } from 'vue'
+// 全局状态：通过 /ws/events 接收推送，断开后退回轮询。由外壳启动，各页直接读。
+import { ref } from 'vue'
 import { api } from '@/api'
 import type { Status } from '@/api'
+import { needLogin } from '@/stores/session'
 
-const status = ref<Status | null>(null)
-const connected = ref(false)
-const error = ref('')
+export const status = ref<Status | null>(null)
+export const connected = ref(false)
+export const error = ref('')
 
 let ws: WebSocket | null = null
-let refCount = 0
+let running = false
 let pollTimer: number | undefined
 let reconnectTimer: number | undefined
 
 function connect() {
-  if (ws) return
+  if (ws || !running) return
   const proto = location.protocol === 'https:' ? 'wss' : 'ws'
   const sock = new WebSocket(`${proto}://${location.host}/ws/events`)
   ws = sock
@@ -32,46 +33,35 @@ function connect() {
   sock.onclose = () => {
     connected.value = false
     ws = null
-    if (refCount > 0) reconnectTimer = window.setTimeout(connect, 2000)
+    if (running) reconnectTimer = window.setTimeout(connect, 2000)
   }
-  sock.onerror = () => {
-    sock.close()
-  }
+  sock.onerror = () => sock.close()
 }
 
-async function poll() {
-  if (connected.value) return
+/** 立即读一次状态。操作之后调用，不等下一次推送。 */
+export async function refresh() {
   try {
     status.value = await api.status()
     error.value = ''
   } catch (e) {
-    error.value = String(e)
+    if (!needLogin.value) error.value = e instanceof Error ? e.message : String(e)
   }
 }
 
-function acquire() {
-  refCount++
-  if (refCount === 1) {
-    poll()
-    connect()
-    pollTimer = window.setInterval(poll, 5000)
-  }
+export function startStatus() {
+  if (running) return
+  running = true
+  void refresh()
+  connect()
+  pollTimer = window.setInterval(() => {
+    if (!connected.value) void refresh()
+  }, 5000)
 }
 
-function release() {
-  refCount--
-  if (refCount <= 0) {
-    refCount = 0
-    if (pollTimer) window.clearInterval(pollTimer)
-    if (reconnectTimer) window.clearTimeout(reconnectTimer)
-    ws?.close()
-    ws = null
-  }
-}
-
-/** 在组件中使用：挂载时订阅，卸载时释放。 */
-export function useStatus() {
-  onMounted(acquire)
-  onUnmounted(release)
-  return { status, connected, error, refresh: poll }
+export function stopStatus() {
+  running = false
+  window.clearInterval(pollTimer)
+  window.clearTimeout(reconnectTimer)
+  ws?.close()
+  ws = null
 }

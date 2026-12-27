@@ -1,4 +1,5 @@
 // REST API 与事件推送的数据结构，与 internal/web 的响应一一对应。
+import type { MsgPayload } from '@/i18n/msg'
 
 export interface TailscaleSnapshot {
   state: string
@@ -109,6 +110,7 @@ export interface BridgeStatus {
   viewers: number
   capture: CaptureStatus
   client?: string
+  clientKind?: 'tailnet' | 'local' | 'remote'
   clientSince?: string
   fromDevice: number
   toDevice: number
@@ -158,6 +160,7 @@ export interface SerialPort {
 }
 
 export interface Status {
+  host: string // 电脑名
   language?: string
   languageAuto?: boolean
   version: string
@@ -175,6 +178,89 @@ export interface Status {
   webPort: number
   bridges: BridgeStatus[]
   update: { available: boolean; latest?: string; downloaded?: string; error?: string }
+  access?: AccessStatus // 不可用时没有
+  remotes: RemoteStatus[]
+}
+
+export type Channel = 'tailscale' | 'tailcat' | 'direct'
+export type ChannelState = 'off' | 'starting' | 'online' | 'error'
+
+/** 被控端：Tailcat 与直连通道的设置与状态、授权、当前接入。 */
+export interface AccessStatus {
+  channels: {
+    tailcat: { enabled: boolean; open?: boolean; derpMapURL?: string }
+    direct: { enabled: boolean; bind?: string; port: number }
+  }
+  tailcat: { state: ChannelState; detail?: string; key?: string; region?: string }
+  direct: { state: ChannelState; detail?: string; listen?: string; fingerprint?: string }
+  pending: { id: string; name: string; key: string; since: string }[]
+  grants: AccessGrant[]
+  sessions: AccessSession[]
+}
+
+export interface AccessGrant {
+  id: string
+  name: string
+  kind: 'key' | 'token'
+  key?: string
+  blocked?: boolean
+  created: string
+  lastSeen?: string
+}
+
+export interface AccessSession {
+  id: string // 与授权的 id 相同；凭地址或 tailnet 白名单进来的没有对应的授权
+  name: string
+  channel: Channel
+  target: 'serial' | 'web' | 'watch'
+  device?: string
+  remote?: string
+  relay?: string
+  since: string
+}
+
+export type RemoteState = 'off' | 'connecting' | 'online' | 'pairing' | 'refused' | 'offline'
+
+/** 控制端：一台已保存的远端。 */
+export interface RemoteStatus {
+  id: string
+  name: string
+  channel: Channel
+  address: string // 只供显示，不含秘密部分
+  hasToken: boolean
+  enabled: boolean
+  state: RemoteState
+  problem?: MsgPayload
+  since?: string
+  rttMs?: number
+  path: { addr?: string; relay?: string }
+  info?: { name: string; version: string; os?: string; devices: RemoteDevice[] }
+  forwards: RemoteForward[]
+}
+
+export interface RemoteDevice {
+  kind: 'serial'
+  id: string
+  name: string
+  port?: string
+  params?: string
+  user?: string
+  code?: string // 现在不能使用的原因，见 locales 的 link 组
+}
+
+export interface RemoteForwardConfig {
+  target: 'serial' | 'web'
+  device?: string
+  name?: string
+  port: number // 0 为自动选择
+  form?: 'control' | 'raw' // control 带波特率与控制线（RFC2217）
+  enabled: boolean
+}
+
+export interface RemoteForward extends RemoteForwardConfig {
+  listening: boolean
+  clients: number
+  problem?: MsgPayload
 }
 
 export interface LogEntry {
