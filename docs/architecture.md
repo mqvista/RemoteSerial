@@ -1,6 +1,6 @@
 # 架构
 
-一页：这是什么、组成、代码地图、数据存在哪、跨部分的约定。每个部分怎么做的，写在代码文件开头的注释里。标 ◇ 的还没有实现，进度见 [plan.md](plan.md)。
+一页：这是什么、组成、代码地图、数据存在哪、跨部分的约定。每个部分怎么做的，写在代码文件开头的注释里。进度见 [plan.md](plan.md)。
 
 ## 这是什么
 
@@ -11,7 +11,7 @@ flowchart LR
   subgraph client[使用串口的一侧]
     tool[pyserial / esptool / 串口工具]
     browser[浏览器]
-    ctl["rsagent 控制端<br/>本机端口"]
+    ctl["rsagent 控制端<br/>本机端口或虚拟串口"]
   end
   subgraph net[通道]
     ts[Tailscale<br/>内置节点或本机已装的]
@@ -76,9 +76,9 @@ flowchart LR
 | `internal/systs` | 本机 Tailscale 的检测（各平台）；OpenWrt 上的安装、启动与防火墙 |
 | `internal/link` | 三个通道共用的握手协议、设备清单的推送、远端地址的写法 |
 | `internal/secret` | 密钥与令牌的加密保存 |
-| `internal/access` | 被控端：Tailcat 与直连的监听；三个通道共用的授权（信任名单、待批准、令牌）与全部连接的登记 |
+| `internal/access` | 被控端：Tailcat 与直连的监听；三个通道共用的授权（信任名单、待授权、单次授权、令牌）与全部连接的登记 |
 | `internal/fsutil` | 小文件的原子保存 |
-| `internal/remote` | 控制端：已保存的远端、拨号、重连、本机端口、虚拟串口 |
+| `internal/remote` | 控制端：已保存的远端、tailnet 中的自动发现、拨号、重连、本机端口、虚拟串口、远程升级 |
 | `internal/vserial` | 虚拟串口：模拟 USB 串口设备，经 USB/IP 交给系统的驱动（R-011） |
 | `internal/web` | HTTP API、来源识别与登录、事件推送、网页终端、嵌入的前端 |
 | `internal/config` | 配置文件与数据目录布局 |
@@ -112,7 +112,7 @@ flowchart LR
 - **桥接与网络解耦**：启用的桥接在任一通道可用、或自己设有本机端口时运行；某个通道断开只影响经它来的客户端。
 - **来源决定权限**：请求来自本机、局域网、tailnet 还是其他通道，由监听它的一侧标注，不按端口推断。局域网要登录，三个通道的设备都先经 `internal/access` 授权（R-013）。
 - **拒绝别的网站**：浏览器里任何网页都能访问本机与 tailnet 的管理界面，所以每个来源都拒绝跨站的写请求与 WebSocket；本机与 tailnet 来源还要求以这台机器的名字访问（tailnet 侧为 IP、节点名、`*.ts.net` 与设置中登记的域名），别的网站把域名解析到这里也进不来。
-- **不能切断自己**：经某个通道来的请求，不能关闭这个通道或吊销自己；收紧设置时先批准自己。
+- **不能切断自己**：经某个通道来的请求，不能关闭这个通道或吊销自己；收紧设置时先授权自己。
 - **不改用户的 Tailscale**：使用本机 Tailscale 时，只在用户明确操作（登录、保存子网路由）时写它的设置。
 - **配置只有一处**：`config.json` 与 API 是唯一来源，LuCI 与命令行都经 API。改动走 `Config.Modify`，校验并落盘成功后才生效。
 - **密钥不外露**：不写入配置与日志，不放在命令行参数里；被控端只存令牌的哈希。
@@ -127,4 +127,5 @@ flowchart LR
 | [plan.md](plan.md) | 进行中、待做、待定、已知问题 |
 | [decisions/](decisions/README.md) | 决定及理由 |
 | [使用说明.md](使用说明.md) | 安装、接入与排错 |
+| [release-notes.md](release-notes.md) | 下一次发布的说明，写进 Release 页与更新清单 |
 | [photonicat.md](photonicat.md) | Photonicat 2 屏幕程序的外部事实 |

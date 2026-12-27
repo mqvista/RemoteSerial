@@ -9,7 +9,7 @@ import (
 
 // 设备的描述：一个 CDC-ACM 串口，两个接口合为一个功能。
 const (
-	vendorID  = 0x1209 // pid.codes 的公共厂商号；0001 是测试用的产品号，发布前要申请自己的
+	vendorID  = 0x1209 // pid.codes 的公共厂商号；0001 是测试用的产品号，沿用不改（R-011）
 	productID = 0x0001
 
 	epNotify = 1 // 端点 0x81：状态通知

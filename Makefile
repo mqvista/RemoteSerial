@@ -62,7 +62,7 @@ router:
 	sh tools/router-update.sh $(ROUTER)
 
 manifest:
-	go run ./tools/mkmanifest -version $(VERSION) -dir dist -base $(BASE_URL)
+	go run ./tools/mkmanifest -version $(VERSION) -dir dist -base $(BASE_URL) $(if $(NOTES),-notes-file $(NOTES))
 
 web:
 	cd web && (test -f package-lock.json && npm ci || npm install)
@@ -134,7 +134,7 @@ release:
 	$(MAKE) deb VERSION=$(VERSION) ARCH=amd64
 	$(MAKE) dmg openwrt openwrt-pkg VERSION=$(VERSION)
 	rm -rf "dist/RemoteSerial Agent.app" dist/rsagent-darwin-*
-	$(MAKE) manifest VERSION=$(VERSION)
+	$(MAKE) manifest VERSION=$(VERSION) NOTES=docs/release-notes.md
 
 run:
 	go run ./cmd/rsagent run --console

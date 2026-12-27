@@ -15,7 +15,7 @@ go run ./cmd/rsagent run --console --data-dir $env:TEMP\rsagent-dev
 只看界面：`cd web; npm run build; node tests/mock.mjs`，用模拟的后端打开构建好的页面。
 
 - **文字**：写在 `locales/`，改完运行 `go run ./tools/i18n`（R-009）。
-- **布局检查**：先 `npm run build`，再 `npm run layout`；加 `-- --shots <目录>` 同时截图，加 `-- --readme` 重取 README 的配图。
+- **布局检查**（需要时才跑，用本机的 Chrome）：先 `npm run build`，再 `npm run layout`；加 `-- --shots <目录>` 同时截图，加 `-- --readme` 重取 README 的配图。
 - **依赖版本**：每次编译都会检查 Tailscale 与 Tailcat 有没有新版本并打印出来（`tools/deps`），日常编译只提示，发布时落后就停下（R-006）。编入的版本见 `rsagent version` 与“关于”页。
 
 ## 联调工具 tsprobe
@@ -34,23 +34,23 @@ go build -o dist/tsprobe.exe ./cmd/tsprobe
 
 ```powershell
 # Windows
-.\build.ps1 -Version 0.4.0  # 前端 + windows/amd64（GUI 子系统）+ linux/arm64，输出到 dist/
+.\build.ps1 -Version 0.7.0  # 前端 + windows/amd64（GUI 子系统）+ linux/arm64，输出到 dist/
 .\build.ps1 -SkipWeb        # 跳过前端
-.\build.ps1 -Version 0.4.0 -Installer -Manifest   # 另外生成安装包（需 Inno Setup 6）和 manifest.json
+.\build.ps1 -Version 0.7.0 -Installer -Manifest   # 另外生成安装包（需 Inno Setup 6）和 manifest.json
 ```
 
 ```sh
 # Linux / macOS
 make all
-make deb VERSION=0.4.0 ARCH=arm64    # 需要 nfpm
-make manifest VERSION=0.4.0
+make deb VERSION=0.7.0 ARCH=arm64    # 需要 nfpm
+make manifest VERSION=0.7.0
 
 # 仅 macOS 主机（需要 Xcode 命令行工具，串口枚举与窗口依赖 CGO）
 make darwin                          # dist/rsagent-darwin-{arm64,amd64}
-make macapp VERSION=0.4.0            # 通用二进制的 dist/RemoteSerial Agent.app 及 rsagent-macos.zip，ad-hoc 签名
-make dmg VERSION=0.4.0               # 另外生成拖放安装用的 dist/rsagent-macos.dmg（zip 仍用于自更新）
-make openwrt VERSION=0.4.0           # OpenWrt 离线安装包 dist/rsagent-openwrt-{amd64,arm64}.tar.gz（含 LuCI 页面）与 dist/luci-app-rsagent.tar.gz
-make openwrt-pkg VERSION=0.4.0       # OpenWrt 套件 dist/rsagent_*.ipk、rsagent-*.apk，以及 luci-app-rsagent、rsagent-photonicat 的 .ipk/.apk（.apk 需要 docker）
+make macapp VERSION=0.7.0            # 通用二进制的 dist/RemoteSerial Agent.app 及 rsagent-macos.zip，ad-hoc 签名
+make dmg VERSION=0.7.0               # 另外生成拖放安装用的 dist/rsagent-macos.dmg（zip 仍用于自更新）
+make openwrt VERSION=0.7.0           # OpenWrt 离线安装包 dist/rsagent-openwrt-{amd64,arm64}.tar.gz（含 LuCI 页面）与 dist/luci-app-rsagent.tar.gz
+make openwrt-pkg VERSION=0.7.0       # OpenWrt 套件 dist/rsagent_*.ipk、rsagent-*.apk，以及 luci-app-rsagent、rsagent-photonicat 的 .ipk/.apk（.apk 需要 docker）
 make luci-pot                        # 修改 LuCI 页面文字后重新生成翻译模板，再补 po/zh_Hant/rsagent.po
 ```
 
@@ -60,18 +60,22 @@ macOS 的系统服务注册为 launchd 守护进程（`/Library/LaunchDaemons/Re
 
 ## 发布
 
-在 macOS 上本地编译并上传（Windows 安装包需在 Windows 上用 Inno Setup 打包，或从 Actions 产物取得）：
+先更新 `docs/release-notes.md`，它是 Release 页与程序内“更新内容”的文字。
+
+**在 GitHub 上编译**：在 Actions 页面手动运行 `.github/workflows/release.yml`，填版本号，它编译全部平台并创建 tag 与 Release。
+
+**在 macOS 上本地编译并上传**（Windows 安装包需在 Windows 上用 Inno Setup 打包）：
 
 ```sh
-V=0.5.1
+V=0.7.0
 git tag -a v$V -m v$V && git push origin v$V
 make deps-release                   # Tailscale 或 Tailcat 有新版本就停下；确定不升级时 KEEP="模块@新版本"
 rm -rf dist && make web windows linux-arm64 linux-amd64 VERSION=$V
 make deb VERSION=$V ARCH=arm64 && make deb VERSION=$V ARCH=amd64   # 需要 nfpm
 make dmg openwrt openwrt-pkg VERSION=$V   # openwrt-pkg 需要 docker（OrbStack 即可）
 rm -f dist/rsagent-darwin-*        # 裸程序不发布，macOS 自更新走 rsagent-macos.zip
-make manifest VERSION=$V
-gh release create v$V --verify-tag --generate-notes dist/rsagent-* dist/rsagent_* dist/luci-app-rsagent* dist/*.deb dist/manifest.json dist/SHA256SUMS
+make manifest VERSION=$V NOTES=docs/release-notes.md
+gh release create v$V --verify-tag --notes-file docs/release-notes.md dist/rsagent-* dist/rsagent_* dist/luci-app-rsagent* dist/*.deb dist/manifest.json dist/SHA256SUMS
 ```
 
-`.github/workflows/release.yml` 只能在 Actions 页面手动触发，作为备用。程序内自更新默认读取最新 Release 的 `manifest.json`，仓库需为公开，或在设置中把清单地址改为自建服务器。
+程序内自更新默认读取最新 Release 的 `manifest.json`，仓库需为公开，或在设置中把清单地址改为自建服务器。

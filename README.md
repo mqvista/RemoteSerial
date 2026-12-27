@@ -24,9 +24,10 @@
   | Tailcat | 没有账号、没有公网地址；能打洞就直连，否则走中继 | rsagent |
   | 直连 | 局域网或已有端口映射，不需要外网 | rsagent |
 
-- **虚拟串口**（Windows）：远端的串口成为本机的 COM 口，打开时才占用远端，离线时 COM 口不消失。
+- **虚拟串口**（Windows）：远端的串口成为本机的 COM 口，可以用 esptool 等工具烧录；打开时才占用远端，离线时 COM 口不消失。
 - **远程改串口参数**：经 RFC2217 设置波特率、数据格式，控制 DTR/RTS，发送 break；也可以只传原始数据。
-- **在浏览器中收发**：监看两个方向、文字与 HEX、时间戳记、终端机、录制；可以旁观而不影响正在使用的人。
+- **在浏览器中收发**：监看两个方向、文字与 HEX、时间戳记、终端机、录制；复制时可不带时间；可以旁观而不影响正在使用的人。
+- **自动发现**：同一 tailnet 中运行着 rsagent 的设备自动列出，一键连接。
 - **逐个授权**：三个通道同一套规则，新设备先授权，也可以只授权一次；按设备与通道分别记，撤销后立即断开。
 - **无人值守**：登录后启动或系统服务，断线与拔插后自动恢复，按 USB 识别码认设备，可在界面中更新，也可以从另一台电脑远程升级，失败时自动换回旧版本。
 - **子网共用**：把远端局域网的网段共用给 tailnet。
@@ -63,11 +64,11 @@ wget -qO- https://raw.githubusercontent.com/mqvista/RemoteSerial/main/deploy/ins
 **使用的一侧**
 
 - 在同一 tailnet 中：浏览器打开 `http://<节点名>/`，或让串口工具连接 `rfc2217://<节点名>:2217`。tailnet 的 ACL 要放行这些端口，模板见 [deploy/acl.example.json](deploy/acl.example.json)。
-- 经任一通道：也运行 rsagent，点“远端设备”旁的加号，填入对方给的位址。连上后启用要用的串口，串口工具连接显示的本机端口。
+- 经任一通道：也运行 rsagent，点“远端设备”旁的加号。同一 tailnet 中的设备会自动列出，其余的填入对方给的位址。连上后启用要用的串口，串口工具连接显示的本机端口。
 
 ![远端页：启用远端的串口并得到本机端口](docs/images/remote.png)
 
-只认 COM 口的软件，在 Windows 上打开该设备的“虚拟串口”，系统里会多出一个 COM 口。它需要另外安装驱动，不装时其他方式照常可用。硬件流控（RTS/CTS）不支持。
+只认 COM 口的软件，在 Windows 上打开该设备的“虚拟串口”，系统里会多出一个 COM 口，见[使用说明](docs/使用说明.md)第 13 节。它需要另外安装驱动，不装时其他方式照常可用。硬件流控（RTS/CTS）不支持。
 
 ## 命令行
 
@@ -79,9 +80,10 @@ rsagent service      run | install | uninstall | start | stop | restart | status
 rsagent deploy       task-install 等部署动作，需要时以管理员身份调用
 rsagent channel      status | enable | disable | address | reset-address  三个通道的开关与地址（被控端）
 rsagent access       list | approve | reject | block | revoke | disconnect | token | new-devices  谁可以连接（被控端）
-rsagent remote       list | add | edit | enable | disable | retry | remove | open | close  使用其他电脑的串口（控制端）
+rsagent remote       list | add | edit | enable | disable | retry | remove | open | close | update  使用与升级其他电脑（控制端）
 rsagent provision    --auth-key <key> --tags tag:x [--hostname 名]  无人值守入网（支持 OAuth client secret）
 rsagent tailscale    status | backend <embedded|system>  内置节点或本机已装的 Tailscale；install | start | firewall 仅 OpenWrt
+rsagent screen       photonicat <install|remove|status>  Photonicat 2 的小屏幕
 rsagent ctl          status | service | bridge | console | token | password | tailscale …  JSON 接口（LuCI 使用）
 rsagent update       [--check]  检查、下载并应用更新
 rsagent quit         让本机运行中的托盘实例退出
