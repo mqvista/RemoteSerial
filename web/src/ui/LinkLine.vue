@@ -112,7 +112,7 @@ defineProps<{
 }
 @container page (max-width: 600px) {
   .link {
-    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px 12px;
   }
   .wire {
