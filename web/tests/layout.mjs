@@ -1,4 +1,4 @@
-// 布局检查（R-005 第 6 条）：每页在宽、中、窄窗口与各语言下不横向溢出、不裁剪、不重叠。
+// 布局检查：每页在宽、中、窄窗口与各语言下不横向溢出、不裁剪、不重叠。
 // 先 `npm run build`。用本机的 Chrome 或 Edge；--shots <目录> 同时保存截图，--only <文字> 只看路径含该文字的页。
 // --readme 重取 README 的配图。
 import { spawn } from 'node:child_process'
