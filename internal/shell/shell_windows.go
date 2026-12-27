@@ -76,11 +76,15 @@ func New(o Options) *Shell {
 // Open 打开或前置管理窗口，可从任意 goroutine 调用。
 func (s *Shell) Open() {
 	s.mu.Lock()
-	wv := s.wv
-	s.mu.Unlock()
-	if wv != nil {
-		bringToFront(uintptr(wv.Window()))
-		return
+	defer s.mu.Unlock()
+	if s.wv != nil {
+		hwnd := uintptr(s.wv.Window())
+		// 刚关闭的窗口先隐藏，过一会儿才销毁，这期间 wv 仍在；按没有窗口处理，否则这次点击会丢。
+		// 最小化的窗口仍算可见
+		if visible, _, _ := procIsWindowVisible.Call(hwnd); visible != 0 {
+			bringToFront(hwnd)
+			return
+		}
 	}
 	select {
 	case s.openCh <- struct{}{}:
@@ -178,6 +182,10 @@ func (s *Shell) showWindow(url string) {
 
 	s.mu.Lock()
 	s.wv = wv
+	select {
+	case <-s.openCh: // 窗口创建期间又点了一次（如双击图标），不留到关闭之后再弹出来
+	default:
+	}
 	s.mu.Unlock()
 	setWindowIcon(uintptr(wv.Window()))
 	wv.Navigate(url)
@@ -193,6 +201,7 @@ func (s *Shell) runTray(baseURL string) {
 	runtime.LockOSThread()
 	systray.Run(func() {
 		systray.SetIcon(iconTrayICO)
+		systray.SetOnTapped(s.Open) // 左键打开窗口；右键没有设置，默认显示菜单
 		it := &trayItems{}
 		it.open = systray.AddMenuItem("", "")
 		it.status = systray.AddMenuItem("", "")
@@ -326,6 +335,8 @@ var (
 	procSendMessageW        = user32.NewProc("SendMessageW")
 	procSetForegroundWindow = user32.NewProc("SetForegroundWindow")
 	procShowWindow          = user32.NewProc("ShowWindow")
+	procIsIconic            = user32.NewProc("IsIconic")
+	procIsWindowVisible     = user32.NewProc("IsWindowVisible")
 )
 
 func openBrowser(url string) {
@@ -341,8 +352,12 @@ func messageBox(title, text string) {
 }
 
 func bringToFront(hwnd uintptr) {
-	const swRestore = 9
-	_, _, _ = procShowWindow.Call(hwnd, swRestore)
+	const swShow, swRestore = 5, 9
+	cmd := uintptr(swShow)
+	if min, _, _ := procIsIconic.Call(hwnd); min != 0 {
+		cmd = swRestore // 只在最小化时还原，否则会把最大化的窗口缩小
+	}
+	_, _, _ = procShowWindow.Call(hwnd, cmd)
 	_, _, _ = procSetForegroundWindow.Call(hwnd)
 }
 

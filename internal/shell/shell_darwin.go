@@ -177,6 +177,12 @@ func (s *Shell) Run(ctx context.Context) error {
 
 func (s *Shell) onReady() {
 	systray.SetTemplateIcon(iconTray, iconTray)
+	// 左键打开窗口，右键或按住 Control 点击显示菜单。systray 把右键按下也当作左键报来，在这里分开
+	systray.SetOnTapped(func() {
+		if C.rsShowMenuIfSecondaryClick() == 0 {
+			s.Open()
+		}
+	})
 	it := &trayItems{}
 	it.open = systray.AddMenuItem("", "")
 	it.status = systray.AddMenuItem("", "")

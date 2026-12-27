@@ -176,6 +176,19 @@ static RSWindowController *sharedController(void) {
 
 @end
 
+int rsShowMenuIfSecondaryClick(void) {
+  BOOL right = ([NSEvent pressedMouseButtons] & (1 << 1)) != 0;
+  BOOL control = ([NSEvent modifierFlags] & NSEventModifierFlagControl) != 0;
+  // systray 没有导出显示菜单的函数，经它的应用代理调用
+  id owner = [NSApp delegate];
+  SEL show = NSSelectorFromString(@"show_menu");
+  if (!(right || control) || ![owner respondsToSelector:show]) {
+    return 0;
+  }
+  [owner performSelectorOnMainThread:show withObject:nil waitUntilDone:YES];
+  return 1;
+}
+
 void rsDeployDone(int mid, const char *json) {
   NSString *js = [NSString stringWithFormat:@"window.__rsagentNativeDone && window.__rsagentNativeDone(%d, %s)", mid,
                                             json];
