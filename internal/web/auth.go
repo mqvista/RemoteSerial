@@ -3,7 +3,7 @@ package web
 import (
 	"context"
 	"net/http"
-	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"strings"
 
 	"rsagent/internal/tsnode"
@@ -25,7 +25,7 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if crossSite(r) || (SourceOf(r) == SourceLocal && !localName(r.Host)) {
 			s.deps.Log.Warn("cross-site request refused", "source", SourceOf(r), "remote", r.RemoteAddr, "host", r.Host, "origin", r.Header.Get("Origin"), "path", r.URL.Path)
-			writeError(w, http.StatusForbidden, i18n.T("拒绝跨站请求"))
+			writeErr(w, http.StatusForbidden, msg.RequestCrossSite())
 			return
 		}
 		if SourceOf(r) == SourceLAN {
@@ -43,18 +43,18 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			return
 		}
 		if s.deps.Node == nil {
-			http.Error(w, i18n.T("节点未初始化"), http.StatusServiceUnavailable)
+			writeErr(w, http.StatusServiceUnavailable, msg.TailscaleNotReady())
 			return
 		}
 		id, err := s.deps.Node.WhoIs(r.Context(), r.RemoteAddr)
 		if err != nil {
-			s.deps.Log.Warn(i18n.T("WhoIs 失败，拒绝访问"), "remote", r.RemoteAddr, "err", err)
-			http.Error(w, i18n.T("无法识别请求方身份"), http.StatusForbidden)
+			s.deps.Log.Warn("WhoIs failed, access denied", "remote", r.RemoteAddr, "err", err)
+			writeErr(w, http.StatusForbidden, msg.RequestUnknownIdentity())
 			return
 		}
 		if !s.identityAllowed(id) {
-			s.deps.Log.Warn(i18n.T("登录名不在白名单，拒绝访问"), "login", id.LoginName, "node", id.Node, "tags", id.Tags, "path", r.URL.Path)
-			http.Error(w, i18n.T("此账号无权访问"), http.StatusForbidden)
+			s.deps.Log.Warn("login name not in the allowlist, access denied", "login", id.LoginName, "node", id.Node, "tags", id.Tags, "path", r.URL.Path)
+			writeErr(w, http.StatusForbidden, msg.RequestDenied())
 			return
 		}
 		ctx := context.WithValue(r.Context(), identityKey, id)

@@ -81,10 +81,10 @@ func Run(ctx context.Context, o Options) error {
 	defer lg.Close()
 	logging.SetScrubber(netproxy.Scrub) // tshttpproxy 的日志带着完整的代理地址（含密码）
 
-	lg.Info(i18n.T("rsagent 启动"), "version", buildinfo.Version, "commit", buildinfo.Commit, "dataDir", paths.DataDir,
+	lg.Info("rsagent started", "version", buildinfo.Version, "commit", buildinfo.Commit, "dataDir", paths.DataDir,
 		"platform", platform.Name(), "tailscale", cfg.Tailscale.EffectiveBackend())
 	if created {
-		lg.Info(i18n.T("已生成默认配置"), "file", paths.ConfigFile)
+		lg.Info("default config created", "file", paths.ConfigFile)
 	}
 
 	hub := web.NewHub()
@@ -175,24 +175,24 @@ func Run(ctx context.Context, o Options) error {
 	go devWatchLoop(ctx, lg.Logger.With("mod", "devwatch"))
 
 	if node.HasState() {
-		lg.Info(i18n.T("发现已保存的节点状态，自动上线"))
+		lg.Info("found saved node state, bringing the node online")
 		if err := node.Start(ctx, "", nil); err != nil {
-			lg.Error(i18n.T("自动上线失败"), "err", err)
+			lg.Error("failed to bring the node online", "err", err)
 		}
 	} else if key := os.Getenv("RSAGENT_AUTH_KEY"); key != "" {
 		// 无人值守部署：环境变量给 key（和 tag），首次启动自动入网。key 不写日志。
 		tags := SplitTags(os.Getenv("RSAGENT_TAGS"))
-		lg.Info(i18n.T("用环境变量 RSAGENT_AUTH_KEY 自动登录"), "tags", tags)
+		lg.Info("logging in automatically with RSAGENT_AUTH_KEY", "tags", tags)
 		if err := node.Start(ctx, key, tags); err != nil {
-			lg.Error(i18n.T("自动登录失败"), "err", err)
+			lg.Error("automatic login failed", "err", err)
 		} else if len(tags) > 0 {
 			cfg.Tailscale.Tags = tags
 			if err := cfg.Save(paths.ConfigFile); err != nil {
-				lg.Error(i18n.T("保存配置失败"), "err", err)
+				lg.Error("failed to save config", "err", err)
 			}
 		}
 	} else {
-		lg.Info(i18n.T("节点未登录，等待在界面输入 auth key"))
+		lg.Info("node is not logged in; waiting for an auth key in the UI")
 	}
 
 	// 服务模式启动时，前一个实例可能还占着端口（例如刚从单进程切换过来），重试 30 秒。
@@ -204,7 +204,7 @@ func Run(ctx context.Context, o Options) error {
 		if err == nil || time.Now().After(deadline) || ctx.Err() != nil {
 			break
 		}
-		lg.Warn(i18n.T("本机管理界面端口被占用，稍后重试"), "addr", bind, "err", err)
+		lg.Warn("local admin UI port is in use, retrying shortly", "addr", bind, "err", err)
 		select {
 		case <-ctx.Done():
 		case <-time.After(2 * time.Second):
@@ -215,14 +215,14 @@ func Run(ctx context.Context, o Options) error {
 		_ = node.Stop()
 		return i18n.Errorf("监听 %s: %w", bind, err)
 	}
-	lg.Info(i18n.T("本机管理界面已监听"), "url", "http://"+cfg.Listen+"/", "lan", cfg.Access.LAN)
+	lg.Info("local admin UI listening", "url", "http://"+cfg.Listen+"/", "lan", cfg.Access.LAN)
 	con.startLocal(ln, bind)
 	<-ctx.Done()
 	con.wait()
 	bridges.StopAll()
 	if stopErr := node.Stop(); stopErr != nil {
-		lg.Warn(i18n.T("停止节点"), "err", stopErr)
+		lg.Warn("stopping node", "err", stopErr)
 	}
-	lg.Info(i18n.T("rsagent 退出"))
+	lg.Info("rsagent exited")
 	return nil
 }

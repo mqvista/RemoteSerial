@@ -14,7 +14,7 @@ import (
 	"net/url"
 	"os"
 	"rsagent/internal/config"
-	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"strings"
 	"sync"
 	"time"
@@ -239,9 +239,9 @@ func (s *Server) redeemFromQuery(w http.ResponseWriter, r *http.Request) bool {
 	next.RawQuery = q.Encode()
 	if id, ok := s.sess.redeem(tok); ok {
 		setSessionCookie(w, id)
-		s.deps.Log.Info(i18n.T("已用一次性令牌登录管理界面"), "remote", r.RemoteAddr)
+		s.deps.Log.Info("logged in to the admin UI with a one-time token", "remote", r.RemoteAddr)
 	} else {
-		s.deps.Log.Warn(i18n.T("一次性令牌无效或已过期"), "remote", r.RemoteAddr)
+		s.deps.Log.Warn("one-time token is invalid or expired", "remote", r.RemoteAddr)
 	}
 	http.Redirect(w, r, next.RequestURI(), http.StatusSeeOther)
 	return true
@@ -263,7 +263,9 @@ func (s *Server) lanGate(w http.ResponseWriter, r *http.Request) bool {
 	if s.sessionOK(r) {
 		return true
 	}
-	writeJSON(w, http.StatusUnauthorized, map[string]any{"error": i18n.T("请先登录"), "login": true})
+	body := bodyOf(msg.SessionRequired())
+	body.Login = true
+	writeJSON(w, http.StatusUnauthorized, body)
 	return false
 }
 
@@ -293,28 +295,28 @@ func (s *Server) handleSessionLogin(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, i18n.T("请求体格式错误"))
+		writeErr(w, http.StatusBadRequest, msg.RequestInvalid())
 		return
 	}
 	hash := s.deps.Config.Snapshot().Access.PasswordHash
 	if hash == "" {
-		writeError(w, http.StatusForbidden, i18n.T("尚未设置局域网密码，请从 LuCI 的“打开管理界面”进入"))
+		writeErr(w, http.StatusForbidden, msg.SessionNoPassword())
 		return
 	}
 	ip := remoteIP(r).String()
 	if !s.sess.allowAttempt(ip) {
-		writeError(w, http.StatusTooManyRequests, i18n.T("密码错误次数过多，请一分钟后再试"))
+		writeErr(w, http.StatusTooManyRequests, msg.SessionTooManyAttempts())
 		return
 	}
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.Password)) != nil {
 		s.sess.fail(ip)
 		time.Sleep(time.Second)
-		s.deps.Log.Warn(i18n.T("局域网登录密码错误"), "remote", r.RemoteAddr)
-		writeError(w, http.StatusUnauthorized, i18n.T("密码错误"))
+		s.deps.Log.Warn("wrong LAN login password", "remote", r.RemoteAddr)
+		writeErr(w, http.StatusUnauthorized, msg.SessionWrongPassword())
 		return
 	}
 	setSessionCookie(w, s.sess.create())
-	s.deps.Log.Info(i18n.T("已用密码登录管理界面"), "remote", r.RemoteAddr)
+	s.deps.Log.Info("logged in to the admin UI with the password", "remote", r.RemoteAddr)
 	writeJSON(w, http.StatusOK, map[string]bool{"authenticated": true})
 }
 
@@ -330,7 +332,7 @@ func (s *Server) handleSessionLogout(w http.ResponseWriter, r *http.Request) {
 // POST /api/session/token：只接受本机来源（rpcd 插件经 rsagent ctl 调用）。
 func (s *Server) handleSessionToken(w http.ResponseWriter, r *http.Request) {
 	if SourceOf(r) != SourceLocal {
-		writeError(w, http.StatusForbidden, i18n.T("仅限本机"))
+		writeErr(w, http.StatusForbidden, msg.RequestLocalOnly())
 		return
 	}
 	cfg := s.deps.Config.Snapshot()
@@ -349,22 +351,22 @@ func (s *Server) handleSessionPassword(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, i18n.T("请求体格式错误"))
+		writeErr(w, http.StatusBadRequest, msg.RequestInvalid())
 		return
 	}
 	hash := ""
 	if req.Password != "" {
 		if len(req.Password) < minPassword {
-			writeError(w, http.StatusBadRequest, i18n.Sprintf("密码至少 %d 个字符", minPassword))
+			writeErr(w, http.StatusBadRequest, msg.SessionPasswordShort(minPassword))
 			return
 		}
 		if len(req.Password) > 72 {
-			writeError(w, http.StatusBadRequest, i18n.T("密码不能超过 72 个字节"))
+			writeErr(w, http.StatusBadRequest, msg.SessionPasswordLong())
 			return
 		}
 		b, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+			writeErr(w, http.StatusInternalServerError, err)
 			return
 		}
 		hash = string(b)
@@ -373,7 +375,7 @@ func (s *Server) handleSessionPassword(w http.ResponseWriter, r *http.Request) {
 		cfg.Access.PasswordHash = hash
 		return nil
 	}); err != nil {
-		writeError(w, http.StatusInternalServerError, i18n.Sprintf("保存配置失败: %v", err))
+		writeErr(w, http.StatusInternalServerError, msg.ConfigSaveFailed().With(err))
 		return
 	}
 	s.sess.dropAll()
@@ -381,6 +383,6 @@ func (s *Server) handleSessionPassword(w http.ResponseWriter, r *http.Request) {
 	if SourceOf(r) == SourceLAN && hash != "" {
 		setSessionCookie(w, s.sess.create())
 	}
-	s.deps.Log.Info(i18n.T("已更新局域网密码"), "set", hash != "", "by", requesterLabel(r))
+	s.deps.Log.Info("updated the LAN password", "set", hash != "", "by", requesterLabel(r))
 	writeJSON(w, http.StatusOK, map[string]bool{"passwordSet": hash != ""})
 }

@@ -17,7 +17,18 @@
     "noFingerprint": "直連位址缺少完整的憑證指紋",
     "unknown": "無法識別的位址"
   },
+  "app": {
+    "cannotQuit": "無法從遠端結束此執行個體",
+    "noWindow": "此執行個體沒有視窗"
+  },
+  "capture": {
+    "badName": "檔案名稱無效",
+    "deleteFailed": "無法刪除檔案",
+    "notFound": "檔案已不存在"
+  },
   "channel": {
+    "badBind": "監聽位址必須是 IP 位址：{value}",
+    "badDerpMap": "DERP map 必須是 https 位址：{value}",
     "error": "錯誤",
     "off": "未開啟",
     "online": "線上",
@@ -25,7 +36,21 @@
     "unknown": "未知的通道"
   },
   "config": {
-    "saveFailed": "無法儲存設定"
+    "badListen": "監聽位址無效",
+    "badPort": "連接埠必須介於 1 到 65535：{port}",
+    "badValue": "{field} 無效：{value}",
+    "hostnameRequired": "請輸入節點名稱",
+    "invalid": "設定檔無效",
+    "listenFailed": "無法監聽連接埠 {port}",
+    "parseFailed": "無法讀取設定檔 {file}",
+    "portReserved": "連接埠 {port} 通常由 {user} 使用",
+    "portUsed": "連接埠 {port} 已由 {name} 使用",
+    "saveFailed": "無法儲存設定",
+    "tooNew": "設定檔版本為 {version}，此程式最高支援 {supported}"
+  },
+  "deploy": {
+    "needsSession": "此操作需要使用者工作階段，請在該電腦執行「rsagent deploy {action}」",
+    "needsWindow": "此操作需要管理員授權，請在該 Mac 的 RemoteSerial Agent 視窗中操作"
   },
   "link": {
     "BAD_REQUEST": "遠端無法辨識此請求",
@@ -38,6 +63,16 @@
     "TOKEN_INVALID": "權杖無效或已撤銷",
     "TOKEN_REQUIRED": "遠端要求提供權杖",
     "UNSUPPORTED": "遠端不支援此功能，請更新遠端程式"
+  },
+  "network": {
+    "badAddress": "請以「主機:連接埠」輸入位址"
+  },
+  "proxy": {
+    "addressRequired": "請輸入代理伺服器位址",
+    "badAddress": "代理伺服器位址無效",
+    "badPort": "代理伺服器連接埠無效：{value}",
+    "badScheme": "代理伺服器位址必須以 http://、https:// 或 socks5:// 開頭：{value}",
+    "noHost": "代理伺服器位址缺少主機：{value}"
   },
   "remote": {
     "badForward": "此裝置無法使用本機連接埠",
@@ -55,6 +90,47 @@
     "unsupported": "遠端不支援從其他電腦連入，請更新遠端程式"
   },
   "request": {
-    "invalid": "請求格式錯誤"
+    "busy": "另一項操作正在進行",
+    "crossSite": "已拒絕其他網站發出的請求",
+    "denied": "此帳號不在允許清單中",
+    "invalid": "請求格式錯誤",
+    "localOnly": "僅限在本機操作",
+    "unknownAction": "未知的操作",
+    "unknownIdentity": "無法確認此連線的 Tailscale 身分"
+  },
+  "serial": {
+    "badIdleTimeout": "{name}：閒置逾時不能為負數",
+    "badValue": "{name}：{field} 無效：{value}",
+    "duplicateId": "序列埠編號重複：{id}",
+    "idRequired": "第 {index} 個序列埠缺少編號",
+    "listFailed": "無法列出序列埠",
+    "noPort": "{name}：請選擇序列埠或 USB 裝置",
+    "notFound": "清單中已沒有此序列埠",
+    "portConflict": "{name} 與 {other} 使用相同的連接埠 {port}",
+    "unavailable": "序列埠共用無法使用"
+  },
+  "session": {
+    "noPassword": "尚未設定區域網路密碼",
+    "passwordLong": "密碼不能超過 72 個位元組",
+    "passwordShort": "密碼至少需要 {count} 個字元",
+    "required": "請先登入",
+    "tooManyAttempts": "密碼錯誤次數過多，請一分鐘後再試",
+    "wrongPassword": "密碼錯誤"
+  },
+  "tailscale": {
+    "badBackend": "未知的 Tailscale 來源：{value}",
+    "badRoute": "子網路無效：{value}",
+    "badTag": "標籤的格式應為 tag:name：{tag}",
+    "keyRequired": "請輸入驗證金鑰",
+    "notReady": "Tailscale 尚未就緒"
+  },
+  "update": {
+    "badUrl": "更新位址必須是 http 或 https 位址：{value}",
+    "downloading": "正在下載",
+    "inProgress": "更新正在進行",
+    "notDownloaded": "請先下載更新",
+    "notPackage": "只有以套件安裝的 OpenWrt 可以一鍵更新",
+    "restartFailed": "程式已取代，但無法重新啟動服務",
+    "unsupported": "此執行個體無法自行更新"
   }
 }

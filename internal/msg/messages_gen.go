@@ -72,6 +72,41 @@ func AddressUnknown() Msg {
 	return Msg{Code: "address.unknown"}
 }
 
+// AppCannotQuit: This instance cannot be quit remotely
+func AppCannotQuit() Msg {
+	return Msg{Code: "app.cannotQuit"}
+}
+
+// AppNoWindow: This instance has no window
+func AppNoWindow() Msg {
+	return Msg{Code: "app.noWindow"}
+}
+
+// CaptureBadName: Invalid file name
+func CaptureBadName() Msg {
+	return Msg{Code: "capture.badName"}
+}
+
+// CaptureDeleteFailed: Cannot delete the file
+func CaptureDeleteFailed() Msg {
+	return Msg{Code: "capture.deleteFailed"}
+}
+
+// CaptureNotFound: The file no longer exists
+func CaptureNotFound() Msg {
+	return Msg{Code: "capture.notFound"}
+}
+
+// ChannelBadBind: The address to listen on must be an IP address: {value}
+func ChannelBadBind(value any) Msg {
+	return Msg{Code: "channel.badBind", Args: map[string]any{"value": value}}
+}
+
+// ChannelBadDerpMap: The DERP map must be an https address: {value}
+func ChannelBadDerpMap(value any) Msg {
+	return Msg{Code: "channel.badDerpMap", Args: map[string]any{"value": value}}
+}
+
 // ChannelError: Error
 func ChannelError() Msg {
 	return Msg{Code: "channel.error"}
@@ -97,9 +132,69 @@ func ChannelUnknown() Msg {
 	return Msg{Code: "channel.unknown"}
 }
 
+// ConfigBadListen: Invalid listen address
+func ConfigBadListen() Msg {
+	return Msg{Code: "config.badListen"}
+}
+
+// ConfigBadPort: A port must be between 1 and 65535: {port}
+func ConfigBadPort(port any) Msg {
+	return Msg{Code: "config.badPort", Args: map[string]any{"port": port}}
+}
+
+// ConfigBadValue: Invalid {field}: {value}
+func ConfigBadValue(field, value any) Msg {
+	return Msg{Code: "config.badValue", Args: map[string]any{"field": field, "value": value}}
+}
+
+// ConfigHostnameRequired: Enter a node name
+func ConfigHostnameRequired() Msg {
+	return Msg{Code: "config.hostnameRequired"}
+}
+
+// ConfigInvalid: The settings file is not valid
+func ConfigInvalid() Msg {
+	return Msg{Code: "config.invalid"}
+}
+
+// ConfigListenFailed: Cannot listen on port {port}
+func ConfigListenFailed(port any) Msg {
+	return Msg{Code: "config.listenFailed", Args: map[string]any{"port": port}}
+}
+
+// ConfigParseFailed: Cannot read the settings file {file}
+func ConfigParseFailed(file any) Msg {
+	return Msg{Code: "config.parseFailed", Args: map[string]any{"file": file}}
+}
+
+// ConfigPortReserved: Port {port} is normally used by {user}
+func ConfigPortReserved(port, user any) Msg {
+	return Msg{Code: "config.portReserved", Args: map[string]any{"port": port, "user": user}}
+}
+
+// ConfigPortUsed: Port {port} is already used by {name}
+func ConfigPortUsed(port, name any) Msg {
+	return Msg{Code: "config.portUsed", Args: map[string]any{"port": port, "name": name}}
+}
+
 // ConfigSaveFailed: Failed to save the settings
 func ConfigSaveFailed() Msg {
 	return Msg{Code: "config.saveFailed"}
+}
+
+// ConfigTooNew: The settings file is version {version}; this program supports up to {supported}
+func ConfigTooNew(version, supported any) Msg {
+	return Msg{Code: "config.tooNew", Args: map[string]any{"version": version, "supported": supported}}
+}
+
+// DeployNeedsSession: This needs a signed-in user; run “rsagent deploy {action}” on that computer
+func DeployNeedsSession(action any) Msg {
+	return Msg{Code: "deploy.needsSession", Args: map[string]any{"action": action}}
+}
+
+// DeployNeedsWindow: This needs administrator rights; use the RemoteSerial Agent window on that Mac
+func DeployNeedsWindow() Msg {
+	return Msg{Code: "deploy.needsWindow"}
 }
 
 // LinkBadRequest: The remote device did not understand the request
@@ -150,6 +245,36 @@ func LinkTokenRequired() Msg {
 // LinkUnsupported: The remote device does not support this; update it
 func LinkUnsupported() Msg {
 	return Msg{Code: "link.UNSUPPORTED"}
+}
+
+// NetworkBadAddress: Enter an address as host:port
+func NetworkBadAddress() Msg {
+	return Msg{Code: "network.badAddress"}
+}
+
+// ProxyAddressRequired: Enter a proxy address
+func ProxyAddressRequired() Msg {
+	return Msg{Code: "proxy.addressRequired"}
+}
+
+// ProxyBadAddress: Invalid proxy address
+func ProxyBadAddress() Msg {
+	return Msg{Code: "proxy.badAddress"}
+}
+
+// ProxyBadPort: Invalid proxy port: {value}
+func ProxyBadPort(value any) Msg {
+	return Msg{Code: "proxy.badPort", Args: map[string]any{"value": value}}
+}
+
+// ProxyBadScheme: A proxy address must start with http://, https:// or socks5://: {value}
+func ProxyBadScheme(value any) Msg {
+	return Msg{Code: "proxy.badScheme", Args: map[string]any{"value": value}}
+}
+
+// ProxyNoHost: The proxy address has no host: {value}
+func ProxyNoHost(value any) Msg {
+	return Msg{Code: "proxy.noHost", Args: map[string]any{"value": value}}
 }
 
 // RemoteBadForward: This device cannot be opened on a local port
@@ -217,7 +342,172 @@ func RemoteUnsupported() Msg {
 	return Msg{Code: "remote.unsupported"}
 }
 
+// RequestBusy: Another operation is in progress
+func RequestBusy() Msg {
+	return Msg{Code: "request.busy"}
+}
+
+// RequestCrossSite: A request from another website was refused
+func RequestCrossSite() Msg {
+	return Msg{Code: "request.crossSite"}
+}
+
+// RequestDenied: This account is not on the allowlist
+func RequestDenied() Msg {
+	return Msg{Code: "request.denied"}
+}
+
 // RequestInvalid: The request is not valid
 func RequestInvalid() Msg {
 	return Msg{Code: "request.invalid"}
+}
+
+// RequestLocalOnly: Only available on the computer itself
+func RequestLocalOnly() Msg {
+	return Msg{Code: "request.localOnly"}
+}
+
+// RequestUnknownAction: Unknown action
+func RequestUnknownAction() Msg {
+	return Msg{Code: "request.unknownAction"}
+}
+
+// RequestUnknownIdentity: The Tailscale identity of this connection cannot be verified
+func RequestUnknownIdentity() Msg {
+	return Msg{Code: "request.unknownIdentity"}
+}
+
+// SerialBadIdleTimeout: {name}: the idle timeout must not be negative
+func SerialBadIdleTimeout(name any) Msg {
+	return Msg{Code: "serial.badIdleTimeout", Args: map[string]any{"name": name}}
+}
+
+// SerialBadValue: {name}: invalid {field}: {value}
+func SerialBadValue(name, field, value any) Msg {
+	return Msg{Code: "serial.badValue", Args: map[string]any{"name": name, "field": field, "value": value}}
+}
+
+// SerialDuplicateId: Duplicate serial port ID: {id}
+func SerialDuplicateId(id any) Msg {
+	return Msg{Code: "serial.duplicateId", Args: map[string]any{"id": id}}
+}
+
+// SerialIdRequired: Serial port {index} has no ID
+func SerialIdRequired(index any) Msg {
+	return Msg{Code: "serial.idRequired", Args: map[string]any{"index": index}}
+}
+
+// SerialListFailed: Cannot list the serial ports
+func SerialListFailed() Msg {
+	return Msg{Code: "serial.listFailed"}
+}
+
+// SerialNoPort: {name}: choose a serial port or a USB device
+func SerialNoPort(name any) Msg {
+	return Msg{Code: "serial.noPort", Args: map[string]any{"name": name}}
+}
+
+// SerialNotFound: This serial port is no longer in the list
+func SerialNotFound() Msg {
+	return Msg{Code: "serial.notFound"}
+}
+
+// SerialPortConflict: {name} and {other} use the same port {port}
+func SerialPortConflict(name, other, port any) Msg {
+	return Msg{Code: "serial.portConflict", Args: map[string]any{"name": name, "other": other, "port": port}}
+}
+
+// SerialUnavailable: Serial port sharing is unavailable
+func SerialUnavailable() Msg {
+	return Msg{Code: "serial.unavailable"}
+}
+
+// SessionNoPassword: No LAN password is set
+func SessionNoPassword() Msg {
+	return Msg{Code: "session.noPassword"}
+}
+
+// SessionPasswordLong: The password must not exceed 72 bytes
+func SessionPasswordLong() Msg {
+	return Msg{Code: "session.passwordLong"}
+}
+
+// SessionPasswordShort: The password needs at least {count} characters
+func SessionPasswordShort(count any) Msg {
+	return Msg{Code: "session.passwordShort", Args: map[string]any{"count": count}}
+}
+
+// SessionRequired: Log in first
+func SessionRequired() Msg {
+	return Msg{Code: "session.required"}
+}
+
+// SessionTooManyAttempts: Too many wrong passwords; try again in a minute
+func SessionTooManyAttempts() Msg {
+	return Msg{Code: "session.tooManyAttempts"}
+}
+
+// SessionWrongPassword: Wrong password
+func SessionWrongPassword() Msg {
+	return Msg{Code: "session.wrongPassword"}
+}
+
+// TailscaleBadBackend: Unknown Tailscale source: {value}
+func TailscaleBadBackend(value any) Msg {
+	return Msg{Code: "tailscale.badBackend", Args: map[string]any{"value": value}}
+}
+
+// TailscaleBadRoute: Invalid subnet: {value}
+func TailscaleBadRoute(value any) Msg {
+	return Msg{Code: "tailscale.badRoute", Args: map[string]any{"value": value}}
+}
+
+// TailscaleBadTag: A tag must look like tag:name: {tag}
+func TailscaleBadTag(tag any) Msg {
+	return Msg{Code: "tailscale.badTag", Args: map[string]any{"tag": tag}}
+}
+
+// TailscaleKeyRequired: Enter an auth key
+func TailscaleKeyRequired() Msg {
+	return Msg{Code: "tailscale.keyRequired"}
+}
+
+// TailscaleNotReady: Tailscale is not ready
+func TailscaleNotReady() Msg {
+	return Msg{Code: "tailscale.notReady"}
+}
+
+// UpdateBadUrl: The update address must be an http or https address: {value}
+func UpdateBadUrl(value any) Msg {
+	return Msg{Code: "update.badUrl", Args: map[string]any{"value": value}}
+}
+
+// UpdateDownloading: The download is still running
+func UpdateDownloading() Msg {
+	return Msg{Code: "update.downloading"}
+}
+
+// UpdateInProgress: An update is already in progress
+func UpdateInProgress() Msg {
+	return Msg{Code: "update.inProgress"}
+}
+
+// UpdateNotDownloaded: Download the update first
+func UpdateNotDownloaded() Msg {
+	return Msg{Code: "update.notDownloaded"}
+}
+
+// UpdateNotPackage: Only package installs on OpenWrt can be updated in one step
+func UpdateNotPackage() Msg {
+	return Msg{Code: "update.notPackage"}
+}
+
+// UpdateRestartFailed: The program was replaced, but the service could not be restarted
+func UpdateRestartFailed() Msg {
+	return Msg{Code: "update.restartFailed"}
+}
+
+// UpdateUnsupported: This instance cannot update itself
+func UpdateUnsupported() Msg {
+	return Msg{Code: "update.unsupported"}
 }

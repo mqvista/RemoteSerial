@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"rsagent/internal/netproxy"
 	"strconv"
 	"time"
@@ -194,11 +195,11 @@ func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
 // handleUIShow 由第二个实例调用，唤起本进程的窗口。只接受本机来源。
 func (s *Server) handleUIShow(w http.ResponseWriter, r *http.Request) {
 	if SourceOf(r) != SourceLocal {
-		writeError(w, http.StatusForbidden, i18n.T("仅限本机"))
+		writeErr(w, http.StatusForbidden, msg.RequestLocalOnly())
 		return
 	}
 	if s.deps.ShowUI == nil {
-		writeError(w, http.StatusNotFound, i18n.T("本进程没有桌面壳"))
+		writeErr(w, http.StatusNotFound, msg.AppNoWindow())
 		return
 	}
 	s.deps.ShowUI()
@@ -209,14 +210,14 @@ func (s *Server) handleUIShow(w http.ResponseWriter, r *http.Request) {
 // 只在配置未指定语言（跟随系统）时切换，且不写入配置；只接受本机来源（rpcd 插件经 rsagent ctl 调用）。
 func (s *Server) handleLanguageFollow(w http.ResponseWriter, r *http.Request) {
 	if SourceOf(r) != SourceLocal {
-		writeError(w, http.StatusForbidden, i18n.T("仅限本机"))
+		writeErr(w, http.StatusForbidden, msg.RequestLocalOnly())
 		return
 	}
 	var req struct {
 		Lang string `json:"lang"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, i18n.T("请求体格式错误"))
+		writeErr(w, http.StatusBadRequest, msg.RequestInvalid())
 		return
 	}
 	followed := false

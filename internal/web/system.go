@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"rsagent/internal/config"
-	"rsagent/internal/i18n"
 	"rsagent/internal/link"
+	"rsagent/internal/msg"
 	"rsagent/internal/systs"
 )
 
@@ -63,19 +63,19 @@ func (s *Server) handleSystemAction(w http.ResponseWriter, r *http.Request) {
 	action := r.PathValue("action")
 	fn, ok := sysActions[action]
 	if !ok {
-		writeError(w, http.StatusNotFound, i18n.T("未知动作"))
+		writeErr(w, http.StatusNotFound, msg.RequestUnknownAction())
 		return
 	}
 	s.sysMu.Lock()
 	if s.sysJob != nil && s.sysJob.snapshot().Running {
 		s.sysMu.Unlock()
-		writeError(w, http.StatusConflict, i18n.T("已有操作在进行中"))
+		writeErr(w, http.StatusConflict, msg.RequestBusy())
 		return
 	}
 	job := &sysJob{Action: action, Running: true, Started: time.Now()}
 	s.sysJob = job
 	s.sysMu.Unlock()
-	s.deps.Log.Info(i18n.T("开始系统 Tailscale 操作"), "action", action, "by", requesterLabel(r))
+	s.deps.Log.Info("starting system Tailscale operation", "action", action, "by", requesterLabel(r))
 
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
@@ -90,9 +90,9 @@ func (s *Server) handleSystemAction(w http.ResponseWriter, r *http.Request) {
 		}
 		job.mu.Unlock()
 		if err != nil {
-			s.deps.Log.Error(i18n.T("系统 Tailscale 操作失败"), "action", action, "err", err)
+			s.deps.Log.Error("system Tailscale operation failed", "action", action, "err", err)
 		} else {
-			s.deps.Log.Info(i18n.T("系统 Tailscale 操作完成"), "action", action)
+			s.deps.Log.Info("system Tailscale operation finished", "action", action)
 		}
 		if s.deps.Node != nil {
 			s.deps.Node.RefreshSystem()
@@ -120,43 +120,43 @@ func (s *Server) handleTailscaleLoginInteractive(w http.ResponseWriter, r *http.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 15*time.Second)
 	defer cancel()
 	if err := s.deps.Node.LoginInteractive(ctx); err != nil {
-		writeError(w, http.StatusConflict, err.Error())
+		writeErr(w, http.StatusConflict, err)
 		return
 	}
-	s.deps.Log.Info(i18n.T("已发起浏览器登录"), "by", requesterLabel(r))
+	s.deps.Log.Info("started browser login", "by", requesterLabel(r))
 	writeJSON(w, http.StatusAccepted, s.deps.Node.Snapshot())
 }
 
 // PUT /api/tailscale/backend {"backend":"system"|"embedded"}：切换网络后端并保存。
 func (s *Server) handleTailscaleBackend(w http.ResponseWriter, r *http.Request) {
 	if channelOf(r) == link.ChannelTailscale {
-		writeError(w, http.StatusForbidden, i18n.T("从 tailnet 侧切换网络后端会切断你自己的连接，请在远端本机操作"))
+		writeErr(w, http.StatusForbidden, msg.AccessCutsSelf())
 		return
 	}
 	var req struct {
 		Backend string `json:"backend"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, i18n.T("请求体格式错误"))
+		writeErr(w, http.StatusBadRequest, msg.RequestInvalid())
 		return
 	}
 	req.Backend = strings.TrimSpace(req.Backend)
 	if req.Backend != config.BackendSystem && req.Backend != config.BackendEmbedded {
-		writeError(w, http.StatusBadRequest, i18n.Sprintf("未知的网络后端 %q", req.Backend))
+		writeErr(w, http.StatusBadRequest, msg.TailscaleBadBackend(req.Backend))
 		return
 	}
 	if err := s.deps.Node.SetBackend(context.WithoutCancel(r.Context()), req.Backend); err != nil {
-		writeError(w, http.StatusConflict, err.Error())
+		writeErr(w, http.StatusConflict, err)
 		return
 	}
 	if _, err := s.deps.Config.Modify(s.deps.Paths.ConfigFile, func(cfg *config.Config) error {
 		cfg.Tailscale.Backend = req.Backend
 		return nil
 	}); err != nil {
-		writeError(w, http.StatusInternalServerError, i18n.Sprintf("保存配置失败: %v", err))
+		writeErr(w, http.StatusInternalServerError, msg.ConfigSaveFailed().With(err))
 		return
 	}
-	s.deps.Log.Info(i18n.T("已切换网络后端"), "backend", req.Backend, "by", requesterLabel(r))
+	s.deps.Log.Info("switched network backend", "backend", req.Backend, "by", requesterLabel(r))
 	s.hub.Notify()
 	writeJSON(w, http.StatusOK, s.deps.Node.Snapshot())
 }

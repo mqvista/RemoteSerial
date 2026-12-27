@@ -53,7 +53,7 @@ func (b *Bridge) StartCapture(dir string) (string, error) {
 	b.mu.Lock()
 	b.cap = c
 	b.mu.Unlock()
-	b.log.Info(i18n.T("开始录制串口流量"), "base", base)
+	b.log.Info("started recording serial traffic", "base", base)
 	b.notify()
 	return base, nil
 }
@@ -71,7 +71,7 @@ func (b *Bridge) StopCapture() error {
 	_ = c.rx.Close()
 	_ = c.tx.Close()
 	c.mu.Unlock()
-	b.log.Info(i18n.T("停止录制串口流量"), "base", c.base, "rxBytes", c.rxBytes, "txBytes", c.txBytes)
+	b.log.Info("stopped recording serial traffic", "base", c.base, "rxBytes", c.rxBytes, "txBytes", c.txBytes)
 	b.notify()
 	return nil
 }

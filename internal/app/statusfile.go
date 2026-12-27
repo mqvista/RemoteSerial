@@ -156,7 +156,7 @@ func statusFileLoop(ctx context.Context, cfg *config.Config, node *tsnode.Node, 
 		if path != "" {
 			err := writeStatusFile(path, buildScreenStatus(snapCfg, node.Snapshot(), bridges.Status(), time.Now()))
 			if msg := fmt.Sprint(err); err != nil && msg != lastErr {
-				log(i18n.T("写入状态文件失败"), "file", path, "err", err)
+				log("failed to write the status file", "file", path, "err", err)
 				lastErr = msg
 			} else if err == nil {
 				lastErr = ""

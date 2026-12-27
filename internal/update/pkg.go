@@ -293,7 +293,7 @@ func (u *Updater) ApplyPackages() error {
 	u.errTxt = nil
 	u.mu.Unlock()
 	u.emit()
-	u.log.Info(i18n.T("开始用套件管理器安装更新"), "version", p.Version, "manager", mgr)
+	u.log.Info("installing the update with the package manager", "version", p.Version, "manager", mgr)
 	go u.watchApply(p.Version)
 	return nil
 }
@@ -315,7 +315,7 @@ func (u *Updater) watchApply(version string) {
 		u.mu.Unlock()
 		u.emit()
 		if code != 0 {
-			u.log.Warn(i18n.T("套件安装失败"), "version", version, "exit", code, "log", tail)
+			u.log.Warn("package installation failed", "version", version, "exit", code, "log", tail)
 		}
 		return
 	}
@@ -362,7 +362,7 @@ func (u *Updater) checkPackageApplied(dataDir string) {
 	if p.Version == u.st.Current {
 		RemovePending(dataDir)
 		u.st.Downloaded = nil
-		u.log.Info(i18n.T("套件更新已完成"), "version", p.Version)
+		u.log.Info("package update completed", "version", p.Version)
 		go u.restoreDrivers(u.st.PackageManager)
 		return
 	}
@@ -421,9 +421,9 @@ func (u *Updater) restoreDrivers(mgr string) {
 			cmd = exec.Command("opkg", "install", d)
 		}
 		if out, err := cmd.CombinedOutput(); err != nil {
-			u.log.Warn(i18n.T("装回 USB 串口驱动失败"), "driver", d, "err", err, "out", strings.TrimSpace(string(out)))
+			u.log.Warn("failed to reinstall a USB serial driver", "driver", d, "err", err, "out", strings.TrimSpace(string(out)))
 		} else {
-			u.log.Info(i18n.T("已装回升级时被移除的 USB 串口驱动"), "driver", d)
+			u.log.Info("reinstalled a USB serial driver removed during the upgrade", "driver", d)
 		}
 	}
 }

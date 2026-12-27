@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"rsagent/internal/config"
-	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"rsagent/internal/netproxy"
 	"rsagent/internal/platform"
 )
@@ -62,7 +62,7 @@ func (s *Server) handleProxyPut(w http.ResponseWriter, r *http.Request) {
 		Tailscale bool   `json:"tailscale"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, i18n.Sprintf("请求体格式错误: %v", err))
+		writeErr(w, http.StatusBadRequest, msg.RequestInvalid().With(err))
 		return
 	}
 	var old, nextProxy config.Proxy
@@ -71,22 +71,22 @@ func (s *Server) handleProxyPut(w http.ResponseWriter, r *http.Request) {
 		nextProxy = config.Proxy{URL: netproxy.Restore(strings.TrimSpace(req.URL), old.URL), Update: req.Update, Tailscale: req.Tailscale}
 		cfg.Proxy = nextProxy
 		if err := cfg.Validate(); err != nil {
-			return httpError{http.StatusBadRequest, err.Error()}
+			return httpError{http.StatusBadRequest, err}
 		}
 		return nil
 	})
 	if err != nil {
 		if he, ok := err.(httpError); ok {
-			writeError(w, he.code, he.msg)
+			writeErr(w, he.code, he.err)
 			return
 		}
-		writeError(w, http.StatusInternalServerError, i18n.Sprintf("保存配置失败: %v", err))
+		writeErr(w, http.StatusInternalServerError, msg.ConfigSaveFailed().With(err))
 		return
 	}
 	if s.deps.Proxy != nil {
 		s.deps.Proxy.Apply(old, nextProxy)
 	}
-	s.deps.Log.Info(i18n.T("代理设置已更新"), "proxy", netproxy.Redact(nextProxy.URL), "update", nextProxy.Update, "tailscale", nextProxy.Tailscale, "by", requesterLabel(r))
+	s.deps.Log.Info("proxy settings updated", "proxy", netproxy.Redact(nextProxy.URL), "update", nextProxy.Update, "tailscale", nextProxy.Tailscale, "by", requesterLabel(r))
 	s.hub.Notify()
 	writeJSON(w, http.StatusOK, s.proxyInfo())
 }

@@ -154,7 +154,7 @@ func (s *Shell) showWindow(url string) {
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
-				s.o.Log.Error(i18n.T("创建 WebView2 窗口时崩溃"), "err", fmt.Sprint(r))
+				s.o.Log.Error("WebView2 window creation crashed", "err", fmt.Sprint(r))
 				wv = nil
 			}
 		}()
@@ -174,7 +174,7 @@ func (s *Shell) showWindow(url string) {
 		s.mu.Lock()
 		s.noWebView2 = true
 		s.mu.Unlock()
-		s.o.Log.Error(i18n.T("无法创建 WebView2 窗口，可能缺少 WebView2 运行时，改用系统浏览器"))
+		s.o.Log.Error("cannot create the WebView2 window, the WebView2 runtime may be missing; using the system browser instead")
 		messageBox("rsagent", i18n.T("未找到 WebView2 运行时，将改用系统浏览器打开管理界面。\n可从微软官网安装 Evergreen 运行时后重启 rsagent。"))
 		openBrowser(url)
 		return

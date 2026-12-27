@@ -17,7 +17,18 @@
     "noFingerprint": "The direct address has no complete certificate fingerprint",
     "unknown": "Unrecognized address"
   },
+  "app": {
+    "cannotQuit": "This instance cannot be quit remotely",
+    "noWindow": "This instance has no window"
+  },
+  "capture": {
+    "badName": "Invalid file name",
+    "deleteFailed": "Cannot delete the file",
+    "notFound": "The file no longer exists"
+  },
   "channel": {
+    "badBind": "The address to listen on must be an IP address: {value}",
+    "badDerpMap": "The DERP map must be an https address: {value}",
     "error": "Error",
     "off": "Off",
     "online": "Online",
@@ -25,7 +36,21 @@
     "unknown": "Unknown channel"
   },
   "config": {
-    "saveFailed": "Failed to save the settings"
+    "badListen": "Invalid listen address",
+    "badPort": "A port must be between 1 and 65535: {port}",
+    "badValue": "Invalid {field}: {value}",
+    "hostnameRequired": "Enter a node name",
+    "invalid": "The settings file is not valid",
+    "listenFailed": "Cannot listen on port {port}",
+    "parseFailed": "Cannot read the settings file {file}",
+    "portReserved": "Port {port} is normally used by {user}",
+    "portUsed": "Port {port} is already used by {name}",
+    "saveFailed": "Failed to save the settings",
+    "tooNew": "The settings file is version {version}; this program supports up to {supported}"
+  },
+  "deploy": {
+    "needsSession": "This needs a signed-in user; run “rsagent deploy {action}” on that computer",
+    "needsWindow": "This needs administrator rights; use the RemoteSerial Agent window on that Mac"
   },
   "link": {
     "BAD_REQUEST": "The remote device did not understand the request",
@@ -38,6 +63,16 @@
     "TOKEN_INVALID": "The token is invalid or has been revoked",
     "TOKEN_REQUIRED": "The remote device requires a token",
     "UNSUPPORTED": "The remote device does not support this; update it"
+  },
+  "network": {
+    "badAddress": "Enter an address as host:port"
+  },
+  "proxy": {
+    "addressRequired": "Enter a proxy address",
+    "badAddress": "Invalid proxy address",
+    "badPort": "Invalid proxy port: {value}",
+    "badScheme": "A proxy address must start with http://, https:// or socks5://: {value}",
+    "noHost": "The proxy address has no host: {value}"
   },
   "remote": {
     "badForward": "This device cannot be opened on a local port",
@@ -55,6 +90,47 @@
     "unsupported": "The remote device does not support remote connections; update it"
   },
   "request": {
-    "invalid": "The request is not valid"
+    "busy": "Another operation is in progress",
+    "crossSite": "A request from another website was refused",
+    "denied": "This account is not on the allowlist",
+    "invalid": "The request is not valid",
+    "localOnly": "Only available on the computer itself",
+    "unknownAction": "Unknown action",
+    "unknownIdentity": "The Tailscale identity of this connection cannot be verified"
+  },
+  "serial": {
+    "badIdleTimeout": "{name}: the idle timeout must not be negative",
+    "badValue": "{name}: invalid {field}: {value}",
+    "duplicateId": "Duplicate serial port ID: {id}",
+    "idRequired": "Serial port {index} has no ID",
+    "listFailed": "Cannot list the serial ports",
+    "noPort": "{name}: choose a serial port or a USB device",
+    "notFound": "This serial port is no longer in the list",
+    "portConflict": "{name} and {other} use the same port {port}",
+    "unavailable": "Serial port sharing is unavailable"
+  },
+  "session": {
+    "noPassword": "No LAN password is set",
+    "passwordLong": "The password must not exceed 72 bytes",
+    "passwordShort": "The password needs at least {count} characters",
+    "required": "Log in first",
+    "tooManyAttempts": "Too many wrong passwords; try again in a minute",
+    "wrongPassword": "Wrong password"
+  },
+  "tailscale": {
+    "badBackend": "Unknown Tailscale source: {value}",
+    "badRoute": "Invalid subnet: {value}",
+    "badTag": "A tag must look like tag:name: {tag}",
+    "keyRequired": "Enter an auth key",
+    "notReady": "Tailscale is not ready"
+  },
+  "update": {
+    "badUrl": "The update address must be an http or https address: {value}",
+    "downloading": "The download is still running",
+    "inProgress": "An update is already in progress",
+    "notDownloaded": "Download the update first",
+    "notPackage": "Only package installs on OpenWrt can be updated in one step",
+    "restartFailed": "The program was replaced, but the service could not be restarted",
+    "unsupported": "This instance cannot update itself"
   }
 }

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"runtime"
 	"time"
 
@@ -47,20 +48,20 @@ func (s *Server) handleDeployStatus(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) handleDeployAction(w http.ResponseWriter, r *http.Request) {
 	action := r.PathValue("action")
 	if !deploy.ValidAction(action) {
-		writeError(w, http.StatusNotFound, i18n.T("未知动作"))
+		writeErr(w, http.StatusNotFound, msg.RequestUnknownAction())
 		return
 	}
 	opts := s.deployOptions()
 	by := requesterLabel(r)
 	if action == deploy.ActionUpdateApply {
-		writeError(w, http.StatusBadRequest, i18n.T("请使用更新接口 /api/update/apply"))
+		writeErr(w, http.StatusBadRequest, msg.RequestUnknownAction())
 		return
 	}
 
 	// macOS 的服务是后台守护进程，弹不出管理员授权框；需要提权的动作由本机窗口
 	// （菜单栏程序，在用户的图形会话里）直接执行，见 shell_darwin.go。
 	if s.deps.Mode == "service" && runtime.GOOS == "darwin" && deploy.NeedsElevation(opts, action) {
-		writeError(w, http.StatusConflict, i18n.T("服务模式下此动作需要管理员授权，请在这台 Mac 的 RemoteSerial Agent 窗口中操作"))
+		writeErr(w, http.StatusConflict, msg.DeployNeedsWindow())
 		return
 	}
 
@@ -68,13 +69,13 @@ func (s *Server) handleDeployAction(w http.ResponseWriter, r *http.Request) {
 		switch action {
 		case deploy.ActionTaskInstall, deploy.ActionTaskRemove, deploy.ActionWebView2Install:
 			// 服务跑在 SYSTEM 账户与会话 0，计划任务会注册到错误的用户，安装器界面也看不见。
-			writeError(w, http.StatusConflict, i18n.Sprintf("服务模式下此动作需要用户会话，请在远端本机命令行执行: rsagent deploy %s", action))
+			writeErr(w, http.StatusConflict, msg.DeployNeedsSession(action))
 			return
 		case deploy.ActionServiceRemove, deploy.ActionServiceStop, deploy.ActionServiceRestart:
 			// 动作会结束本进程，交给独立子进程执行，先回复界面。
-			s.deps.Log.Info(i18n.T("服务动作交给子进程执行"), "action", action, "by", by)
+			s.deps.Log.Info("service action handed off to a subprocess", "action", action, "by", by)
 			if err := deploy.ExecuteDetached(opts, action); err != nil {
-				writeError(w, http.StatusInternalServerError, err.Error())
+				writeErr(w, http.StatusInternalServerError, err)
 				return
 			}
 			msg := i18n.T("服务将在几秒内停止。")
@@ -93,12 +94,12 @@ func (s *Server) handleDeployAction(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	s.deps.Log.Info(i18n.T("执行部署动作"), "action", action, "by", by)
+	s.deps.Log.Info("running deploy action", "action", action, "by", by)
 	res := deploy.Execute(opts, action)
 	if res.OK {
-		s.deps.Log.Info(i18n.T("部署动作完成"), "action", action)
+		s.deps.Log.Info("deploy action finished", "action", action)
 	} else {
-		s.deps.Log.Warn(i18n.T("部署动作失败"), "action", action, "msg", res.Message)
+		s.deps.Log.Warn("deploy action failed", "action", action, "msg", res.Message)
 	}
 
 	// 服务起来后，本进程的 core 让位给服务；壳继续运行并自动连上服务。

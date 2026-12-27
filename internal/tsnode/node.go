@@ -271,7 +271,7 @@ func (n *Node) start(ctx context.Context, authKey string, tags []string, interac
 		if authKey == "" || (st != StateNeedsLogin && st != StateNeedsMachineAuth && st != StateError) {
 			return i18n.New("节点已在运行")
 		}
-		n.log.Info(i18n.T("节点处于需要登录的状态，先停止再用新 key 登录"), "state", st)
+		n.log.Info("the node needs a login; stopping it before logging in with the new key", "state", st)
 		_ = n.Stop()
 		n.mu.Lock()
 	}
@@ -350,7 +350,7 @@ func (n *Node) failStart(srv *tsnet.Server, err error) {
 	n.setStateLocked(StateError, i18n.ErrText(err))
 	n.mu.Unlock()
 	n.emit()
-	n.log.Error(i18n.T("节点启动失败"), "err", err)
+	n.log.Error("node failed to start", "err", err)
 }
 
 // Stop 停止节点但保留持久化状态，下次 Start 不需要 auth key。
@@ -385,7 +385,7 @@ func (n *Node) Stop() error {
 	}
 	n.mu.Unlock()
 	n.emit()
-	n.log.Info(i18n.T("节点已停止"))
+	n.log.Info("node stopped")
 	return err
 }
 
@@ -400,7 +400,7 @@ func (n *Node) Logout(ctx context.Context) error {
 	if lc != nil {
 		lctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		if err := lc.Logout(lctx); err != nil {
-			n.log.Warn(i18n.T("向控制服务器注销失败，继续本地重置"), "err", err)
+			n.log.Warn("failed to log out from the control server; resetting locally anyway", "err", err)
 		}
 		cancel()
 	}
@@ -414,7 +414,7 @@ func (n *Node) Logout(ctx context.Context) error {
 	n.snap.Tags, n.snap.KeyExpiry = nil, nil
 	n.mu.Unlock()
 	n.emit()
-	n.log.Info(i18n.T("已退出登录并清除节点状态"))
+	n.log.Info("logged out and cleared node state")
 	return nil
 }
 
@@ -528,7 +528,7 @@ func (n *Node) emit() {
 func (n *Node) watch(ctx context.Context, lc *local.Client) {
 	for ctx.Err() == nil {
 		if err := n.watchBus(ctx, lc); err != nil && ctx.Err() == nil {
-			n.log.Debug(i18n.T("订阅 IPN 总线失败，重试"), "err", err)
+			n.log.Debug("failed to subscribe to the IPN bus, retrying", "err", err)
 			select {
 			case <-ctx.Done():
 				return
@@ -542,7 +542,7 @@ func (n *Node) watch(ctx context.Context, lc *local.Client) {
 // 交给 sysLoop 重新检测。
 func (n *Node) watchOnce(ctx context.Context, lc *local.Client) {
 	if err := n.watchBus(ctx, lc); err != nil && ctx.Err() == nil {
-		n.log.Debug(i18n.T("订阅 IPN 总线失败，重试"), "err", err)
+		n.log.Debug("failed to subscribe to the IPN bus, retrying", "err", err)
 	}
 }
 
@@ -562,7 +562,7 @@ func (n *Node) watchBus(ctx context.Context, lc *local.Client) error {
 			n.mu.Lock()
 			n.msg = i18n.Raw(*nt.ErrMessage)
 			n.mu.Unlock()
-			n.log.Warn(i18n.T("tailscale 后端报告错误"), "msg", *nt.ErrMessage)
+			n.log.Warn("the tailscale backend reported an error", "msg", *nt.ErrMessage)
 			n.emit()
 		}
 		if nt.BrowseToURL != nil && *nt.BrowseToURL != "" {
@@ -575,7 +575,7 @@ func (n *Node) watchBus(ctx context.Context, lc *local.Client) error {
 			n.snap.AuthURL = *nt.BrowseToURL
 			n.setStateLocked(StateNeedsLogin, msg)
 			n.mu.Unlock()
-			n.log.Warn(i18n.T("控制服务器要求重新认证"), "authURL", *nt.BrowseToURL)
+			n.log.Warn("control server requires re-authentication", "authURL", *nt.BrowseToURL)
 			n.emit()
 			continue
 		}
@@ -640,7 +640,7 @@ func (n *Node) applyState(ctx context.Context, lc *local.Client, st ipn.State) {
 				err = applyRoutes(ctx, lc, routes)
 			}
 			if err != nil {
-				n.log.Warn(i18n.T("宣告子网路由失败"), "err", err)
+				n.log.Warn("failed to advertise subnet routes", "err", err)
 			}
 		}
 	}
@@ -652,7 +652,7 @@ func (n *Node) applyState(ctx context.Context, lc *local.Client, st ipn.State) {
 		}
 	}
 	if prev != s {
-		n.log.Info(i18n.T("节点状态变化"), "from", prev, "to", s)
+		n.log.Info("node state changed", "from", prev, "to", s)
 	}
 	n.emit()
 }
@@ -691,7 +691,7 @@ func (n *Node) up(ctx context.Context, srv *tsnet.Server, lc *local.Client) {
 	}
 	n.msg = msg
 	n.mu.Unlock()
-	n.log.Warn(i18n.T("节点上线未完成"), "err", err)
+	n.log.Warn("node did not finish coming online", "err", err)
 	n.emit()
 
 	// 再查一次后端真实状态，避免错过通知。
@@ -705,7 +705,7 @@ func (n *Node) refreshSelf(ctx context.Context, lc *local.Client) {
 	defer cancel()
 	st, err := lc.StatusWithoutPeers(sctx)
 	if err != nil {
-		n.log.Warn(i18n.T("读取节点状态失败"), "err", err)
+		n.log.Warn("failed to read node status", "err", err)
 		return
 	}
 	n.mu.Lock()

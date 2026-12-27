@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"net/http"
-	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"time"
 
 	"github.com/coder/websocket"
@@ -58,12 +58,12 @@ type termStatus struct {
 func (s *Server) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if s.deps.Bridges == nil {
-		http.Error(w, i18n.T("桥接模块未初始化"), http.StatusServiceUnavailable)
+		writeErr(w, http.StatusServiceUnavailable, msg.SerialUnavailable())
 		return
 	}
 	b, ok := s.deps.Bridges.Get(id)
 	if !ok {
-		http.Error(w, i18n.T("桥接不存在"), http.StatusNotFound)
+		writeErr(w, http.StatusNotFound, msg.SerialNotFound())
 		return
 	}
 	rw := r.URL.Query().Get("mode") == "rw"
@@ -81,8 +81,8 @@ func (s *Server) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 
-	s.deps.Log.Info(i18n.T("网页终端已连接"), "bridge", id, "rw", rw, "by", who)
-	defer s.deps.Log.Info(i18n.T("网页终端已断开"), "bridge", id, "by", who)
+	s.deps.Log.Info("web terminal connected", "bridge", id, "rw", rw, "by", who)
+	defer s.deps.Log.Info("web terminal disconnected", "bridge", id, "by", who)
 
 	hist, out, unsub := b.Subscribe()
 	defer unsub()
@@ -142,7 +142,7 @@ func (s *Server) handleTerminal(w http.ResponseWriter, r *http.Request) {
 					continue
 				}
 				if err := b.WriteDevice(data); err != nil {
-					s.deps.Log.Debug(i18n.T("终端写入串口失败"), "bridge", id, "err", err)
+					s.deps.Log.Debug("terminal write to the serial port failed", "bridge", id, "err", err)
 				}
 			case websocket.MessageText:
 				var cmd termControl
@@ -163,7 +163,7 @@ func (s *Server) handleTerminal(w http.ResponseWriter, r *http.Request) {
 					s.hub.Notify()
 				case "client":
 					if err := b.WriteClient(cmd.Data); err != nil {
-						s.deps.Log.Debug(i18n.T("终端写入 TCP 客户端失败"), "bridge", id, "err", err)
+						s.deps.Log.Debug("terminal write to the TCP client failed", "bridge", id, "err", err)
 					}
 				}
 			}

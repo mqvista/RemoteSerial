@@ -14,10 +14,11 @@ import (
 type errorBody struct {
 	Error string `json:"error"`
 	msg.Payload
+	Login bool `json:"login,omitempty"` // 需要先登录
 }
 
-// writeErr 返回一个错误。没有对应消息的错误只有原始报错。
-func writeErr(w http.ResponseWriter, status int, err error) {
+// bodyOf 把错误转成接口的错误。没有对应消息的错误只有原始报错。
+func bodyOf(err error) errorBody {
 	p := msg.PayloadOf(err)
 	text := p.Detail
 	if p.Code != "" {
@@ -26,8 +27,19 @@ func writeErr(w http.ResponseWriter, status int, err error) {
 			text += ": " + p.Detail
 		}
 	}
-	writeJSON(w, status, errorBody{Error: text, Payload: p})
+	return errorBody{Error: text, Payload: p}
 }
+
+// httpError 是指定了状态码的错误。
+type httpError struct {
+	code int
+	err  error
+}
+
+func (e httpError) Error() string { return e.err.Error() }
+func (e httpError) Unwrap() error { return e.err }
+
+func writeErr(w http.ResponseWriter, status int, err error) { writeJSON(w, status, bodyOf(err)) }
 
 // fail 返回一个错误，状态码由错误的种类决定。
 func fail(w http.ResponseWriter, err error) {
@@ -36,7 +48,7 @@ func fail(w http.ResponseWriter, err error) {
 	var m msg.Msg
 	switch {
 	case errors.As(err, &he):
-		writeError(w, he.code, he.msg)
+		writeErr(w, he.code, he.err)
 		return
 	case errors.Is(err, msg.AccessUnavailable()), errors.Is(err, msg.RemoteUnavailable()):
 		status = http.StatusServiceUnavailable

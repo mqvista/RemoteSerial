@@ -8,18 +8,12 @@ import (
 	"net/netip"
 	"rsagent/internal/config"
 	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"rsagent/internal/netproxy"
 	"strconv"
 	"strings"
 	"time"
 )
-
-type httpError struct {
-	code int
-	msg  string
-}
-
-func (e httpError) Error() string { return e.msg }
 
 // settingsUpdate 的每个字段都是可选的，只更新提供的项。
 type settingsUpdate struct {
@@ -48,7 +42,7 @@ type settingsResponse struct {
 func (s *Server) handleSettingsPut(w http.ResponseWriter, r *http.Request) {
 	var u settingsUpdate
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&u); err != nil {
-		writeError(w, http.StatusBadRequest, i18n.Sprintf("请求体格式错误: %v", err))
+		writeErr(w, http.StatusBadRequest, msg.RequestInvalid().With(err))
 		return
 	}
 	resp := settingsResponse{Applied: []string{}, Pending: []string{}}
@@ -71,7 +65,7 @@ func (s *Server) handleSettingsPut(w http.ResponseWriter, r *http.Request) {
 			}
 			if SourceOf(r) == SourceTailnet {
 				if id := IdentityOf(r); id != nil && !identityAllowed(clean, id) {
-					return httpError{http.StatusBadRequest, i18n.T("白名单不能把当前访问的身份排除在外，否则会切断你自己的连接")}
+					return httpError{http.StatusBadRequest, msg.AccessCutsSelf()}
 				}
 			}
 			cfg.Access.AllowedLogins = clean
@@ -136,11 +130,11 @@ func (s *Server) handleSettingsPut(w http.ResponseWriter, r *http.Request) {
 			cfg.StatusFile = strings.TrimSpace(*u.StatusFile)
 		}
 		if err := cfg.Validate(); err != nil {
-			return httpError{http.StatusBadRequest, err.Error()}
+			return httpError{http.StatusBadRequest, err}
 		}
 		if nodeHostChanged && s.deps.Node != nil {
 			if err := s.deps.Node.UpdateConfig(newHost, newCtrl); err != nil {
-				return httpError{http.StatusConflict, err.Error()}
+				return httpError{http.StatusConflict, err}
 			}
 			resp.Applied = append(resp.Applied, "tailscale")
 		} else if nodeHostChanged {
@@ -148,7 +142,7 @@ func (s *Server) handleSettingsPut(w http.ResponseWriter, r *http.Request) {
 		}
 		if nodeTagsChanged && s.deps.Node != nil {
 			if err := s.deps.Node.SetTags(newTags); err != nil {
-				return httpError{http.StatusConflict, err.Error()}
+				return httpError{http.StatusConflict, err}
 			}
 			resp.Applied = append(resp.Applied, "tags")
 		} else if nodeTagsChanged {
@@ -159,10 +153,10 @@ func (s *Server) handleSettingsPut(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var he httpError
 		if errors.As(err, &he) {
-			writeError(w, he.code, he.msg)
+			writeErr(w, he.code, he.err)
 			return
 		}
-		writeError(w, http.StatusInternalServerError, i18n.Sprintf("保存配置失败: %v", err))
+		writeErr(w, http.StatusInternalServerError, msg.ConfigSaveFailed().With(err))
 		return
 	}
 
@@ -191,7 +185,7 @@ func (s *Server) handleSettingsPut(w http.ResponseWriter, r *http.Request) {
 	saved.Access.PasswordHash = ""
 	saved.Proxy.URL = netproxy.Redact(saved.Proxy.URL)
 	resp.Config = saved
-	s.deps.Log.Info(i18n.T("设置已更新"), "applied", resp.Applied, "pending", resp.Pending, "by", requesterLabel(r))
+	s.deps.Log.Info("settings updated", "applied", resp.Applied, "pending", resp.Pending, "by", requesterLabel(r))
 	s.hub.Notify()
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -213,18 +207,18 @@ func (s *Server) handleNetworkProbe(w http.ResponseWriter, r *http.Request) {
 		TimeoutMs int    `json:"timeoutMs"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, i18n.T("请求体格式错误"))
+		writeErr(w, http.StatusBadRequest, msg.RequestInvalid())
 		return
 	}
 	target := strings.TrimSpace(req.Target)
 	host, portStr, err := net.SplitHostPort(target)
 	if err != nil || host == "" {
-		writeError(w, http.StatusBadRequest, i18n.T("地址格式错误，请填写 IP:端口 或 主机:端口"))
+		writeErr(w, http.StatusBadRequest, msg.NetworkBadAddress())
 		return
 	}
 	port, err := strconv.Atoi(portStr)
 	if err != nil || port < 1 || port > 65535 {
-		writeError(w, http.StatusBadRequest, i18n.Errorf("端口必须在 1 到 65535 之间: %d", port).Error())
+		writeErr(w, http.StatusBadRequest, msg.ConfigBadPort(port))
 		return
 	}
 	timeout := 3 * time.Second
@@ -253,7 +247,7 @@ func (s *Server) handleNetworkProbe(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = conn.Close()
 	}
-	s.deps.Log.Info(i18n.T("网络探测"), "target", target, "ok", res.OK, "latencyMs", latencyMs, "by", requesterLabel(r))
+	s.deps.Log.Info("network probe", "target", target, "ok", res.OK, "latencyMs", latencyMs, "by", requesterLabel(r))
 	writeJSON(w, http.StatusOK, res)
 }
 
@@ -269,7 +263,7 @@ type InterfaceInfo struct {
 func (s *Server) handleInterfaces(w http.ResponseWriter, _ *http.Request) {
 	ifaces, err := net.Interfaces()
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
 	out := []InterfaceInfo{}

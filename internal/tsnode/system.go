@@ -180,7 +180,7 @@ func (n *Node) sysLogin(ctx context.Context, lc *local.Client, authKey string, t
 			return i18n.Errorf("系统 Tailscale 登录失败: %w", err)
 		}
 	}
-	n.log.Info(i18n.T("已用 auth key 发起系统 Tailscale 登录"), "tags", tags)
+	n.log.Info("started system Tailscale login with auth key", "tags", tags)
 	return nil
 }
 
@@ -249,7 +249,7 @@ func (n *Node) sysLoop(ctx context.Context, done chan struct{}) {
 			n.sys = info
 			n.lc = lc
 			n.mu.Unlock()
-			n.log.Info(i18n.T("已连接系统 Tailscale"), "socket", n.cfg.Socket, "version", info.Version)
+			n.log.Info("connected to the system Tailscale", "socket", n.cfg.Socket, "version", info.Version)
 			n.emit()
 			wctx, wcancel := context.WithCancel(ctx)
 			go n.sysRefreshLoop(wctx)
@@ -262,7 +262,7 @@ func (n *Node) sysLoop(ctx context.Context, done chan struct{}) {
 			if ctx.Err() != nil {
 				return
 			}
-			n.log.Warn(i18n.T("与系统 Tailscale 的连接断开，重新检测"))
+			n.log.Warn("lost connection to the system Tailscale; checking again")
 			continue
 		}
 
@@ -285,7 +285,7 @@ func (n *Node) sysLoop(ctx context.Context, done chan struct{}) {
 		n.setStateLocked(s, msg)
 		n.mu.Unlock()
 		if changed {
-			n.log.Warn(i18n.T("系统 Tailscale 不可用"), "state", s, "socket", n.cfg.Socket)
+			n.log.Warn("the system Tailscale is unavailable", "state", s, "socket", n.cfg.Socket)
 		}
 		n.emit()
 		select {
@@ -313,7 +313,7 @@ func (n *Node) sysAttach() {
 	n.mu.Lock()
 	n.attached, n.attachedIP = true, ip
 	n.mu.Unlock()
-	n.log.Info(i18n.T("在 tailscale 地址上开始监听"), "ip", ip)
+	n.log.Info("listening on the Tailscale address", "ip", ip)
 	if n.hooks.OnStarted != nil {
 		n.hooks.OnStarted(n)
 	}
@@ -441,7 +441,7 @@ func (n *Node) SetBackend(ctx context.Context, backend string) error {
 		return nil
 	}
 	if err := n.Stop(); err != nil {
-		n.log.Warn(i18n.T("停止节点"), "err", err)
+		n.log.Warn("stopping node", "err", err)
 	}
 	n.mu.Lock()
 	n.cfg.Backend = backend
@@ -459,7 +459,7 @@ func (n *Node) SetBackend(ctx context.Context, backend string) error {
 	n.msg = nil
 	n.sys = systs.Info{}
 	n.mu.Unlock()
-	n.log.Info(i18n.T("已切换网络后端"), "backend", backend)
+	n.log.Info("switched network backend", "backend", backend)
 	if n.HasState() {
 		return n.Start(ctx, "", nil)
 	}

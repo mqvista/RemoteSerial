@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"time"
 
 	"rsagent/internal/deploy"
@@ -12,7 +13,7 @@ import (
 // GET /api/update/status
 func (s *Server) handleUpdateStatus(w http.ResponseWriter, _ *http.Request) {
 	if s.deps.Updater == nil {
-		writeError(w, http.StatusNotFound, i18n.T("本进程不支持更新"))
+		writeErr(w, http.StatusNotFound, msg.UpdateUnsupported())
 		return
 	}
 	writeJSON(w, http.StatusOK, s.deps.Updater.Status())
@@ -21,7 +22,7 @@ func (s *Server) handleUpdateStatus(w http.ResponseWriter, _ *http.Request) {
 // POST /api/update/check
 func (s *Server) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 	if s.deps.Updater == nil {
-		writeError(w, http.StatusNotFound, i18n.T("本进程不支持更新"))
+		writeErr(w, http.StatusNotFound, msg.UpdateUnsupported())
 		return
 	}
 	st, err := s.deps.Updater.Check(r.Context())
@@ -29,29 +30,29 @@ func (s *Server) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadGateway, map[string]any{"error": err.Error(), "status": st})
 		return
 	}
-	s.deps.Log.Info(i18n.T("检查更新"), "current", st.Current, "latest", st.Latest.Version, "available", st.Available, "by", requesterLabel(r))
+	s.deps.Log.Info("checking for updates", "current", st.Current, "latest", st.Latest.Version, "available", st.Available, "by", requesterLabel(r))
 	writeJSON(w, http.StatusOK, st)
 }
 
 // POST /api/update/download：后台下载，进度在 status 里。
 func (s *Server) handleUpdateDownload(w http.ResponseWriter, r *http.Request) {
 	if s.deps.Updater == nil {
-		writeError(w, http.StatusNotFound, i18n.T("本进程不支持更新"))
+		writeErr(w, http.StatusNotFound, msg.UpdateUnsupported())
 		return
 	}
 	// 下载不绑定请求的 context，请求结束后继续。
 	if err := s.deps.Updater.StartDownload(context.Background()); err != nil {
-		writeError(w, http.StatusConflict, err.Error())
+		writeErr(w, http.StatusConflict, err)
 		return
 	}
-	s.deps.Log.Info(i18n.T("开始下载更新"), "by", requesterLabel(r))
+	s.deps.Log.Info("starting update download", "by", requesterLabel(r))
 	writeJSON(w, http.StatusAccepted, s.deps.Updater.Status())
 }
 
 // POST /api/update/cancel
 func (s *Server) handleUpdateCancel(w http.ResponseWriter, _ *http.Request) {
 	if s.deps.Updater == nil {
-		writeError(w, http.StatusNotFound, i18n.T("本进程不支持更新"))
+		writeErr(w, http.StatusNotFound, msg.UpdateUnsupported())
 		return
 	}
 	s.deps.Updater.CancelDownload()
@@ -61,7 +62,7 @@ func (s *Server) handleUpdateCancel(w http.ResponseWriter, _ *http.Request) {
 // DELETE /api/update/downloaded：删除已下载的程序。
 func (s *Server) handleUpdateClear(w http.ResponseWriter, _ *http.Request) {
 	if s.deps.Updater == nil {
-		writeError(w, http.StatusNotFound, i18n.T("本进程不支持更新"))
+		writeErr(w, http.StatusNotFound, msg.UpdateUnsupported())
 		return
 	}
 	s.deps.Updater.ClearPending()
@@ -75,15 +76,15 @@ func (s *Server) handleUpdateClear(w http.ResponseWriter, _ *http.Request) {
 // 远端托盘程序发现 core 版本变化后会自行替换并重启。
 func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 	if s.deps.Updater == nil {
-		writeError(w, http.StatusNotFound, i18n.T("本进程不支持更新"))
+		writeErr(w, http.StatusNotFound, msg.UpdateUnsupported())
 		return
 	}
 	if st := s.deps.Updater.Status(); st.PackageManager != "" {
 		if err := s.deps.Updater.ApplyPackages(); err != nil {
-			writeError(w, http.StatusConflict, err.Error())
+			writeErr(w, http.StatusConflict, err)
 			return
 		}
-		s.deps.Log.Info(i18n.T("应用更新"), "version", st.Downloaded.Version, "manager", st.PackageManager, "by", requesterLabel(r))
+		s.deps.Log.Info("applying update", "version", st.Downloaded.Version, "manager", st.PackageManager, "by", requesterLabel(r))
 		writeJSON(w, http.StatusAccepted, map[string]any{
 			"result": deploy.Result{Action: deploy.ActionUpdateApply, OK: true, Time: time.Now(),
 				Message: i18n.Sprintf("正在用 %s 安装新版本，rsagent 会自动重新启动，界面稍后自动恢复。", st.PackageManager)},
@@ -92,21 +93,21 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 	}
 	st := s.deps.Updater.Status()
 	if st.Downloaded == nil {
-		writeError(w, http.StatusBadRequest, i18n.T("没有已下载的更新，请先下载"))
+		writeErr(w, http.StatusBadRequest, msg.UpdateNotDownloaded())
 		return
 	}
 	if st.Downloading {
-		writeError(w, http.StatusConflict, i18n.T("正在下载，请稍候"))
+		writeErr(w, http.StatusConflict, msg.UpdateDownloading())
 		return
 	}
 	opts := s.deployOptions()
 	by := requesterLabel(r)
-	s.deps.Log.Info(i18n.T("应用更新"), "version", st.Downloaded.Version, "mode", s.deps.Mode, "by", by)
+	s.deps.Log.Info("applying update", "version", st.Downloaded.Version, "mode", s.deps.Mode, "by", by)
 
 	if s.deps.Mode == "service" {
 		if err := deploy.Run(opts, deploy.ActionUpdateApply); err != nil {
-			s.deps.Log.Warn(i18n.T("应用更新失败"), "err", err)
-			writeError(w, http.StatusInternalServerError, err.Error())
+			s.deps.Log.Warn("applying the update failed", "err", err)
+			writeErr(w, http.StatusInternalServerError, err)
 			return
 		}
 		if s.deps.Restart != nil {
@@ -116,7 +117,7 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 				s.deps.Restart()
 			}()
 		} else if err := deploy.ExecuteDetached(opts, deploy.ActionServiceRestart); err != nil {
-			writeError(w, http.StatusInternalServerError, i18n.Sprintf("程序已替换，但重启服务失败: %v", err))
+			writeErr(w, http.StatusInternalServerError, msg.UpdateRestartFailed().With(err))
 			return
 		}
 		writeJSON(w, http.StatusAccepted, map[string]any{
@@ -128,7 +129,7 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 
 	res := deploy.Execute(opts, deploy.ActionUpdateApply)
 	if !res.OK {
-		s.deps.Log.Warn(i18n.T("应用更新失败"), "msg", res.Message)
+		s.deps.Log.Warn("applying the update failed", "msg", res.Message)
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": res.Message, "result": res})
 		return
 	}
@@ -147,14 +148,14 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 // POST /api/ui/quit：退出本进程（托盘与本进程内的 core）。只接受本机来源，供安装程序和命令行使用。
 func (s *Server) handleUIQuit(w http.ResponseWriter, r *http.Request) {
 	if SourceOf(r) != SourceLocal {
-		writeError(w, http.StatusForbidden, i18n.T("仅限本机"))
+		writeErr(w, http.StatusForbidden, msg.RequestLocalOnly())
 		return
 	}
 	if s.deps.Quit == nil {
-		writeError(w, http.StatusNotFound, i18n.T("本进程不支持远程退出"))
+		writeErr(w, http.StatusNotFound, msg.AppCannotQuit())
 		return
 	}
-	s.deps.Log.Info(i18n.T("收到退出请求"), "mode", s.deps.Mode)
+	s.deps.Log.Info("quit request received", "mode", s.deps.Mode)
 	writeJSON(w, http.StatusOK, map[string]string{"result": "quitting"})
 	go func() {
 		time.Sleep(300 * time.Millisecond)
@@ -166,21 +167,21 @@ func (s *Server) handleUIQuit(w http.ResponseWriter, r *http.Request) {
 // 立即返回，进度看 GET /api/update/status 的 checking / downloading / installing。
 func (s *Server) handleUpdateAuto(w http.ResponseWriter, r *http.Request) {
 	if s.deps.Updater == nil {
-		writeError(w, http.StatusNotFound, i18n.T("本进程不支持更新"))
+		writeErr(w, http.StatusNotFound, msg.UpdateUnsupported())
 		return
 	}
 	u := s.deps.Updater
 	st := u.Status()
 	if st.PackageManager == "" {
-		writeError(w, http.StatusConflict, i18n.T("一键更新只用于套件安装的 OpenWrt，请在管理界面的“部署”页更新"))
+		writeErr(w, http.StatusConflict, msg.UpdateNotPackage())
 		return
 	}
 	if st.Checking || st.Downloading || st.Installing {
-		writeError(w, http.StatusConflict, i18n.T("更新正在进行中"))
+		writeErr(w, http.StatusConflict, msg.UpdateInProgress())
 		return
 	}
 	by := requesterLabel(r)
-	s.deps.Log.Info(i18n.T("开始一键更新"), "by", by)
+	s.deps.Log.Info("starting one-click update", "by", by)
 	go func() {
 		ctx := context.Background()
 		st, err := u.Check(ctx)
@@ -200,7 +201,7 @@ func (s *Server) handleUpdateAuto(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := u.ApplyPackages(); err != nil {
 			u.SetError(err)
-			s.deps.Log.Warn(i18n.T("应用更新失败"), "err", err)
+			s.deps.Log.Warn("applying the update failed", "err", err)
 		}
 	}()
 	writeJSON(w, http.StatusAccepted, st)

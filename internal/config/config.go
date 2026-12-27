@@ -12,7 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"rsagent/internal/fsutil"
-	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"strconv"
 	"strings"
 	"sync"
@@ -85,19 +85,19 @@ const DefaultDirectPort = 7891
 func ParseProxyURL(s string) (*url.URL, error) {
 	u, err := url.Parse(strings.TrimSpace(s))
 	if err != nil {
-		return nil, i18n.Errorf("代理地址格式错误: %w", err)
+		return nil, msg.ProxyBadAddress().With(err)
 	}
 	switch u.Scheme {
 	case "http", "https", "socks5", "socks5h":
 	default:
-		return nil, i18n.Errorf("代理地址必须以 http://、https:// 或 socks5:// 开头: %q", s)
+		return nil, msg.ProxyBadScheme(s)
 	}
 	if u.Hostname() == "" {
-		return nil, i18n.Errorf("代理地址缺少主机: %q", s)
+		return nil, msg.ProxyNoHost(s)
 	}
 	if p := u.Port(); p != "" {
 		if n, err := strconv.Atoi(p); err != nil || n < 1 || n > 65535 {
-			return nil, i18n.Errorf("代理端口非法: %q", p)
+			return nil, msg.ProxyBadPort(p)
 		}
 	}
 	return u, nil
@@ -269,7 +269,7 @@ func Load(path string) (cfg *Config, created bool, err error) {
 	if errors.Is(err, os.ErrNotExist) {
 		cfg = Default()
 		if err := cfg.Save(path); err != nil {
-			return nil, false, i18n.Errorf("写入默认配置: %w", err)
+			return nil, false, msg.ConfigSaveFailed().With(err)
 		}
 		return cfg, true, nil
 	}
@@ -278,10 +278,10 @@ func Load(path string) (cfg *Config, created bool, err error) {
 	}
 	cfg = Default()
 	if err := json.Unmarshal(data, cfg); err != nil {
-		return nil, false, i18n.Errorf("解析 %s: %w", path, err)
+		return nil, false, msg.ConfigParseFailed(path).With(err)
 	}
 	if cfg.Version > CurrentVersion {
-		return nil, false, i18n.Errorf("配置版本 %d 高于程序支持的 %d", cfg.Version, CurrentVersion)
+		return nil, false, msg.ConfigTooNew(cfg.Version, CurrentVersion)
 	}
 	cfg.Version = CurrentVersion
 	cfg.normalize()
@@ -289,7 +289,7 @@ func Load(path string) (cfg *Config, created bool, err error) {
 		cfg.Update.URL = DefaultUpdateURL
 	}
 	if err := cfg.Validate(); err != nil {
-		return nil, false, i18n.Errorf("配置校验失败: %w", err)
+		return nil, false, msg.ConfigInvalid().With(err)
 	}
 	return cfg, false, nil
 }
@@ -389,63 +389,63 @@ func (c *Config) saveUnlocked(path string) error {
 // Validate 检查配置自洽性。
 func (c *Config) Validate() error {
 	if c.Listen == "" {
-		return i18n.New("listen 不能为空")
+		return msg.ConfigBadValue("listen", "")
 	}
 	if _, _, err := net.SplitHostPort(c.Listen); err != nil {
-		return i18n.Errorf("listen 格式错误: %w", err)
+		return msg.ConfigBadListen().With(err)
 	}
 	switch strings.ToLower(c.LogLevel) {
 	case "debug", "info", "warn", "error":
 	default:
-		return i18n.Errorf("logLevel 非法: %q", c.LogLevel)
+		return msg.ConfigBadValue("logLevel", c.LogLevel)
 	}
 	if c.Language != "" && c.Language != "en" && c.Language != "zh-TW" {
-		return i18n.Errorf("language 非法: %q", c.Language)
+		return msg.ConfigBadValue("language", c.Language)
 	}
 	if c.Tailscale.Hostname == "" {
-		return i18n.New("tailscale.hostname 不能为空")
+		return msg.ConfigHostnameRequired()
 	}
 	switch c.Tailscale.Backend {
 	case "", BackendEmbedded, BackendSystem:
 	default:
-		return i18n.Errorf("tailscale.backend 非法: %q", c.Tailscale.Backend)
+		return msg.TailscaleBadBackend(c.Tailscale.Backend)
 	}
 	if c.Tailscale.UDPPort < 0 || c.Tailscale.UDPPort > 65535 {
-		return i18n.Errorf("tailscale.udpPort 越界: %d", c.Tailscale.UDPPort)
+		return msg.ConfigBadValue("tailscale.udpPort", c.Tailscale.UDPPort)
 	}
 	if c.Tailscale.WebPort < 1 || c.Tailscale.WebPort > 65535 {
-		return i18n.Errorf("tailscale.webPort 越界: %d", c.Tailscale.WebPort)
+		return msg.ConfigBadValue("tailscale.webPort", c.Tailscale.WebPort)
 	}
 	for _, r := range c.Tailscale.AdvertiseRoutes {
 		if _, _, err := net.ParseCIDR(r); err != nil {
-			return i18n.Errorf("advertiseRoutes 含非法 CIDR %q", r)
+			return msg.TailscaleBadRoute(r)
 		}
 	}
 	for _, t := range c.Tailscale.Tags {
 		if !strings.HasPrefix(t, "tag:") || len(t) <= 4 {
-			return i18n.Errorf("tailscale.tags 含非法 tag %q，必须形如 tag:name", t)
+			return msg.TailscaleBadTag(t)
 		}
 	}
 	if c.StatusFile != "" && !filepath.IsAbs(c.StatusFile) {
-		return i18n.Errorf("statusFile 必须是绝对路径: %q", c.StatusFile)
+		return msg.ConfigBadValue("statusFile", c.StatusFile)
 	}
 	if c.Proxy.URL != "" {
 		if _, err := ParseProxyURL(c.Proxy.URL); err != nil {
 			return err
 		}
 	} else if c.Proxy.Update || c.Proxy.Tailscale {
-		return i18n.New("启用代理时必须填写代理地址")
+		return msg.ProxyAddressRequired()
 	}
 	if d := c.Channels.Direct; d.Port < 1 || d.Port > 65535 {
-		return i18n.Errorf("直连端口越界: %d", d.Port)
+		return msg.ConfigBadPort(d.Port)
 	} else if d.Bind != "" && net.ParseIP(d.Bind) == nil {
-		return i18n.Errorf("直连绑定的地址必须是 IP: %q", d.Bind)
+		return msg.ChannelBadBind(d.Bind)
 	}
 	if u := c.Channels.Tailcat.DERPMapURL; u != "" && !strings.HasPrefix(u, "https://") {
-		return i18n.Errorf("DERP map 必须是 https 地址: %q", u)
+		return msg.ChannelBadDerpMap(u)
 	}
 	if u := c.Update.URL; u != "" && !strings.HasPrefix(u, "https://") && !strings.HasPrefix(u, "http://") {
-		return i18n.Errorf("update.url 必须是 http(s) 地址: %q", u)
+		return msg.UpdateBadUrl(u)
 	}
 
 	ids := map[string]bool{}
@@ -453,59 +453,59 @@ func (c *Config) Validate() error {
 	localPorts := map[int]string{}
 	for i, b := range c.Bridges {
 		if b.ID == "" {
-			return i18n.Errorf("bridges[%d].id 不能为空", i)
+			return msg.SerialIdRequired(i)
 		}
 		if ids[b.ID] {
-			return i18n.Errorf("bridge id 重复: %q", b.ID)
+			return msg.SerialDuplicateId(b.ID)
 		}
 		ids[b.ID] = true
 		if b.Port == "" && b.Match == nil {
-			return i18n.Errorf("bridge %q 需要 port 或 match", b.ID)
+			return msg.SerialNoPort(b.ID)
 		}
 		if b.Baud <= 0 {
-			return i18n.Errorf("bridge %q baud 非法: %d", b.ID, b.Baud)
+			return msg.SerialBadValue(b.ID, "baud", b.Baud)
 		}
 		if b.DataBits < 5 || b.DataBits > 8 {
-			return i18n.Errorf("bridge %q dataBits 非法: %d", b.ID, b.DataBits)
+			return msg.SerialBadValue(b.ID, "dataBits", b.DataBits)
 		}
 		switch strings.ToUpper(b.Parity) {
 		case "N", "E", "O", "M", "S":
 		default:
-			return i18n.Errorf("bridge %q parity 非法: %q", b.ID, b.Parity)
+			return msg.SerialBadValue(b.ID, "parity", b.Parity)
 		}
 		switch b.StopBits {
 		case 1, 1.5, 2:
 		default:
-			return i18n.Errorf("bridge %q stopBits 非法: %v", b.ID, b.StopBits)
+			return msg.SerialBadValue(b.ID, "stopBits", b.StopBits)
 		}
 		switch b.Mode {
 		case "raw", "rfc2217":
 		default:
-			return i18n.Errorf("bridge %q mode 非法: %q", b.ID, b.Mode)
+			return msg.SerialBadValue(b.ID, "mode", b.Mode)
 		}
 		switch b.ClientPolicy {
 		case "reject", "replace":
 		default:
-			return i18n.Errorf("bridge %q clientPolicy 非法: %q", b.ID, b.ClientPolicy)
+			return msg.SerialBadValue(b.ID, "clientPolicy", b.ClientPolicy)
 		}
 		if b.TCPPort < 1 || b.TCPPort > 65535 {
-			return i18n.Errorf("bridge %q tcpPort 越界: %d", b.ID, b.TCPPort)
+			return msg.SerialBadValue(b.ID, "tcpPort", b.TCPPort)
 		}
 		if other, dup := ports[b.TCPPort]; dup {
-			return i18n.Errorf("bridge %q 与 %q 的 tcpPort 重复: %d", b.ID, other, b.TCPPort)
+			return msg.SerialPortConflict(b.ID, other, b.TCPPort)
 		}
 		ports[b.TCPPort] = b.ID
 		if b.LocalPort < 0 || b.LocalPort > 65535 {
-			return i18n.Errorf("bridge %q localPort 越界: %d", b.ID, b.LocalPort)
+			return msg.SerialBadValue(b.ID, "localPort", b.LocalPort)
 		}
 		if b.LocalPort > 0 {
 			if other, dup := localPorts[b.LocalPort]; dup {
-				return i18n.Errorf("bridge %q 与 %q 的 localPort 重复: %d", b.ID, other, b.LocalPort)
+				return msg.SerialPortConflict(b.ID, other, b.LocalPort)
 			}
 			localPorts[b.LocalPort] = b.ID
 		}
 		if b.IdleTimeoutSec < 0 {
-			return i18n.Errorf("bridge %q idleTimeoutSec 不能为负", b.ID)
+			return msg.SerialBadIdleTimeout(b.ID)
 		}
 	}
 	return nil

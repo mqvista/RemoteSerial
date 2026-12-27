@@ -278,7 +278,7 @@ func updateApply(o Options) (replaced []string, err error) {
 		replaced = append(replaced, t.exe)
 	}
 	if o.Log != nil {
-		o.Log.Info(i18n.T("已替换程序文件"), "version", p.Version, "files", replaced)
+		o.Log.Info("replaced the program files", "version", p.Version, "files", replaced)
 	}
 	return replaced, nil
 }

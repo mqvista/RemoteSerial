@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"rsagent/internal/config"
-	"rsagent/internal/i18n"
 	"rsagent/internal/netproxy"
 	"rsagent/internal/platform"
 	"rsagent/internal/systs"
@@ -83,12 +82,12 @@ func (c *proxyCtl) Apply(old, p config.Proxy) {
 			if !c.sleep(time.Second) {
 				return
 			}
-			c.log.Info(i18n.T("代理设置已变更，重新连线 Tailscale"))
+			c.log.Info("proxy settings changed; reconnecting Tailscale")
 			if err := c.node.Stop(); err != nil {
-				c.log.Warn(i18n.T("停止节点"), "err", err)
+				c.log.Warn("stopping node", "err", err)
 			}
 			if err := c.node.Start(c.ctx, "", nil); err != nil {
-				c.log.Error(i18n.T("重新连线 Tailscale 失败"), "err", err)
+				c.log.Error("failed to reconnect Tailscale", "err", err)
 			}
 		}()
 	}
@@ -119,14 +118,14 @@ func (c *proxyCtl) syncSystem() error {
 	}
 	c.mu.Unlock()
 	if err != nil {
-		c.log.Warn(i18n.T("设置系统 tailscale 的代理失败"), "err", err)
+		c.log.Warn("failed to set the proxy for the system tailscale", "err", err)
 		return err
 	}
 	if changed {
 		if want != nil {
-			c.log.Info(i18n.T("系统 tailscale 已改用代理"), "proxy", netproxy.Redact(want.String()))
+			c.log.Info("the system tailscale now uses the proxy", "proxy", netproxy.Redact(want.String()))
 		} else {
-			c.log.Info(i18n.T("系统 tailscale 已停用代理"))
+			c.log.Info("the system tailscale no longer uses a proxy")
 		}
 		c.node.Poke()
 	}

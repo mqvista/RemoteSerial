@@ -215,7 +215,7 @@ func (s *Server) modify(change func(*config.Config) error) (*config.Config, erro
 			return err
 		}
 		if err := cfg.Validate(); err != nil {
-			return httpError{http.StatusBadRequest, err.Error()}
+			return httpError{http.StatusBadRequest, err}
 		}
 		valid = true
 		return nil

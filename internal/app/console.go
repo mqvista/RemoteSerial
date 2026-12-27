@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
-	"rsagent/internal/i18n"
 	"strconv"
 	"sync"
 
@@ -50,7 +49,7 @@ func (c *consoleNet) serve(ln net.Listener, src web.Source) *served {
 	go func() {
 		defer c.wg.Done()
 		if err := c.srv.Serve(ctx, ln, src); err != nil && !errors.Is(err, net.ErrClosed) {
-			c.log.Debug(i18n.T("管理界面监听结束"), "source", src, "err", err)
+			c.log.Debug("admin UI listener ended", "source", src, "err", err)
 		}
 	}()
 	return &served{ln: ln, cancel: cancel}
@@ -95,7 +94,7 @@ func (c *consoleNet) Apply(bind string, webPort int) error {
 				if back, e := net.Listen("tcp", oldBind); e == nil {
 					c.local = c.serve(back, web.SourceLocal)
 				} else {
-					c.log.Error(i18n.T("恢复原来的管理界面监听失败"), "addr", oldBind, "err", e)
+					c.log.Error("failed to restore the previous admin UI listener", "addr", oldBind, "err", e)
 				}
 				c.syncTailnet()
 				return err
@@ -108,7 +107,7 @@ func (c *consoleNet) Apply(bind string, webPort int) error {
 		c.local = c.serve(ln, web.SourceLocal)
 		c.bind = bind
 		old.close()
-		c.log.Info(i18n.T("本机管理界面已改为监听"), "addr", bind)
+		c.log.Info("local admin UI now listening on", "addr", bind)
 	}
 	c.webPort = webPort
 	c.syncTailnet()
@@ -129,12 +128,12 @@ func (c *consoleNet) syncTailnet() {
 	addr := fmt.Sprintf(":%d", c.webPort)
 	ln, err := c.node.Listen("tcp", addr)
 	if err != nil {
-		c.log.Error(i18n.T("tailnet 管理界面监听失败"), "addr", addr, "err", err)
+		c.log.Error("failed to listen for the tailnet admin UI", "addr", addr, "err", err)
 		return
 	}
 	c.tn = c.serve(ln, web.SourceTailnet)
 	c.tnPort = c.webPort
-	c.log.Info(i18n.T("tailnet 管理界面已监听"), "port", c.webPort)
+	c.log.Info("tailnet admin UI listening", "port", c.webPort)
 }
 
 func (c *consoleNet) nodeStarted() {

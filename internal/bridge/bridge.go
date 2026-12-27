@@ -450,7 +450,7 @@ func (b *Bridge) deviceLoop(ctx context.Context) {
 			b.setStateLocked(StateWaitingDevice, msg)
 			b.mu.Unlock()
 			if changed {
-				b.log.Warn(i18n.T("打开串口失败"), "err", err)
+				b.log.Warn("failed to open the serial port", "err", err)
 				b.notify()
 			}
 			if b.cfg.DisconnectOnUnplug {
@@ -470,7 +470,7 @@ func (b *Bridge) deviceLoop(ctx context.Context) {
 			b.setStateLocked(StateListening, nil)
 		}
 		b.mu.Unlock()
-		b.log.Info(i18n.T("串口已打开"), "port", b.resolvedName(), "params", b.activeMode().String())
+		b.log.Info("serial port opened", "port", b.resolvedName(), "params", b.activeMode().String())
 		b.notify()
 
 		b.readPort(ctx)
@@ -483,13 +483,13 @@ func (b *Bridge) deviceLoop(ctx context.Context) {
 		b.idleClosed = false
 		b.mu.Unlock()
 		if idle {
-			b.log.Info(i18n.T("客户端已断开，关闭串口"))
+			b.log.Info("client disconnected; closing the serial port")
 			continue
 		}
 		b.mu.Lock()
 		b.setStateLocked(StateWaitingDevice, i18n.M("串口断开，等待重连"))
 		b.mu.Unlock()
-		b.log.Warn(i18n.T("串口断开，等待重连"))
+		b.log.Warn("serial port disconnected, waiting to reconnect")
 		b.notify()
 		if b.cfg.DisconnectOnUnplug {
 			b.dropClient(i18n.T("串口已拔出"))
@@ -600,12 +600,12 @@ func (b *Bridge) readPort(ctx context.Context) {
 			var pe *serial.PortError
 			if errors.As(err, &pe) && pe.Code() == serial.PortClosed && b.holdsPort(p) {
 				if _, serr := p.GetModemStatusBits(); serr == nil {
-					b.log.Debug(i18n.T("串口读取被中止后恢复"), "err", err)
+					b.log.Debug("serial read was interrupted and resumed", "err", err)
 					continue
 				}
 			}
 			if ctx.Err() == nil && !errors.Is(err, io.EOF) {
-				b.log.Debug(i18n.T("串口读取结束"), "err", err)
+				b.log.Debug("serial read ended", "err", err)
 			}
 			return
 		}
@@ -643,7 +643,7 @@ func (b *Bridge) SetMode(m rfc2217.Mode) error {
 	b.paramsBy = "client"
 	b.mu.Unlock()
 	if changed {
-		b.log.Info(i18n.T("客户端修改串口参数"), "params", m.String())
+		b.log.Info("client changed serial parameters", "params", m.String())
 	}
 	return nil
 }
@@ -751,7 +751,7 @@ func (b *Bridge) restoreConfigMode() {
 		if changedMode {
 			if sm, err := serialMode(m); err == nil {
 				if err := p.SetMode(sm); err != nil {
-					b.log.Debug(i18n.T("恢复配置参数失败"), "err", err)
+					b.log.Debug("failed to restore the configured parameters", "err", err)
 				}
 			}
 		}
@@ -760,7 +760,7 @@ func (b *Bridge) restoreConfigMode() {
 			_ = p.SetRTS(true)
 		}
 	}
-	b.log.Info(i18n.T("已恢复配置的串口参数"), "params", m.String())
+	b.log.Info("restored the configured serial parameters", "params", m.String())
 	b.notify()
 }
 
@@ -775,7 +775,7 @@ func (b *Bridge) listenLoop(ctx context.Context, listen ListenFunc, addr, kind s
 			b.mu.Lock()
 			b.setStateLocked(StateError, i18n.M("%s 监听失败: %v", kind, err))
 			b.mu.Unlock()
-			b.log.Error(i18n.T("TCP 监听失败"), "kind", kind, "addr", addr, "err", err)
+			b.log.Error("TCP listen failed", "kind", kind, "addr", addr, "err", err)
 			b.notify()
 			select {
 			case <-ctx.Done():
@@ -786,7 +786,7 @@ func (b *Bridge) listenLoop(ctx context.Context, listen ListenFunc, addr, kind s
 		}
 		unhook := context.AfterFunc(ctx, func() { _ = ln.Close() })
 		b.listenOK()
-		b.log.Info(i18n.T("TCP 已监听"), "kind", kind, "addr", addr)
+		b.log.Info("TCP listening", "kind", kind, "addr", addr)
 
 		for {
 			c, err := ln.Accept()
@@ -794,7 +794,7 @@ func (b *Bridge) listenLoop(ctx context.Context, listen ListenFunc, addr, kind s
 				if ctx.Err() != nil {
 					return
 				}
-				b.log.Warn(i18n.T("接受连接失败"), "kind", kind, "err", err)
+				b.log.Warn("failed to accept a connection", "kind", kind, "err", err)
 				break
 			}
 			b.acceptClient(ctx, c, kind, b.labelOf(ctx, c, kind), b.cfg.Mode == "rfc2217")
@@ -858,14 +858,14 @@ func (b *Bridge) acceptClient(ctx context.Context, c net.Conn, kind, label strin
 	b.mu.Lock()
 	if b.cfg.DisconnectOnUnplug && !b.cfg.OpenOnConnect && b.port == nil {
 		b.mu.Unlock()
-		b.log.Info(i18n.T("串口不在，拒绝新连接"), "new", label)
+		b.log.Info("serial device not present; rejecting the new connection", "new", label)
 		deny("device not connected")
 		return
 	}
 	if b.client != nil {
 		if b.cfg.ClientPolicy == "reject" {
 			b.mu.Unlock()
-			b.log.Info(i18n.T("已有客户端，拒绝新连接"), "new", label)
+			b.log.Info("a client is already connected; rejecting the new connection", "new", label)
 			deny("port busy")
 			return
 		}
@@ -883,7 +883,7 @@ func (b *Bridge) acceptClient(ctx context.Context, c net.Conn, kind, label strin
 		srv.OnChange = b.notify
 		b.mu.Unlock()
 		if err := srv.Start(); err != nil {
-			b.log.Warn(i18n.T("RFC2217 协商发送失败"), "err", err)
+			b.log.Warn("RFC2217 negotiation send failed", "err", err)
 			_ = c.Close()
 			return
 		}
@@ -900,7 +900,7 @@ func (b *Bridge) acceptClient(ctx context.Context, c net.Conn, kind, label strin
 	for b.client != nil {
 		if b.cfg.ClientPolicy == "reject" {
 			b.mu.Unlock()
-			b.log.Info(i18n.T("已有客户端，拒绝新连接"), "new", label)
+			b.log.Info("a client is already connected; rejecting the new connection", "new", label)
 			deny("port busy")
 			return
 		}
@@ -926,7 +926,7 @@ func (b *Bridge) acceptClient(ctx context.Context, c net.Conn, kind, label strin
 		b.setStateLocked(StateConnected, nil)
 	}
 	b.mu.Unlock()
-	b.log.Info(i18n.T("客户端已连接"), "client", label, "mode", mode)
+	b.log.Info("client connected", "client", label, "mode", mode)
 	b.notify()
 	if b.cfg.OpenOnConnect {
 		select {
@@ -958,7 +958,7 @@ func (b *Bridge) serveClient(ctx context.Context, client io.ReadWriteCloser, nc 
 			b.mu.Unlock()
 			if p != nil {
 				if wn, werr := b.writePort(p, buf[:n]); werr != nil {
-					b.log.Debug(i18n.T("写入串口失败"), "err", werr)
+					b.log.Debug("failed to write to the serial port", "err", werr)
 				} else if wn > 0 {
 					b.captureTx(buf[:wn])
 					b.tap.publish(DirTX, buf[:wn])
@@ -1017,7 +1017,7 @@ func (b *Bridge) dropClientConn(c io.ReadWriteCloser, reason string) {
 	}
 	_ = c.Close()
 	b.restoreConfigMode()
-	b.log.Info(i18n.T("客户端已断开"), "client", label, "reason", reason)
+	b.log.Info("client disconnected", "client", label, "reason", reason)
 	if b.cfg.OpenOnConnect {
 		b.mu.Lock()
 		open := b.port != nil && b.client == nil

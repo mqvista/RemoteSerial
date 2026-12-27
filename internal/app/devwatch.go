@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"rsagent/internal/bridge"
-	"rsagent/internal/i18n"
 )
 
 type portEvent struct {
@@ -59,9 +58,9 @@ func devWatchLoop(ctx context.Context, log *slog.Logger) {
 		}
 		for _, e := range diffPorts(prev, cur) {
 			if e.added {
-				log.Info(i18n.T("串口设备已插入"), "port", e.port.Name, "chip", e.port.Chip, "usb", e.port.VID+":"+e.port.PID)
+				log.Info("serial device plugged in", "port", e.port.Name, "chip", e.port.Chip, "usb", e.port.VID+":"+e.port.PID)
 			} else {
-				log.Info(i18n.T("串口设备已拔掉"), "port", e.port.Name)
+				log.Info("serial device unplugged", "port", e.port.Name)
 			}
 		}
 		prev = cur

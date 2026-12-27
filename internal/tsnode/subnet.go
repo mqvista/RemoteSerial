@@ -9,8 +9,6 @@ import (
 	"tailscale.com/tsnet"
 	"tailscale.com/types/nettype"
 	"tailscale.com/wgengine/netstack"
-
-	"rsagent/internal/i18n"
 )
 
 // parseValidPrefixes 解析配置里的合法 CIDR 列表，用于子网转发判定。
@@ -55,21 +53,21 @@ func (n *Node) enableSubnetForwarding(srv *tsnet.Server) {
 	sys := srv.Sys()
 	if sys == nil {
 		if n.log != nil {
-			n.log.Warn(i18n.T("无法挂接子网路由转发，内嵌节点可能无法转发子网 TCP/UDP 流量"), "reason", "sys=nil")
+			n.log.Warn("could not hook subnet forwarding; the embedded node may not forward subnet TCP/UDP traffic", "reason", "sys=nil")
 		}
 		return
 	}
 	nsImpl, ok := sys.Netstack.GetOK()
 	if !ok {
 		if n.log != nil {
-			n.log.Warn(i18n.T("无法挂接子网路由转发，内嵌节点可能无法转发子网 TCP/UDP 流量"), "reason", "netstack_unset")
+			n.log.Warn("could not hook subnet forwarding; the embedded node may not forward subnet TCP/UDP traffic", "reason", "netstack_unset")
 		}
 		return
 	}
 	ns, ok := nsImpl.(*netstack.Impl)
 	if !ok || ns == nil {
 		if n.log != nil {
-			n.log.Warn(i18n.T("无法挂接子网路由转发，内嵌节点可能无法转发子网 TCP/UDP 流量"), "reason", "unexpected_netstack_type")
+			n.log.Warn("could not hook subnet forwarding; the embedded node may not forward subnet TCP/UDP traffic", "reason", "unexpected_netstack_type")
 		}
 		return
 	}

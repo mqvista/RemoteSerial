@@ -1,4 +1,5 @@
 // 与 core 的 REST API 对接。
+import { payloadText, type MsgPayload } from '@/i18n/msg'
 import { needLogin } from '@/stores/session'
 import type { SessionInfo } from '@/stores/session'
 import type {
@@ -35,7 +36,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     let msg = `${r.status} ${r.statusText}`
     try {
       const body = await r.json()
-      if (body?.error) msg = body.error
+      if (body?.code) msg = payloadText(body)
+      else if (body?.error) msg = body.error
       if (r.status === 401 && body?.login) needLogin.value = true
     } catch {
       // 非 JSON 错误体
@@ -67,8 +69,8 @@ export const api = {
   deployStatus: () => request<DeployStatus>('/api/deploy/status'),
   deployAction: async (action: DeployAction) => {
     const r = await fetch(`/api/deploy/${action}`, { method: 'POST', cache: 'no-store' })
-    const body = (await r.json()) as { result: DeployResult; status: DeployStatus; error?: string }
-    if (!r.ok && !body.result) throw new Error(body.error ?? `${r.status}`)
+    const body = (await r.json()) as { result: DeployResult; status: DeployStatus; error?: string } & MsgPayload
+    if (!r.ok && !body.result) throw new Error(body.code ? payloadText(body) : (body.error ?? `${r.status}`))
     return body
   },
 

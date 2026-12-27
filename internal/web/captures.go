@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"rsagent/internal/i18n"
+	"rsagent/internal/msg"
 	"sort"
 	"strings"
 	"time"
@@ -26,15 +26,15 @@ func (s *Server) captureDir() string { return s.deps.Paths.LogDir }
 func (s *Server) handleCaptureStart(w http.ResponseWriter, r *http.Request) {
 	b, ok := s.deps.Bridges.Get(r.PathValue("id"))
 	if !ok {
-		writeError(w, http.StatusNotFound, i18n.T("桥接不存在"))
+		writeErr(w, http.StatusNotFound, msg.SerialNotFound())
 		return
 	}
 	base, err := b.StartCapture(s.captureDir())
 	if err != nil {
-		writeError(w, http.StatusConflict, err.Error())
+		writeErr(w, http.StatusConflict, err)
 		return
 	}
-	s.deps.Log.Info(i18n.T("录制已开始"), "bridge", b.Status().ID, "base", base, "by", requesterLabel(r))
+	s.deps.Log.Info("recording started", "bridge", b.Status().ID, "base", base, "by", requesterLabel(r))
 	writeJSON(w, http.StatusOK, map[string]any{"base": base, "capture": b.Capture()})
 }
 
@@ -42,11 +42,11 @@ func (s *Server) handleCaptureStart(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleCaptureStop(w http.ResponseWriter, r *http.Request) {
 	b, ok := s.deps.Bridges.Get(r.PathValue("id"))
 	if !ok {
-		writeError(w, http.StatusNotFound, i18n.T("桥接不存在"))
+		writeErr(w, http.StatusNotFound, msg.SerialNotFound())
 		return
 	}
 	if err := b.StopCapture(); err != nil {
-		writeError(w, http.StatusConflict, err.Error())
+		writeErr(w, http.StatusConflict, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"capture": b.Capture()})
@@ -56,7 +56,7 @@ func (s *Server) handleCaptureStop(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleCapturesList(w http.ResponseWriter, _ *http.Request) {
 	entries, err := os.ReadDir(s.captureDir())
 	if err != nil && !os.IsNotExist(err) {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
 	files := []captureFile{}
@@ -85,12 +85,12 @@ func (s *Server) capturePath(name string) (string, bool) {
 func (s *Server) handleCaptureDownload(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.capturePath(r.PathValue("name"))
 	if !ok {
-		writeError(w, http.StatusBadRequest, i18n.T("文件名非法"))
+		writeErr(w, http.StatusBadRequest, msg.CaptureBadName())
 		return
 	}
 	f, err := os.Open(p)
 	if err != nil {
-		writeError(w, http.StatusNotFound, i18n.T("文件不存在"))
+		writeErr(w, http.StatusNotFound, msg.CaptureNotFound())
 		return
 	}
 	defer f.Close()
@@ -104,13 +104,13 @@ func (s *Server) handleCaptureDownload(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleCaptureDelete(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.capturePath(r.PathValue("name"))
 	if !ok {
-		writeError(w, http.StatusBadRequest, i18n.T("文件名非法"))
+		writeErr(w, http.StatusBadRequest, msg.CaptureBadName())
 		return
 	}
 	if err := os.Remove(p); err != nil {
-		writeError(w, http.StatusNotFound, i18n.Sprintf("删除失败: %v", err))
+		writeErr(w, http.StatusNotFound, msg.CaptureDeleteFailed().With(err))
 		return
 	}
-	s.deps.Log.Info(i18n.T("录制文件已删除"), "name", filepath.Base(p), "by", requesterLabel(r))
+	s.deps.Log.Info("recording file deleted", "name", filepath.Base(p), "by", requesterLabel(r))
 	writeJSON(w, http.StatusOK, map[string]string{"result": "deleted"})
 }

@@ -342,10 +342,10 @@ func (u *Updater) StartDownload(ctx context.Context) error {
 		u.dl = nil
 		if err != nil {
 			u.errTxt = i18n.ErrText(err)
-			u.log.Warn(i18n.T("下载更新失败"), "version", latest.Version, "err", err)
+			u.log.Warn("failed to download the update", "version", latest.Version, "err", err)
 		} else {
 			u.st.Downloaded = &p
-			u.log.Info(i18n.T("更新已下载"), "version", p.Version, "file", p.File, "size", p.Size)
+			u.log.Info("update downloaded", "version", p.Version, "file", p.File, "size", p.Size)
 		}
 		u.mu.Unlock()
 		u.emit()
@@ -492,7 +492,7 @@ func (u *Updater) AutoCheckLoop(ctx context.Context) {
 	for {
 		if u.Status().AutoCheck && Parse(u.Status().Current).valid {
 			if st, err := u.Check(ctx); err == nil && st.Available {
-				u.log.Info(i18n.T("发现新版本"), "current", st.Current, "latest", st.Latest.Version)
+				u.log.Info("new version found", "current", st.Current, "latest", st.Latest.Version)
 			}
 		}
 		select {
