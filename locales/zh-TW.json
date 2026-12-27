@@ -494,6 +494,7 @@
   "traffic": {
     "badHex": "HEX 內容無效",
     "clear": "清除",
+    "copyPrefix": "複製時包含時間與方向",
     "direction": "方向",
     "disconnected": "未連線",
     "ending": "行尾",

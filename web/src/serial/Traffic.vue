@@ -13,12 +13,13 @@ import Seg from '@/ui/Seg.vue'
 import SelectBox from '@/ui/SelectBox.vue'
 import SwitchBox from '@/ui/SwitchBox.vue'
 import TextBox from '@/ui/TextBox.vue'
+import { copyText } from '@/ui/copy'
 import { toast } from '@/ui/feedback'
 import { api } from '@/api'
 import type { BridgeStatus, SerialPort } from '@/api'
 import { status } from '@/stores/status'
 import { formatBytes } from '@/utils/format'
-import { DIR_RX, MonitorRenderer, parseFrame, parseHex, type TrafficRecord } from '@/utils/monitor'
+import { DIR_RX, MonitorRenderer, parseFrame, parseHex, prefixWidth, readRows, type TrafficRecord } from '@/utils/monitor'
 import { m } from '@/i18n/msg'
 
 const props = defineProps<{ bridge: BridgeStatus }>()
@@ -30,13 +31,14 @@ interface Prefs {
   showRx: boolean
   showTx: boolean
   timestamp: boolean
+  copyPrefix: boolean // 复制时带上行首的时间与方向
   hex: boolean
   gapMs: number
   lineEnding: '' | '\r' | '\n' | '\r\n'
   sendHex: boolean
   sendTo: 'serial' | 'client' // 发往串口，或发给正在使用的一端
 }
-const prefs = reactive<Prefs>({ view: 'monitor', showRx: true, showTx: true, timestamp: true, hex: false, gapMs: 100, lineEnding: '\r\n', sendHex: false, sendTo: 'serial' })
+const prefs = reactive<Prefs>({ view: 'monitor', showRx: true, showTx: true, timestamp: true, copyPrefix: true, hex: false, gapMs: 100, lineEnding: '\r\n', sendHex: false, sendTo: 'serial' })
 try {
   Object.assign(prefs, JSON.parse(localStorage.getItem(PREF_KEY) || '{}'))
 } catch {
@@ -75,7 +77,8 @@ let retry: number | undefined
 const RECORD_LIMIT = 4 << 20
 let records: TrafficRecord[] = []
 let recordBytes = 0
-let renderer = new MonitorRenderer({ ...prefs })
+const newRenderer = () => new MonitorRenderer({ ...prefs, cols: term?.cols ?? 0 })
+let renderer = newRenderer()
 
 function renderRecord(r: TrafficRecord): string | Uint8Array {
   if (prefs.view === 'terminal') return r.dir === DIR_RX ? r.data : ''
@@ -100,10 +103,10 @@ function addRecords(list: TrafficRecord[]) {
   }
 }
 
-/** 按当前选项从记录重画整个画面。 */
-function rerender() {
+/** 按当前选项从记录重画整个画面，up 为画完后停在离底部多少行。 */
+function rerender(up = 0) {
   if (!term) return
-  renderer = new MonitorRenderer({ ...prefs })
+  renderer = newRenderer()
   term.reset()
   // 拼成大块写入，比逐条写快得多
   let text = ''
@@ -120,9 +123,19 @@ function rerender() {
       text = ''
     }
   }
-  if (text) term.write(text)
+  term.write(text, () => up && term?.scrollLines(-up))
 }
-watch(() => [prefs.view, prefs.showRx, prefs.showTx, prefs.timestamp, prefs.hex, prefs.gapMs], rerender)
+// 换了宽度要重新折行；暂停时不动画面，继续时会重画
+let resized: number | undefined
+function onResize() {
+  window.clearTimeout(resized)
+  resized = window.setTimeout(() => {
+    if (!term || paused.value || prefs.view !== 'monitor') return
+    const { baseY, viewportY } = term.buffer.active
+    rerender(baseY - viewportY)
+  }, 150)
+}
+watch(() => [prefs.view, prefs.showRx, prefs.showTx, prefs.timestamp, prefs.hex, prefs.gapMs], () => rerender())
 watch(paused, (p) => p || rerender())
 watch(() => prefs.view, (v) => v === 'terminal' && term?.focus())
 
@@ -229,22 +242,42 @@ function onKey(e: KeyboardEvent) {
 function clear() {
   records = []
   recordBytes = 0
-  renderer = new MonitorRenderer({ ...prefs })
+  renderer = newRenderer()
   term?.reset()
+}
+
+const readOptions = (withPrefix: boolean) => ({ left: monitor.value ? prefixWidth(prefs) : 0, withPrefix, hex: prefs.hex })
+
+/** 选中的文字；按住 Alt 选的矩形区域照原样取。 */
+function selected(): string {
+  const range = term?.getSelectionPosition()
+  if (!term || !range) return ''
+  const raw = term.getSelection()
+  const plain = readRows(term.buffer.active, range, { left: 0, withPrefix: true, hex: false }).join('\n')
+  const same = (s: string) => s.replace(/\r/g, '').replace(/\xa0/g, ' ')
+  return same(raw) === same(plain) ? readRows(term.buffer.active, range, readOptions(prefs.copyPrefix)).join('\n') : raw
+}
+async function copySelected() {
+  try {
+    await copyText(selected())
+    // 终端视图里再按一次 Ctrl+C 就是发给设备的
+    if (!monitor.value) term?.clearSelection()
+    term?.focus()
+  } catch (e) {
+    toast.fail(e)
+  }
+}
+function onCopy(e: ClipboardEvent) {
+  if (!term?.hasSelection()) return
+  e.clipboardData?.setData('text/plain', selected())
+  e.preventDefault()
+  e.stopPropagation()
 }
 
 function download() {
   if (!term) return
-  // 自动折行的行接回上一行，保留原本的一行一条
-  const lines: string[] = []
   const buf = term.buffer.active
-  for (let i = 0; i < buf.length; i++) {
-    const row = buf.getLine(i)
-    if (!row) continue
-    const s = row.translateToString(true)
-    if (row.isWrapped && lines.length) lines[lines.length - 1] += s
-    else lines.push(s)
-  }
+  const lines = readRows(buf, { start: { x: 0, y: 0 }, end: { x: term.cols, y: buf.length - 1 } }, readOptions(true))
   while (lines.length && !lines[lines.length - 1]) lines.pop()
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' }))
@@ -268,6 +301,13 @@ onMounted(() => {
   term.onData((d) => {
     if (prefs.view === 'terminal' && canWrite.value) ws?.send(new TextEncoder().encode(d === '\r' ? prefs.lineEnding || '\r' : d))
   })
+  term.attachCustomKeyEventHandler((e) => {
+    if (e.type !== 'keydown' || !(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'c' || !term?.hasSelection()) return true
+    e.preventDefault()
+    void copySelected()
+    return false
+  })
+  term.onResize(onResize)
   resizeObs = new ResizeObserver(() => fit?.fit())
   resizeObs.observe(termEl.value!)
   connect()
@@ -275,6 +315,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   close()
+  window.clearTimeout(resized)
   resizeObs?.disconnect()
   term?.dispose()
   term = null
@@ -317,20 +358,21 @@ const monitor = computed(() => prefs.view === 'monitor')
         <SelectBox
           v-model="directions"
           :label="m('traffic.direction')"
-          :width="84"
+          :width="76"
           :disabled="!monitor"
           :why="m('traffic.monitorOnly')"
           :options="[{ value: 'both', label: 'RX+TX' }, { value: 'rx', label: 'RX' }, { value: 'tx', label: 'TX' }]"
         />
-        <SelectBox v-model="prefs.gapMs" :label="m('traffic.wrap')" :width="120" :disabled="!monitor" :why="m('traffic.monitorOnly')" :options="gaps" />
+        <SelectBox v-model="prefs.gapMs" :label="m('traffic.wrap')" :width="112" :disabled="!monitor" :why="m('traffic.monitorOnly')" :options="gaps" />
         <span class="set icons">
           <IconButton icon="clock" :label="m('traffic.timestamp')" :pressed="prefs.timestamp" :disabled="!monitor" :why="m('traffic.monitorOnly')" @click="prefs.timestamp = !prefs.timestamp" />
+          <IconButton icon="copytime" :label="m('traffic.copyPrefix')" :pressed="prefs.copyPrefix" :disabled="!monitor" :why="m('traffic.monitorOnly')" @click="prefs.copyPrefix = !prefs.copyPrefix" />
           <IconButton icon="pause" :label="m('traffic.pause')" :pressed="paused" @click="paused = !paused" />
           <IconButton icon="clear" :label="m('traffic.clear')" @click="clear" />
           <IconButton icon="dl" :label="m('ui.download')" @click="download" />
         </span>
       </div>
-      <div ref="termEl" class="term" />
+      <div ref="termEl" class="term" @copy.capture="onCopy" />
       <div class="send">
         <SelectBox v-model="prefs.sendTo" :label="m('traffic.sendTo')" :width="112" :options="[{ value: 'serial', label: m('traffic.toSerial') }, { value: 'client', label: m('traffic.toUser') }]" />
         <Seg v-model="prefs.sendHex" :label="m('traffic.format')" :options="[{ value: false, label: m('traffic.text') }, { value: true, label: 'HEX' }]" />
@@ -369,6 +411,9 @@ const monitor = computed(() => prefs.view === 'monitor')
 </template>
 
 <style scoped>
+.tools {
+  gap: 6px;
+}
 .icons {
   gap: 2px;
 }
@@ -376,8 +421,15 @@ const monitor = computed(() => prefs.view === 'monitor')
   flex: 1;
   min-height: 200px;
   background: #101418;
-  padding: 8px 0 8px var(--pad);
   overflow: hidden;
+}
+/* 留白放在 xterm 自己身上，它算行列数时才会扣除 */
+.term :deep(.xterm) {
+  height: 100%;
+  padding: 8px 0 8px var(--pad);
+}
+.term :deep(.xterm-viewport) {
+  background: none; /* 默认是纯黑，会在留白处露出来 */
 }
 .send {
   display: flex;

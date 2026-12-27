@@ -238,6 +238,34 @@ if (!readme && !only) {
       console.log(what + '\n  ' + found.join('\n  '))
     }
   }
+  // 折行后仍与正文对齐；复制时折行接回去，时间与方向按开关取舍
+  const rows = await run("[...document.querySelectorAll('.xterm-rows > div')].map((e) => e.textContent.replace(/\\xa0/g, ' ').trimEnd()).filter(Boolean)")
+  const at = rows.findIndex((r) => r.includes('Adding pool'))
+  const found0 = []
+  if (!/^ {18}\S/.test(rows[at + 1] ?? '')) found0.push('the wrapped part is not under the text: ' + JSON.stringify(rows.slice(at, at + 2)))
+  const edges = await run("(() => { const t = document.querySelector('.term').getBoundingClientRect(), s = document.querySelector('.xterm-screen').getBoundingClientRect(); return [t.right - s.right, t.bottom - s.bottom] })()")
+  if (edges[0] < 14) found0.push('the text runs under the scroll bar by ' + (14 - edges[0]) + ' px')
+  if (edges[1] < 0) found0.push('the last row is cut off')
+  const box = await run("(() => { const r = document.querySelector('.xterm-screen').getBoundingClientRect(); return { x: r.left, y: r.top, h: r.height / document.querySelectorAll('.xterm-rows > div').length } })()")
+  const press = (type, x, y, buttons = 1) => page('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons, clickCount: 1 })
+  await run("navigator.clipboard.writeText = (s) => ((window.copied = s), Promise.resolve())")
+  for (const [name, want] of [
+    ['with the time', /^\[[\d:.]+\] RX I \(720\) .*alignment of irom to the heap allocator\n\[[\d:.]+\] RX temp=41/],
+    ['without the time', /^I \(720\) .*alignment of irom to the heap allocator\ntemp=41/],
+  ]) {
+    await press('mousePressed', box.x + 1, box.y + (at + 0.5) * box.h)
+    await press('mouseMoved', box.x + 400, box.y + (at + 2.5) * box.h)
+    await press('mouseReleased', box.x + 400, box.y + (at + 2.5) * box.h, 0)
+    await page('Input.dispatchKeyEvent', { type: 'keyDown', key: 'c', code: 'KeyC', windowsVirtualKeyCode: 67, modifiers: 2 })
+    await page('Input.dispatchKeyEvent', { type: 'keyUp', key: 'c', code: 'KeyC', windowsVirtualKeyCode: 67, modifiers: 2 })
+    await run("new Promise((ok) => setTimeout(ok, 100))")
+    const got = await run('window.copied')
+    if (process.argv.includes('--moves')) console.log('copied', name, JSON.stringify(got))
+    if (!want.test(got ?? '')) found0.push('copying ' + name + ' gives ' + JSON.stringify(got))
+    await run("document.querySelectorAll('.icons button')[1].click()")
+    await run("new Promise((ok) => setTimeout(ok, 600))") // 免得下一次按下算作双击
+  }
+  check('a wrapped line', found0)
   const places = []
   for (const [rx, tx] of [[0, 0], [6144, 1048064], [1048064, 6144]]) {
     mock.setRates(rx, tx)

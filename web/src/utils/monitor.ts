@@ -36,6 +36,7 @@ export interface MonitorOptions {
   timestamp: boolean
   hex: boolean
   gapMs: number // 同方向闲置超过这么久另起一行，0 表示不按闲置断行
+  cols: number // 画面宽度，放不下的行折到正文之下；0 表示不折
 }
 
 const ESC = '\x1b['
@@ -49,6 +50,26 @@ const TAG: Record<number, string> = {
   [DIR_RX_WEB]: ESC + '35mRX' + RESET, // 洋红：本页送到 TCP 客户端
 }
 const HEX_PER_LINE = 16
+const MIN_TEXT = 20 // 正文剩下不到这么宽时不再对齐，交给 xterm 折行
+
+/** 每行开头时间与方向所占的列数。 */
+export const prefixWidth = (o: { timestamp: boolean }) => (o.timestamp ? 15 : 0) + 3
+
+/** 一个字符占几列，与 xterm 默认的宽度表一致（表情符号按一列）。 */
+function cellWidth(code: number): number {
+  if (code < 0x300) return 1
+  if (code <= 0x36f || (code >= 0x200b && code <= 0x200f) || (code >= 0xfe00 && code <= 0xfe0f)) return 0
+  const wide =
+    (code >= 0x1100 && code <= 0x115f) ||
+    (code >= 0x2e80 && code <= 0xa4cf && code !== 0x303f) ||
+    (code >= 0xac00 && code <= 0xd7a3) ||
+    (code >= 0xf900 && code <= 0xfaff) ||
+    (code >= 0xfe30 && code <= 0xfe6f) ||
+    (code >= 0xff00 && code <= 0xff60) ||
+    (code >= 0xffe0 && code <= 0xffe6) ||
+    (code >= 0x20000 && code <= 0x3fffd)
+  return wide ? 2 : 1
+}
 
 function pad(n: number, w = 2) {
   return String(n).padStart(w, '0')
@@ -64,7 +85,7 @@ export function isTx(dir: number) {
 }
 
 // MonitorRenderer 保存跨记录的行状态：当前行属于哪个方向、最后一次数据的时间、
-// 十六进制行已写了几个字节、刚以 CR 结束的行后面紧跟的 LF 要吞掉。
+// 当前行已写了几个字节（十六进制）或几列（文字）、刚以 CR 结束的行后面紧跟的 LF 要吞掉。
 export class MonitorRenderer {
   private open = false
   private dir = -1
@@ -85,9 +106,9 @@ export class MonitorRenderer {
 
   private prefix(time: number, cont = false): string {
     let s = ''
-    if (this.o.timestamp) s += cont ? ' '.repeat(15) : `${DIM}[${formatClock(time)}]${UNDIM} `
-    s += cont ? '   ' : TAG[this.dir] + ' '
-    return s
+    if (cont) return ' '.repeat(prefixWidth(this.o))
+    if (this.o.timestamp) s += `${DIM}[${formatClock(time)}]${UNDIM} `
+    return s + TAG[this.dir] + ' '
   }
 
   private endLine(): string {
@@ -137,6 +158,16 @@ export class MonitorRenderer {
       return out
     }
 
+    const left = prefixWidth(this.o)
+    const room = this.o.cols - left >= MIN_TEXT ? this.o.cols - left : Infinity
+    const put = (s: string, width: number) => {
+      if (this.col + width > room) {
+        out += '\r\n' + this.prefix(r.time, true)
+        this.col = 0
+      }
+      out += s
+      this.col += width
+    }
     const text = this.decoder(r.dir).decode(r.data, { stream: true })
     for (const ch of text) {
       if (ch === '\n' && this.skipLF) {
@@ -153,12 +184,50 @@ export class MonitorRenderer {
       }
       start()
       const code = ch.codePointAt(0)!
-      if (ch === '\t') out += ch
-      else if (code < 0x20 || code === 0x7f) out += `${DIM}<${code.toString(16).padStart(2, '0').toUpperCase()}>${UNDIM}`
-      else out += ch
+      if (ch === '\t') put(ch, 8 - ((left + this.col) % 8))
+      else if (code < 0x20 || code === 0x7f) put(`${DIM}<${code.toString(16).padStart(2, '0').toUpperCase()}>${UNDIM}`, 4)
+      else put(ch, cellWidth(code))
     }
     return out
   }
+}
+
+interface Rows {
+  getLine(y: number): { isWrapped: boolean; translateToString(trim?: boolean, from?: number, to?: number): string } | undefined
+}
+interface Range {
+  start: { x: number; y: number }
+  end: { x: number; y: number } // x 不含
+}
+
+/**
+ * 从画面取回文字：折下来的行接回上一行。left 为行首时间与方向的列数，终端视图为 0；withPrefix 为 false 时不取这一段。
+ * 折行与十六进制的续行行首都是空白，后者本来就是一行一行的，由 hex 区分。
+ */
+export function readRows(buf: Rows, { start, end }: Range, o: { left: number; withPrefix: boolean; hex: boolean }): string[] {
+  const lines: string[] = []
+  for (let y = start.y; y <= end.y; y++) {
+    const row = buf.getLine(y)
+    if (!row) continue
+    const from = y === start.y ? start.x : 0
+    const to = y === end.y ? end.x : undefined
+    const cut = (min: number) => (to !== undefined && to <= Math.max(from, min) ? '' : row.translateToString(true, Math.max(from, min), to))
+    if (row.isWrapped) {
+      if (lines.length) lines[lines.length - 1] += cut(0)
+      else lines.push(cut(0))
+      continue
+    }
+    const cont = o.left > 0 && !row.translateToString(false, 0, o.left).trim() && !!row.translateToString(true)
+    if (cont && !o.hex) {
+      if (lines.length) lines[lines.length - 1] += cut(o.left)
+      else lines.push(cut(o.left))
+      continue
+    }
+    // 只选到最后一行行首的时间，不算选了这一行
+    if (!o.withPrefix && y > start.y && to !== undefined && to <= o.left) continue
+    lines.push(cut(o.withPrefix ? 0 : o.left))
+  }
+  return lines
 }
 
 // parseHex 接受 "01 03 0A"、"01030A"、"0x01,0x03" 等写法。

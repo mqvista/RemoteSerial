@@ -494,6 +494,7 @@
   "traffic": {
     "badHex": "The HEX input is not valid",
     "clear": "Clear",
+    "copyPrefix": "Copy with time and direction",
     "direction": "Direction",
     "disconnected": "Not connected",
     "ending": "Line ending",

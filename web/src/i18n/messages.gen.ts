@@ -443,6 +443,7 @@ export interface MessageParams {
   'time.seconds': { count: string | number }
   'traffic.badHex': undefined
   'traffic.clear': undefined
+  'traffic.copyPrefix': undefined
   'traffic.direction': undefined
   'traffic.disconnected': undefined
   'traffic.ending': undefined

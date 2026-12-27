@@ -109,9 +109,10 @@ function record(dir, ms, data) {
   head.writeUInt32BE(data.length, 9)
   return Buffer.concat([head, data])
 }
-function traffic(text) {
+function traffic(text, long) {
   const hex = (line) => Buffer.from(line + '\r\n').toString('hex')
   const boot = [[0, hex('U-Boot 2024.01 (board rev C)')], [0, hex('DRAM:  512 MiB')], [0, hex('Loading kernel from eMMC ... done')], [0, hex('Starting application 3.2.1')], [0, hex('temp=41.8C  vin=24.1V  state=READY')], [1, hex('version')], [0, hex('app 3.2.1  build 1184  uptime 00:02:07')], [1, hex('get speed')], [0, hex('speed=1450 rpm')], [0, hex('temp=42.0C  vin=24.1V  state=RUN')]]
+  if (long) boot.splice(4, 0, [0, hex('I (720) psram: Adding pool of 35K of PSRAM memory gap generated due to end address alignment of irom to the heap allocator')])
   const rows = text ? boot : [[1, '01 03 00 00 00 0A C5 CD'], [0, '01 03 14 00 64 00 C8 01 2C 01 90 01 F4 02 58 02 BC 03 20 03 84 03 E8 A1 7C'], [1, '01 06 00 10 00 01 49 CF'], [0, '01 06 00 10 00 01 49 CF']]
   const start = Date.UTC(2026, 11, 27, 6, 2, 11, 204)
   return Buffer.concat(rows.map(([dir, hex], i) => record(dir, start + i * 480, Buffer.from(hex.replaceAll(' ', ''), 'hex'))))
@@ -166,7 +167,7 @@ export function start(port = 0) {
     sock.on('close', () => set.delete(sock))
     if (set === events) return sock.write(frame(1, Buffer.from(JSON.stringify({ type: 'status', status: scenes[scene].status }))))
     sock.write(frame(1, Buffer.from(JSON.stringify({ type: 'status', deviceOpen: true, dtr: true, rts: true, client: 'service-laptop', viewers: 1 }))))
-    sock.write(frame(2, traffic(req.url.includes('b1'))))
+    sock.write(frame(2, traffic(req.url.includes('b1'), scene !== 'demo')))
   })
   return new Promise((ok) => server.listen(port, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${server.address().port}`, setScene: (s) => (scene = s), flood, setRates, close: () => (flood(0), server.closeAllConnections(), server.close()) })))
 }

@@ -2217,6 +2217,11 @@ func TrafficClear() Msg {
 	return Msg{Code: "traffic.clear"}
 }
 
+// TrafficCopyPrefix: Copy with time and direction
+func TrafficCopyPrefix() Msg {
+	return Msg{Code: "traffic.copyPrefix"}
+}
+
 // TrafficDirection: Direction
 func TrafficDirection() Msg {
 	return Msg{Code: "traffic.direction"}
