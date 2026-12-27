@@ -68,6 +68,21 @@ function inspect(groups) {
       if (w > 1 && h > 1) out.push('overlap: ' + name(a.el) + ' and ' + name(b.el))
     }
   }
+  // 同一列的文字左边对齐；前面有图标、状态灯的不比
+  for (const table of document.querySelectorAll('main table')) {
+    const cols = []
+    for (const row of table.rows)
+      for (const cell of row.cells) {
+        const s = getComputedStyle(cell)
+        const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT, (n) => (n.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP)).nextNode()
+        if (!text || s.display !== 'table-cell' || /right|end|center/.test(s.textAlign) || cell.querySelector('svg,i,button:not(.more),input,select')) continue
+        const range = document.createRange()
+        range.selectNodeContents(text)
+        const x = range.getBoundingClientRect().left
+        const first = (cols[cell.cellIndex] ??= { x, cell })
+        if (Math.abs(first.x - x) > 1) out.push('not aligned with its column: ' + name(cell) + ' is off by ' + Math.round(x - first.x) + 'px')
+      }
+  }
   // 没有译文时会原样显示键名
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   while (walker.nextNode()) if (new RegExp('^(' + groups.join('|') + ')\\.\\w+$').test(walker.currentNode.data.trim())) out.push('missing text: ' + walker.currentNode.data)

@@ -4,7 +4,6 @@ import Page from '@/ui/Page.vue'
 import DataGrid, { type Column } from '@/ui/DataGrid.vue'
 import IconButton from '@/ui/IconButton.vue'
 import SelectBox from '@/ui/SelectBox.vue'
-import Tag from '@/ui/Tag.vue'
 import { errorText } from '@/ui/feedback'
 import { api } from '@/api'
 import type { LogEntry } from '@/api'
@@ -79,13 +78,20 @@ function download() {
     </template>
     <p v-if="failed" class="err fail">{{ failed }}</p>
     <DataGrid :label="m('nav.logs')" :columns="columns" :rows="entries ?? []" :row-key="(e) => e.id" :empty="entries ? m('ui.none') : ''">
-      <template #level="{ row }"><Tag v-if="row.level === 'WARN' || row.level === 'ERROR'" :kind="row.level === 'WARN' ? 'warn' : 'err'">{{ names[row.level]() }}</Tag><template v-else>{{ names[row.level]?.() ?? row.level }}</template></template>
+      <template #level="{ row }"><span :class="{ warn: row.level === 'WARN', bad: row.level === 'ERROR' }">{{ names[row.level]?.() ?? row.level }}</span></template>
       <template #attrs="{ row }"><button type="button" class="more mono" :class="{ wrapped: wrapped === row.id }" :aria-expanded="wrapped === row.id" @click="wrapped = wrapped === row.id ? null : row.id">{{ row.attrs }}</button></template>
     </DataGrid>
   </Page>
 </template>
 
 <style scoped>
+/* 只用文字颜色：加了底色就要留内边距，与同列其他行对不齐 */
+.warn {
+  color: var(--warn);
+}
+.bad {
+  color: var(--err);
+}
 .fail {
   padding: 8px var(--pad);
 }
