@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -15,13 +16,20 @@ type fakePort struct {
 	mode     Mode
 	dtr, rts bool
 	breaks   int
-	resets   int // 「DTR 关、RTS 开」出现的次数，开发板把它当作复位
+	seen     []string // 控制线经过的状态，D、R 为开
 }
 
 func (p *fakePort) lock() func() { p.mu.Lock(); return p.mu.Unlock }
 func (p *fakePort) lines() {
-	if !p.dtr && p.rts {
-		p.resets++
+	s := ""
+	if p.dtr {
+		s += "D"
+	}
+	if p.rts {
+		s += "R"
+	}
+	if n := len(p.seen); n == 0 || p.seen[n-1] != s {
+		p.seen = append(p.seen, s)
 	}
 }
 func (p *fakePort) GetMode() Mode                     { defer p.lock()(); return p.mode }
@@ -85,8 +93,8 @@ func TestClientDrivesServer(t *testing.T) {
 	}
 }
 
-// 打开串口时把两根线都关掉，不能让开发板重启；反过来打开两根线也一样。
-func TestSetLinesDoesNotReset(t *testing.T) {
+// 两根线只能先后改变，中间经过的状态不能让开发板误会：只开 RTS 是复位，只开 DTR 是要进下载模式，都关是取消。
+func TestSetLinesOrder(t *testing.T) {
 	near, far := net.Pipe()
 	defer near.Close()
 	port := &fakePort{dtr: true, rts: true}
@@ -94,18 +102,36 @@ func TestSetLinesDoesNotReset(t *testing.T) {
 	go func() { _, _ = io.Copy(io.Discard, near) }()
 	go func() { _ = s.Start(); _, _ = io.Copy(io.Discard, struct{ io.Reader }{s}) }()
 	c := &Client{conn: near}
-	for _, on := range []bool{false, true, false} {
-		if err := c.SetLines(on, on); err != nil {
+	for _, step := range []struct {
+		name     string
+		dtr, rts bool
+		want     string
+	}{
+		{"opening a port", false, false, "D "},
+		{"asking for download mode", true, false, "D"},
+		{"resetting into download mode", false, true, "DR R"},
+		{"releasing", false, false, ""},
+		{"opening for a terminal", true, true, "D DR"},
+		{"only RTS", false, true, "DR R"},
+		{"swapping back", true, false, "DR D"},
+	} {
+		port.mu.Lock()
+		port.seen = nil
+		port.mu.Unlock()
+		if err := c.SetLines(step.dtr, step.rts); err != nil {
 			t.Fatal(err)
 		}
-		for end := time.Now().Add(5 * time.Second); port.DTR() != on || port.RTS() != on; time.Sleep(time.Millisecond) {
+		for end := time.Now().Add(5 * time.Second); port.DTR() != step.dtr || port.RTS() != step.rts; time.Sleep(time.Millisecond) {
 			if time.Now().After(end) {
-				t.Fatalf("lines did not become %v", on)
+				t.Fatalf("%s: the lines did not change", step.name)
 			}
 		}
-	}
-	defer port.lock()()
-	if port.resets != 0 {
-		t.Errorf("the lines passed through the reset state %d times", port.resets)
+		time.Sleep(20 * time.Millisecond) // 等另一根线的命令也到
+		port.mu.Lock()
+		got := strings.Join(port.seen, " ")
+		port.mu.Unlock()
+		if got != step.want {
+			t.Errorf("%s: passed through %q, want %q", step.name, got, step.want)
+		}
 	}
 }

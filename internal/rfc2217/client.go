@@ -53,11 +53,12 @@ func (c *Client) SetMode(m Mode) error {
 	return c.send(append(b, command(cmdSetStopsize, []byte{stopToWire(m.StopBits)})...))
 }
 
-// SetLines 设置 DTR 与 RTS。两者只能先后改变，中间不能出现「DTR 关、RTS 开」：ESP32 等开发板把它当作复位，
-// 打开串口时设备就会重启。所以都要关时先关 RTS，其余先设 DTR。
+// SetLines 设置 DTR 与 RTS。本机的 USB 串口两根线同时变，这里只能先后改变，中间的状态不能有别的含义。
+// ESP32 等开发板把「DTR 关、RTS 开」当作复位，「DTR 开、RTS 关」当作要进下载模式，都关则取消。所以 DTR 要关时
+// 先设 RTS：都关掉时不经过复位，从要进下载模式到复位也不经过都关。
 func (c *Client) SetLines(dtr, rts bool) error {
 	first, second := command(cmdSetControl, []byte{dtrWire(dtr)}), command(cmdSetControl, []byte{rtsWire(rts)})
-	if !dtr && !rts {
+	if !dtr {
 		first, second = second, first
 	}
 	return c.send(append(first, second...))
