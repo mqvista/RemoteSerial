@@ -5,3 +5,8 @@ declare module '*.vue' {
   const component: DefineComponent<{}, {}, any>
   export default component
 }
+
+// 在 WebView2 里才有
+interface Window {
+  chrome?: { webview?: { postMessage(message: string): void } }
+}

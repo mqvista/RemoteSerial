@@ -11,21 +11,14 @@ import (
 	"context"
 	_ "embed"
 	"encoding/binary"
-	"fmt"
 	"log/slog"
-	"net"
-	"os"
 	"os/exec"
-	"path/filepath"
-	"reflect"
 	"runtime"
 	"sync"
 	"time"
 	"unsafe"
 
 	"fyne.io/systray"
-	webview2 "github.com/jchv/go-webview2"
-	"github.com/jchv/go-webview2/pkg/edge"
 	"golang.org/x/sys/windows"
 
 	"rsagent/internal/i18n"
@@ -56,7 +49,7 @@ type Shell struct {
 	quitOnce sync.Once
 
 	mu          sync.Mutex
-	wv          webview2.WebView
+	hwnd        uintptr // 窗口，关闭后可能只是隐藏；0 为没有
 	noWebView2  bool
 	statusTitle string
 	items       *trayItems
@@ -79,14 +72,9 @@ func New(o Options) *Shell {
 func (s *Shell) Open() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.wv != nil {
-		hwnd := uintptr(s.wv.Window())
-		// 刚关闭的窗口先隐藏，过一会儿才销毁，这期间 wv 仍在；按没有窗口处理，否则这次点击会丢。
-		// 最小化的窗口仍算可见
-		if visible, _, _ := procIsWindowVisible.Call(hwnd); visible != 0 {
-			bringToFront(hwnd)
-			return
-		}
+	if s.hwnd != 0 {
+		_, _, _ = procPostMessageW.Call(s.hwnd, msgOpen, 0, 0)
+		return
 	}
 	select {
 	case s.openCh <- struct{}{}:
@@ -98,10 +86,10 @@ func (s *Shell) Open() {
 func (s *Shell) Visible() (visible, known bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.wv == nil {
+	if s.hwnd == 0 {
 		return false, true
 	}
-	v, _, _ := procIsWindowVisible.Call(uintptr(s.wv.Window()))
+	v, _, _ := procIsWindowVisible.Call(s.hwnd)
 	return v != 0, true
 }
 
@@ -110,10 +98,9 @@ func (s *Shell) Quit() {
 	s.quitOnce.Do(func() {
 		close(s.quitCh)
 		s.mu.Lock()
-		wv := s.wv
-		s.mu.Unlock()
-		if wv != nil {
-			wv.Destroy()
+		defer s.mu.Unlock()
+		if s.hwnd != 0 {
+			_, _, _ = procPostMessageW.Call(s.hwnd, msgQuit, 0, 0)
 		}
 	})
 }
@@ -128,6 +115,10 @@ func (s *Shell) Run(ctx context.Context) error {
 		s.applyTrayLabels()
 	})
 	go s.runTray(baseURL)
+	go func() { // 窗口开着时主线程在处理消息，看不到 ctx
+		<-ctx.Done()
+		s.Quit()
+	}()
 	if !s.o.Background {
 		s.Open()
 	}
@@ -146,38 +137,6 @@ func (s *Shell) Run(ctx context.Context) error {
 	}
 }
 
-// startingPage 在 core 开始监听之前显示。通常一闪而过，所以文字迟一点才出现。
-const startingPage = `<!doctype html><meta charset="utf-8"><style>
-body{margin:0;height:100vh;display:grid;place-items:center;background:#fff;color:#6b7280;font:14px "Segoe UI","Microsoft YaHei UI",sans-serif}
-p{animation:a 0s .6s both}@keyframes a{from{visibility:hidden}to{visibility:visible}}
-</style><p>%s</p>`
-
-// hideLinkAddress 关掉鼠标停在链接上时左下角弹出的网址。go-webview2 没有给出这个设置，只能从它的内部
-// 取出浏览器对象；库改了结构就取不到，那时网址照旧显示，不影响使用。
-func hideLinkAddress(wv webview2.WebView) {
-	v := reflect.ValueOf(wv)
-	if v.Kind() != reflect.Pointer || v.Elem().Kind() != reflect.Struct {
-		return
-	}
-	b := v.Elem().FieldByName("browser")
-	if !b.IsValid() || b.Kind() != reflect.Interface || b.Elem().Type() != reflect.TypeFor[*edge.Chromium]() {
-		return
-	}
-	if settings, err := (*edge.Chromium)(b.Elem().UnsafePointer()).GetSettings(); err == nil {
-		_ = settings.PutIsStatusBarEnabled(false)
-	}
-}
-
-// listening 查看本机端口有没有人监听。Windows 会反复重试被拒绝的连接，不设短的期限要等约两秒。
-func listening(addr string) bool {
-	c, err := net.DialTimeout("tcp", addr, 250*time.Millisecond)
-	if err != nil {
-		return false
-	}
-	_ = c.Close()
-	return true
-}
-
 func (s *Shell) showWindow(url string) {
 	s.mu.Lock()
 	noWV := s.noWebView2
@@ -186,67 +145,14 @@ func (s *Shell) showWindow(url string) {
 		openBrowser(url)
 		return
 	}
-
-	dataPath := filepath.Join(os.Getenv("LOCALAPPDATA"), "RemoteSerial", "webview2")
-	_ = os.MkdirAll(dataPath, 0o755)
-
-	var wv webview2.WebView
-	func() {
-		defer func() {
-			if r := recover(); r != nil {
-				s.o.Log.Error("WebView2 window creation crashed", "err", fmt.Sprint(r))
-				wv = nil
-			}
-		}()
-		wv = webview2.NewWithOptions(webview2.WebViewOptions{
-			DataPath:  dataPath,
-			AutoFocus: true,
-			WindowOptions: webview2.WindowOptions{
-				Title: appName,
-				// 声明 DPI 感知后尺寸按物理像素计，换算后与 100% 缩放下观感一致
-				Width:  scaled(1100),
-				Height: scaled(720),
-				Center: true,
-			},
-		})
-	}()
-	if wv == nil {
-		s.mu.Lock()
-		s.noWebView2 = true
-		s.mu.Unlock()
-		s.o.Log.Error("cannot create the WebView2 window, the WebView2 runtime may be missing; using the system browser instead")
-		messageBox("rsagent", i18n.T(msg.TrayNoWebView()))
-		openBrowser(url)
+	if s.runWindow(url) {
 		return
 	}
-
 	s.mu.Lock()
-	s.wv = wv
-	select {
-	case <-s.openCh: // 窗口创建期间又点了一次（如双击图标），不留到关闭之后再弹出来
-	default:
-	}
+	s.noWebView2 = true
 	s.mu.Unlock()
-	setWindowIcon(uintptr(wv.Window()))
-	hideLinkAddress(wv)
-	// core 与窗口同时启动，端口还没有监听就打开页面，看到的是 WebView2 自带的错误页
-	wv.SetHtml(fmt.Sprintf(startingPage, i18n.T(msg.TrayStarting())))
-	closed := make(chan struct{})
-	go func() {
-		for !listening(s.o.Listen) {
-			select {
-			case <-closed:
-				return
-			case <-time.After(50 * time.Millisecond):
-			}
-		}
-		wv.Dispatch(func() { wv.Navigate(url) })
-	}()
-	wv.Run()
-	close(closed)
-	s.mu.Lock()
-	s.wv = nil
-	s.mu.Unlock()
+	messageBox("rsagent", i18n.T(msg.TrayNoWebView()))
+	openBrowser(url)
 }
 
 // ---- 托盘 ----
@@ -398,27 +304,27 @@ func setWindowIcon(hwnd uintptr) {
 		iconBig   = 1
 		smCXIcon  = 11
 		smCXSmall = 49
-		lrDefault = 0x00000000
-		verNT     = 0x00030000
 	)
 	for _, e := range []struct {
 		metric uintptr
 		base   int // 100% 缩放时的边长
 		which  uintptr
 	}{{smCXIcon, 32, iconBig}, {smCXSmall, 16, iconSmall}} {
-		size := metricForWindow(hwnd, e.metric, e.base)
-		img := icoEntry(iconICO, size)
-		if len(img) == 0 {
-			continue
-		}
-		h, _, _ := procCreateIconFromResEx.Call(
-			uintptr(unsafe.Pointer(&img[0])), uintptr(len(img)), 1, verNT,
-			uintptr(size), uintptr(size), lrDefault,
-		)
-		if h != 0 {
+		if h := loadIcon(metricForWindow(hwnd, e.metric, e.base)); h != 0 {
 			_, _, _ = procSendMessageW.Call(hwnd, wmSetIcon, e.which, h)
 		}
 	}
+}
+
+// loadIcon 从嵌入的 ICO 里取指定边长的图标，失败时为 0。
+func loadIcon(size int) uintptr {
+	const verNT = 0x00030000
+	img := icoEntry(iconICO, size)
+	if len(img) == 0 {
+		return 0
+	}
+	h, _, _ := procCreateIconFromResEx.Call(uintptr(unsafe.Pointer(&img[0])), uintptr(len(img)), 1, verNT, uintptr(size), uintptr(size), 0)
+	return h
 }
 
 // icoEntry 从 ICO 容器里取出边长不小于 size 的最小一档（PNG 或 DIB）；都不够大时取最大的。

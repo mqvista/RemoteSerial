@@ -476,7 +476,6 @@ export interface MessageParams {
   'tray.open': undefined
   'tray.quit': undefined
   'tray.quitTip': undefined
-  'tray.starting': undefined
   'tray.status': { used: string | number; total: string | number }
   'ui.add': undefined
   'ui.address': undefined

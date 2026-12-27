@@ -529,7 +529,6 @@
     "open": "開啟儀表板",
     "quit": "結束",
     "quitTip": "系統服務會繼續執行",
-    "starting": "正在啟動",
     "status": "使用中的序列埠：{used}/{total}"
   },
   "ui": {

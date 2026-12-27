@@ -529,7 +529,6 @@
     "open": "Open dashboard",
     "quit": "Quit",
     "quitTip": "A system service keeps running",
-    "starting": "Starting",
     "status": "Serial ports in use: {used}/{total}"
   },
   "ui": {

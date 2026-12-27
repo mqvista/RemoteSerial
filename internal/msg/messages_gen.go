@@ -2382,11 +2382,6 @@ func TrayQuitTip() Msg {
 	return Msg{Code: "tray.quitTip"}
 }
 
-// TrayStarting: Starting
-func TrayStarting() Msg {
-	return Msg{Code: "tray.starting"}
-}
-
 // TrayStatus: Serial ports in use: {used}/{total}
 func TrayStatus(used, total any) Msg {
 	return Msg{Code: "tray.status", Args: map[string]any{"used": used, "total": total}}
