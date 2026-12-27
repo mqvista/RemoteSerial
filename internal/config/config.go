@@ -294,14 +294,22 @@ func Load(path string) (cfg *Config, created bool, err error) {
 	}
 	cfg.Version = CurrentVersion
 	cfg.normalize()
-	// 有「允许连入」之前，tailnet 节点在线就能连入；升级后仍然开着，新设备与其他通道一样要授权
+	// 有「允许连入」之前，tailnet 节点在线就能连入，升级后仍然开着。要不要授权也照旧：没有通道设置的旧配置
+	// 只有 Tailscale 一个入口，允许清单为空就是不需授权；填过清单的本来就有限制，改为需要授权
 	var old struct {
-		Channels struct {
+		Channels *struct {
 			Tailscale *TailscaleChannel `json:"tailscale"`
 		} `json:"channels"`
+		Access struct {
+			AllowedLogins []string `json:"allowedLogins"`
+		} `json:"access"`
 	}
-	if _ = json.Unmarshal(data, &old); old.Channels.Tailscale == nil {
+	_ = json.Unmarshal(data, &old)
+	if old.Channels == nil || old.Channels.Tailscale == nil {
 		cfg.Channels.Tailscale.Enabled = true
+	}
+	if old.Channels == nil {
+		cfg.Channels.Open = len(old.Access.AllowedLogins) == 0
 	}
 	if cfg.Update.URL == "" {
 		cfg.Update.URL = DefaultUpdateURL
