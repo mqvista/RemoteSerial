@@ -199,7 +199,7 @@ func TestEditing(t *testing.T) {
 	}
 
 	// 两个设备不能用同一个本机端口；自动分配的端口避开已分配的
-	f := Forward{Target: link.TargetSerial, Device: "b1", Form: link.FormRaw}
+	f := Forward{Target: link.TargetSerial, Device: "b1", Form: link.FormRaw, Enabled: true}
 	p1, err := m.SetForward(a, f)
 	if err != nil || p1 == 0 {
 		t.Fatal(p1, err)

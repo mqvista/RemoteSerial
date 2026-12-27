@@ -238,6 +238,7 @@ export interface MessageParams {
   'serial.badIdleTimeout': { name: string | number }
   'serial.badValue': { name: string | number; field: string | number; value: string | number }
   'serial.baud': undefined
+  'serial.busy': undefined
   'serial.busyElsewhere': undefined
   'serial.busyShared': { port: string | number; name: string | number }
   'serial.byPort': undefined
@@ -566,8 +567,15 @@ export interface MessageParams {
   'update.upToDate': undefined
   'update.update': undefined
   'virtual.attachFailed': undefined
+  'virtual.badInstaller': undefined
+  'virtual.creating': undefined
+  'virtual.driver': undefined
+  'virtual.installFailed': undefined
+  'virtual.installText': undefined
   'virtual.noDriver': undefined
   'virtual.noPort': undefined
+  'virtual.removeText': undefined
   'virtual.removed': undefined
+  'virtual.serial': undefined
   'virtual.unsupported': undefined
 }

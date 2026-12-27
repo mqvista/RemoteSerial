@@ -39,6 +39,7 @@ type peerLink struct {
 	path     Path
 	conns    map[*conn]struct{}
 	forwards map[string]*forwarder
+	virtuals map[string]*virtual
 }
 
 func (m *Manager) startLink(r Remote) *peerLink {
@@ -46,7 +47,7 @@ func (m *Manager) startLink(r Remote) *peerLink {
 		m: m, saved: r, dialer: m.newDialer(r.Address),
 		done: make(chan struct{}), retry: make(chan struct{}, 1),
 		state: StateConnecting, since: time.Now(),
-		conns: map[*conn]struct{}{}, forwards: map[string]*forwarder{},
+		conns: map[*conn]struct{}{}, forwards: map[string]*forwarder{}, virtuals: map[string]*virtual{},
 	}
 	l.ctx, l.cancel = context.WithCancel(m.ctx)
 	go func() {
@@ -56,10 +57,11 @@ func (m *Manager) startLink(r Remote) *peerLink {
 	return l
 }
 
-// stop 断开连接并关闭本机端口，返回时都已结束。
+// stop 断开连接，关闭本机端口与虚拟串口，返回时都已结束。
 func (l *peerLink) stop() {
 	l.cancel()
 	l.setForwards(nil)
+	l.setVirtuals(nil)
 	<-l.done
 }
 

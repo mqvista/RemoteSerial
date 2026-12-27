@@ -40,6 +40,7 @@ type Status struct {
 	Service  ServiceStatus  `json:"service"`
 	Firewall FirewallStatus `json:"firewall"`
 	WebView2 WebView2Status `json:"webview2"`
+	USBIP    USBIPStatus    `json:"usbip"`
 	AutoLogo AutoLogon      `json:"autoLogon"`
 	Login    LoginItem      `json:"loginItem"`
 }
@@ -86,6 +87,13 @@ type WebView2Status struct {
 	Version   string `json:"version,omitempty"`
 }
 
+// USBIPStatus 是虚拟串口驱动（usbip-win2，R-011）的状态。
+type USBIPStatus struct {
+	Supported bool   `json:"supported"`
+	Installed bool   `json:"installed"`
+	Version   string `json:"version,omitempty"`
+}
+
 // AutoLogon 是 Windows 自动登录配置的状态，只读。
 type AutoLogon struct {
 	Supported bool   `json:"supported"`
@@ -113,6 +121,8 @@ const (
 	ActionFirewallAdd     = "firewall-add"
 	ActionFirewallRemove  = "firewall-remove"
 	ActionWebView2Install = "webview2-install"
+	ActionUSBIPInstall    = "usbip-install" // 虚拟串口的驱动
+	ActionUSBIPRemove     = "usbip-remove"
 	ActionUpdateApply     = "update-apply" // 用已下载的新程序替换可执行文件
 	ActionLoginEnable     = "login-enable" // macOS：登录后启动 .app
 	ActionLoginDisable    = "login-disable"
@@ -124,6 +134,7 @@ var Actions = []string{
 	ActionServiceInstall, ActionServiceRemove, ActionServiceStart, ActionServiceStop, ActionServiceRestart,
 	ActionFirewallAdd, ActionFirewallRemove,
 	ActionWebView2Install,
+	ActionUSBIPInstall, ActionUSBIPRemove,
 	ActionUpdateApply,
 	ActionLoginEnable, ActionLoginDisable,
 }

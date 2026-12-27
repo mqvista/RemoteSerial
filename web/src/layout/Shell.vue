@@ -113,13 +113,13 @@ provide(menuKey, { narrow, open, show })
             :off="r.state !== 'online'"
           />
           <TreeLink
-            v-for="f in r.forwards.filter((x) => x.target === 'serial' && x.enabled)"
+            v-for="f in r.forwards.filter((x) => x.target === 'serial' && (x.enabled || x.virtual))"
             :key="r.id + f.device"
             kid
             :to="{ name: 'remote', params: { id: r.id } }"
             icon="serial"
             :label="f.name || f.device || ''"
-            :meta="':' + f.port"
+            :meta="f.virtualPort || (f.enabled ? ':' + f.port : '')"
             :off="r.state !== 'online'"
           />
         </template>

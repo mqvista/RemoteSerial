@@ -180,6 +180,7 @@ export interface Status {
   update: { available: boolean; latest?: string; downloaded?: string }
   access?: AccessStatus // 不可用时没有
   remotes: RemoteStatus[]
+  virtualSerial: { supported: boolean; installed: boolean }
 }
 
 export type Channel = 'tailscale' | 'tailcat' | 'direct'
@@ -255,12 +256,16 @@ export interface RemoteForwardConfig {
   port: number // 0 为自动选择
   form?: 'control' | 'raw' // control 带波特率与控制线（RFC2217）
   enabled: boolean
+  virtual?: boolean // 另在本机给出虚拟串口，与本机端口各自开关
 }
 
 export interface RemoteForward extends RemoteForwardConfig {
   listening: boolean
   clients: number
   problem?: MsgPayload
+  virtualPort?: string
+  virtualOpen?: boolean
+  virtualProblem?: MsgPayload
 }
 
 export interface LogEntry {
@@ -430,6 +435,7 @@ export interface DeployStatus {
   service: { supported: boolean; installed: boolean; running: boolean; enabled?: boolean; manager?: string; packaged?: string; binary?: string; detail?: string }
   firewall: { supported: boolean; installed: boolean; udpPort: number }
   webview2: { supported: boolean; installed: boolean; version?: string }
+  usbip: { supported: boolean; installed: boolean; version?: string } // 虚拟串口的驱动
   autoLogon: { supported: boolean; enabled: boolean; user?: string }
   loginItem?: { supported: boolean; enabled: boolean; bundle?: string; detail?: string }
 }
@@ -452,6 +458,8 @@ export type DeployAction =
   | 'firewall-add'
   | 'firewall-remove'
   | 'webview2-install'
+  | 'usbip-install'
+  | 'usbip-remove'
   | 'login-enable'
   | 'login-disable'
 

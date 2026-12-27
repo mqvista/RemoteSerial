@@ -2,11 +2,14 @@ package main
 
 import (
 	"bufio"
+	"cmp"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -71,11 +74,19 @@ func (c *cli) remoteCmd() *cobra.Command {
 	edit.MarkFlagsOneRequired("name", "address", "token")
 
 	var port int
-	var raw bool
+	var raw, virtual bool
 	open := on("open <remote> <device>|web", "Open a remote serial port or admin page on a local port", cobra.ExactArgs(2), func(a *apiClient, r remote.Status, args []string) error {
 		f, err := findForward(r, args[0])
 		if err != nil {
 			return err
+		}
+		for _, x := range r.Forwards { // 两种方式各自开关，不互相影响
+			if x.Target == f.Target && x.Device == f.Device {
+				f.Port, f.Form, f.Enabled, f.Virtual = x.Port, x.Form, x.Enabled, x.Virtual
+			}
+		}
+		if virtual {
+			return openVirtual(a, r, f)
 		}
 		f.Port, f.Enabled = port, true
 		if f.Target == link.TargetSerial {
@@ -92,7 +103,10 @@ func (c *cli) remoteCmd() *cobra.Command {
 		return nil
 	})
 	open.Flags().IntVar(&port, "port", 0, "local port; 0 picks a free one")
+	open.Flags().BoolVar(&virtual, "virtual", false, "create a virtual serial port instead of a local port; needs the driver (rsagent deploy usbip-install)")
 	open.Flags().BoolVar(&raw, "raw", false, "plain TCP instead of RFC 2217; the baud rate then stays as set on the remote")
+	open.MarkFlagsMutuallyExclusive("virtual", "port")
+	open.MarkFlagsMutuallyExclusive("virtual", "raw")
 
 	return group(&cobra.Command{Use: "remote", Short: "Use serial ports of other computers"},
 		&cobra.Command{Use: "list", Short: "Show the saved remotes, their serial ports and local ports", Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error { return c.remoteList() }},
@@ -119,7 +133,7 @@ from stdin because they are secrets. On the remote, "rsagent channel address" pr
 			return err
 		}),
 		open,
-		on("close <remote> <device>|web", "Close a local port", cobra.ExactArgs(2), func(a *apiClient, r remote.Status, args []string) error {
+		on("close <remote> <device>|web", "Close a local port and remove the virtual serial port", cobra.ExactArgs(2), func(a *apiClient, r remote.Status, args []string) error {
 			f, err := findForward(r, args[0])
 			if err != nil {
 				return err
@@ -129,6 +143,36 @@ from stdin because they are secrets. On the remote, "rsagent channel address" pr
 			return err
 		}),
 	)
+}
+
+// openVirtual 开启虚拟串口并等到系统分配串口名。
+func openVirtual(a *apiClient, r remote.Status, f remote.Forward) error {
+	if f.Target != link.TargetSerial {
+		return errors.New("only serial ports can be virtual")
+	}
+	f.Form, f.Virtual = cmp.Or(f.Form, link.FormControl), true
+	if _, err := a.call("PUT", remotePath(r)+"/forwards", f); err != nil {
+		return err
+	}
+	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(500 * time.Millisecond) {
+		now, err := findRemote(a, r.ID)
+		if err != nil {
+			return err
+		}
+		for _, x := range now.Forwards {
+			if x.Target != f.Target || x.Device != f.Device {
+				continue
+			}
+			if x.VirtualPort != "" {
+				fmt.Println(x.VirtualPort)
+				return nil
+			}
+			if x.VirtualProblem != nil {
+				return errors.New(x.VirtualProblem.In("en"))
+			}
+		}
+	}
+	return errors.New("the system did not create a serial port in time; see rsagent remote list")
 }
 
 func remotePath(r remote.Status) string { return "/api/remotes/" + url.PathEscape(r.ID) }
@@ -261,6 +305,14 @@ func (c *cli) remoteList() error {
 				local[f.Target+"/"+f.Device] = (&apiError{Payload: *f.Problem}).english()
 			case f.Enabled:
 				local[f.Target+"/"+f.Device] = "closed"
+			}
+			virtual := f.VirtualPort
+			if f.VirtualProblem != nil {
+				virtual = f.VirtualProblem.In("en")
+			}
+			if virtual != "" {
+				k := f.Target + "/" + f.Device
+				local[k] = strings.TrimSpace(virtual + "  " + local[k])
 			}
 		}
 		if r.Info != nil {

@@ -38,7 +38,7 @@ flowchart LR
 
 三者互相独立（R-010）：任何设备可以用它支持的任一方式、经任一可用的通道使用。
 
-| 设备 | 网络端口 | 本机端口 | 虚拟串口 ◇ | 虚拟 USB |
+| 设备 | 网络端口 | 本机端口 | 虚拟串口 | 虚拟 USB |
 |---|---|---|---|---|
 | 串口 | 裸 TCP、RFC2217 | ✓ | ✓ | — |
 | 局域网段 | 子网路由（只走 Tailscale） | — | — | — |
@@ -71,14 +71,15 @@ flowchart LR
 | `cmd/tsprobe` | 联调用的临时 tailnet 节点 |
 | `internal/app` | 装配：core 的启动与退出、管理界面的监听、代理、状态文件、桌面模式 |
 | `internal/bridge` | 串口桥接；`Manager` 按配置与网络状态启停各桥接 |
-| `internal/rfc2217` | RFC2217 服务端 |
+| `internal/rfc2217` | RFC2217 的服务端与客户端 |
 | `internal/tsnode` | Tailscale 节点：内置 tsnet，或经 LocalAPI 使用本机的 tailscaled |
 | `internal/systs` | 本机 Tailscale 的检测（各平台）；OpenWrt 上的安装、启动与防火墙 |
 | `internal/link` | 三个通道共用的握手协议、设备清单的推送、远端地址的写法 |
 | `internal/secret` | 密钥与令牌的加密保存 |
 | `internal/access` | 被控端：Tailcat 与直连的监听、信任名单、待批准、令牌、当前接入 |
 | `internal/fsutil` | 小文件的原子保存 |
-| `internal/remote` | 控制端：已保存的远端、拨号、重连、本机端口 |
+| `internal/remote` | 控制端：已保存的远端、拨号、重连、本机端口、虚拟串口 |
+| `internal/vserial` | 虚拟串口：模拟 USB 串口设备，经 USB/IP 交给系统的驱动（R-011） |
 | `internal/web` | HTTP API、来源识别与登录、事件推送、网页终端、嵌入的前端 |
 | `internal/config` | 配置文件与数据目录布局 |
 | `internal/deploy` | 开机启动、系统服务、防火墙、WebView2、提权子进程 |

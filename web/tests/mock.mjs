@@ -41,11 +41,12 @@ export const status = {
     ],
     sessions: [{ id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'serial', device: 'b4', relay: 'Sydney', since: ago(95) }],
   },
+  virtualSerial: { supported: true, installed: true },
   remotes: [
     {
       id: 'r1', name: 'Workshop 3', channel: 'tailcat', address: 'tc…GQEu', hasToken: false, enabled: true, state: 'online', since: ago(11520), rttMs: 4.2, path: { addr: '203.0.113.8:41641' },
       info: { name: 'WORKSHOP-3', version: '0.7.0', os: 'windows', devices: [device('b1', 'PLC programming port', 'COM1', '19200 8E1'), device('b2', 'Temperature meter', 'COM4', '9600 8N1', { user: 'night shift' }), device('b3', 'Printer', 'COM5', '9600 8N1', { code: 'DEVICE_STOPPED' })] },
-      forwards: [forward('b1', 'PLC programming port', 2230, { clients: 1 }), forward('b2', 'Temperature meter', 2231, { problem: { code: 'link.BUSY' } })],
+      forwards: [forward('b1', 'PLC programming port', 2230, { enabled: false, listening: false, virtual: true, virtualPort: 'COM5', virtualOpen: true }), forward('b2', 'Temperature meter', 2231, { problem: { code: 'link.BUSY' } })],
     },
     { id: 'r2', name: 'Test bench', channel: 'direct', address: '192.0.2.40:7891', hasToken: true, enabled: true, state: 'offline', problem: { code: 'remote.unreachable', detail: 'dial tcp 192.0.2.40:7891: i/o timeout' }, path: {}, info: { name: 'BENCH', version: '0.7.0', os: 'linux', devices: [device('b1', 'Load cell', 'ttyUSB0', '57600 8N1')] }, forwards: [forward('b1', 'Load cell', 2232)] },
     { id: 'r3', name: 'New site', channel: 'tailcat', address: 'tc…9fKa', hasToken: false, enabled: true, state: 'pairing', problem: { code: 'link.PAIRING_REQUIRED' }, path: {}, forwards: [] },
@@ -78,7 +79,7 @@ const replies = {
   'console': { port: 7890, lan: false, listen: '127.0.0.1:7890', bind: '', webPort: 80, passwordSet: true, live: true },
   'proxy': { url: '', update: false, tailscale: false, backend: 'embedded', system: false, systemHooked: false, packageHttpOnly: false },
   'update/status': { current: '0.7.0', platform: 'windows-amd64', url: config.update.url, autoCheck: true, checking: false, lastCheck: ago(5000), available: true, latest: { version: '0.8.0', notes: 'Virtual serial ports\nRemote updates', size: 31457280, url: '', sha256: '' }, downloading: false, received: 0, total: 0 },
-  'deploy/status': { os: 'windows', platform: 'windows', elevated: false, exePath: 'C:\\Program Files\\RemoteSerial\\rsagent.exe', dataDir: status.dataDir, mode: 'service', hasShell: true, task: { supported: true, installed: true, runLevel: 'Highest' }, service: { supported: true, installed: true, running: true }, firewall: { supported: true, installed: true, udpPort: 41641 }, webview2: { supported: true, installed: true, version: '142.0.3595.80' }, autoLogon: { supported: true, enabled: false } },
+  'deploy/status': { os: 'windows', platform: 'windows', elevated: false, exePath: 'C:\\Program Files\\RemoteSerial\\rsagent.exe', dataDir: status.dataDir, mode: 'service', hasShell: true, task: { supported: true, installed: true, runLevel: 'Highest' }, service: { supported: true, installed: true, running: true }, firewall: { supported: true, installed: true, udpPort: 41641 }, webview2: { supported: true, installed: true, version: '142.0.3595.80' }, usbip: { supported: true, installed: true, version: '0.9.8.1' }, autoLogon: { supported: true, enabled: false } },
 }
 
 /** 登录前的样子：检查登录、二维码与空表格。 */

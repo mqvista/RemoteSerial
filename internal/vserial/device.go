@@ -248,6 +248,10 @@ func (d *device) discard() bool {
 func (d *device) relay(ctx context.Context, r Remote) error {
 	defer context.AfterFunc(ctx, func() { _ = r.Close() })()
 	d.mu.Lock()
+	// 打开时系统会连着设几次参数与控制线，只送最后的结果：多余的跳变会让靠 DTR、RTS 复位的板子重启
+	for len(d.out) > 0 && d.out[0].set != nil {
+		d.take(d.pop())
+	}
 	first := d.applied
 	d.mu.Unlock()
 	if first.mode.Baud > 0 {

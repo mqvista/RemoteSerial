@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 import { api, hasNativeDeploy, nativeDeploy } from '@/api'
 import type { DeployAction, DeployStatus } from '@/api'
 import { connected, status } from '@/stores/status'
-import { toast } from '@/ui/feedback'
+import { confirm, toast } from '@/ui/feedback'
 import { m, payloadText } from '@/i18n/msg'
 
 export const deploy = ref<DeployStatus | null>(null)
@@ -41,6 +41,11 @@ watch(
   () => status.value?.mode,
   (now, old) => now && old && now !== old && settled(),
 )
+
+/** 安装虚拟串口的驱动；取消或失败时返回 false。 */
+export async function installDriver(): Promise<boolean> {
+  return (await confirm(m('virtual.driver'), m('virtual.installText'), m('ui.install'))) && (await runDeploy('usbip-install'))
+}
 
 export async function runDeploy(action: DeployAction): Promise<boolean> {
   running.value = action

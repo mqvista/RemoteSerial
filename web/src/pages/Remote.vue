@@ -17,6 +17,7 @@ import SwitchBox from '@/ui/SwitchBox.vue'
 import Tag from '@/ui/Tag.vue'
 import TextBox from '@/ui/TextBox.vue'
 import { confirm, toast } from '@/ui/feedback'
+import { installDriver } from '@/settings/deploy'
 import { api } from '@/api'
 import type { RemoteForwardConfig, RemoteState } from '@/api'
 import { refresh, status } from '@/stores/status'
@@ -37,6 +38,7 @@ const tabs = computed(() => [
 const tagKind: Record<RemoteState, 'ok' | 'warn' | 'err' | ''> = { online: 'ok', pairing: 'warn', connecting: '', refused: 'err', offline: 'err', off: '' }
 
 const busy = ref(false)
+const undo = ref(0) // 没有改成时加一，让开关回到原来的样子
 async function run(fn: () => Promise<unknown>): Promise<boolean> {
   busy.value = true
   try {
@@ -44,6 +46,7 @@ async function run(fn: () => Promise<unknown>): Promise<boolean> {
     return true
   } catch (e) {
     toast.fail(e)
+    undo.value++
     return false
   } finally {
     await refresh()
@@ -59,8 +62,10 @@ interface Row {
   params: string
   state: string
   bad: boolean
+  why?: string // 悬停时的完整说明
   forward: RemoteForwardConfig
   listening: boolean
+  com: string
 }
 const rows = computed<Row[]>(() => {
   const r = remote.value
@@ -68,30 +73,43 @@ const rows = computed<Row[]>(() => {
   const devices = r.info?.devices ?? []
   const list: Row[] = devices.map((d) => {
     const f = r.forwards.find((x) => x.target === 'serial' && x.device === d.id)
+    const problem = f?.problem ?? f?.virtualProblem
     const code = d.code === 'DEVICE_STOPPED' ? m('serial.stopped') : d.code ? payloadText({ code: `link.${d.code}` }) : ''
     return {
       id: d.id,
-      name: d.name || d.id,
+      name: d.name || portName(d.port) || d.id,
       port: portName(d.port),
       params: d.params ?? '',
-      state: r.state !== 'online' ? '' : f?.problem ? payloadText(f.problem) : f?.clients ? m('serial.used') : code || (d.user ? m('serial.usedBy', { name: d.user }) : m('serial.idle')),
-      bad: !!f?.problem,
+      state: r.state !== 'online' ? '' : problem ? (problem.code === 'link.BUSY' ? m('serial.busy') : payloadText(problem)) : f?.clients || f?.virtualOpen ? m('serial.used') : code || (d.user ? m('serial.usedBy', { name: d.user }) : m('serial.idle')),
+      bad: !!problem,
+      why: problem && !(d.user && problem.code === 'link.BUSY') ? payloadText(problem) : d.user ? m('serial.usedBy', { name: d.user }) : '',
       forward: f ?? { target: 'serial', device: d.id, name: d.name, port: 0, form: 'control', enabled: false },
       listening: !!f?.listening,
+      com: f?.virtualPort ?? '',
     }
   })
   // 远端已经没有、但本机还留着端口的
   for (const f of r.forwards) {
     if (f.target !== 'serial' || devices.some((d) => d.id === f.device)) continue
-    list.push({ id: f.device ?? '', name: f.name || f.device || '', port: '', params: '', state: r.info ? payloadText({ code: 'link.DEVICE_NOT_FOUND' }) : m('remote.offline'), bad: false, forward: f, listening: f.listening })
+    list.push({ id: f.device ?? '', name: f.name || f.device || '', port: '', params: '', state: r.info ? payloadText({ code: 'link.DEVICE_NOT_FOUND' }) : m('remote.offline'), bad: false, forward: f, listening: f.listening, com: f.virtualPort ?? '' })
   }
   return list
 })
 const forwardOf = (row: Row, change: Partial<RemoteForwardConfig>): RemoteForwardConfig => {
-  const { target, device, port, form, enabled } = row.forward
-  return { target, device, port, form, enabled, name: row.name, ...change }
+  const { target, device, port, form, enabled, virtual } = row.forward
+  return { target, device, port, form, enabled, virtual, name: row.name, ...change }
 }
 const setForward = (row: Row, change: Partial<RemoteForwardConfig>) => run(() => api.setForward(props.id, forwardOf(row, change)))
+
+// 没有驱动时先问要不要装
+const driver = computed(() => status.value?.virtualSerial)
+async function setVirtual(row: Row, on: boolean) {
+  if (on && !driver.value?.installed && !(await installDriver())) {
+    undo.value++
+    return
+  }
+  await setForward(row, { virtual: on })
+}
 
 const editing = ref<{ id: string; port: string } | null>(null)
 async function savePort(row: Row) {
@@ -101,13 +119,13 @@ async function savePort(row: Row) {
   if (e && port && port !== row.forward.port) await setForward(row, { port })
 }
 const columns = computed<Column<Row>[]>(() => [
-  { key: 'name', title: m('ui.name'), width: '22%', text: (r) => r.name },
-  { key: 'port', title: m('ui.location'), width: '10%', text: (r) => r.port },
-  { key: 'params', title: m('serial.params'), width: '12%', wide: true, text: (r) => r.params },
-  { key: 'state', title: m('ui.state'), text: (r) => r.state },
-  { key: 'form', title: m('serial.protocol'), width: '108px' },
-  { key: 'local', title: m('remote.localPort'), width: '122px' },
-  { key: 'act', title: m('ui.enabled'), width: '72px', kind: 'act', corner: true },
+  { key: 'name', title: m('ui.name'), width: '27%', text: (r) => r.name },
+  { key: 'port', title: m('ui.location'), width: '10%', wide: 'xl', text: (r) => r.port },
+  { key: 'params', title: m('serial.params'), width: '12%', wide: 'xl', text: (r) => r.params },
+  { key: 'state', title: m('ui.state'), text: (r) => r.why || r.state },
+  { key: 'form', title: m('serial.protocol'), width: '104px' },
+  { key: 'local', title: m('remote.localPort'), width: '176px', label: m('remote.localPort'), text: (r) => (r.listening ? `127.0.0.1:${r.forward.port}` : ' ') },
+  ...(driver.value?.supported ? [{ key: 'virtual', title: m('virtual.serial'), width: '132px', label: m('virtual.serial'), text: (r: Row) => r.com || ' ' }] : []),
 ])
 
 async function openAdmin() {
@@ -163,13 +181,14 @@ async function remove() {
               <SelectBox
                 :model-value="row.forward.form ?? 'control'"
                 :label="m('serial.protocol')"
-                :width="100"
+                :width="96"
                 :options="[{ value: 'control', label: 'RFC2217' }, { value: 'raw', label: m('serial.rawTcp') }]"
                 @update:model-value="setForward(row, { form: $event })"
               />
             </template>
             <template #local="{ row }">
               <span class="set local">
+                <SwitchBox :key="undo" :model-value="row.forward.enabled" :label="m('remote.localPort') + ' ' + row.name" @update:model-value="setForward(row, { enabled: !!$event })" />
                 <TextBox
                   :model-value="editing?.id === row.id ? editing.port : row.forward.port || ''"
                   type="number"
@@ -182,8 +201,11 @@ async function remove() {
                 <CopyButton :text="`127.0.0.1:${row.forward.port}`" :disabled="!row.listening" :why="m('ui.off')" />
               </span>
             </template>
-            <template #act="{ row }">
-              <span class="set"><SwitchBox :model-value="row.forward.enabled" :label="m('ui.enabled') + ' ' + row.name" @update:model-value="setForward(row, { enabled: !!$event })" /></span>
+            <template #virtual="{ row }">
+              <span class="set">
+                <SwitchBox :key="undo" :model-value="!!row.forward.virtual" :label="m('virtual.serial') + ' ' + row.name" @update:model-value="setVirtual(row, !!$event)" />
+                <span class="clip">{{ row.com || (row.forward.virtual && !row.bad ? m('virtual.creating') : '') }}</span>
+              </span>
             </template>
           </DataGrid>
         </div>
@@ -216,6 +238,9 @@ async function remove() {
 
 <style scoped>
 .local {
-  gap: 2px;
+  gap: 6px;
+}
+.set {
+  min-height: 28px;
 }
 </style>

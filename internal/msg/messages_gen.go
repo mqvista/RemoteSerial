@@ -1192,6 +1192,11 @@ func SerialBaud() Msg {
 	return Msg{Code: "serial.baud"}
 }
 
+// SerialBusy: Busy
+func SerialBusy() Msg {
+	return Msg{Code: "serial.busy"}
+}
+
 // SerialBusyElsewhere: In use by another program
 func SerialBusyElsewhere() Msg {
 	return Msg{Code: "serial.busyElsewhere"}
@@ -2832,6 +2837,31 @@ func VirtualAttachFailed() Msg {
 	return Msg{Code: "virtual.attachFailed"}
 }
 
+// VirtualBadInstaller: The downloaded driver installer is not the expected one
+func VirtualBadInstaller() Msg {
+	return Msg{Code: "virtual.badInstaller"}
+}
+
+// VirtualCreating: Creating
+func VirtualCreating() Msg {
+	return Msg{Code: "virtual.creating"}
+}
+
+// VirtualDriver: Virtual serial port driver
+func VirtualDriver() Msg {
+	return Msg{Code: "virtual.driver"}
+}
+
+// VirtualInstallFailed: The driver could not be installed
+func VirtualInstallFailed() Msg {
+	return Msg{Code: "virtual.installFailed"}
+}
+
+// VirtualInstallText: USB 3.0 devices on this computer disconnect for a few seconds.
+func VirtualInstallText() Msg {
+	return Msg{Code: "virtual.installText"}
+}
+
 // VirtualNoDriver: The virtual serial port driver is not installed
 func VirtualNoDriver() Msg {
 	return Msg{Code: "virtual.noDriver"}
@@ -2842,9 +2872,19 @@ func VirtualNoPort() Msg {
 	return Msg{Code: "virtual.noPort"}
 }
 
+// VirtualRemoveText: Virtual serial ports disappear, and USB 3.0 devices disconnect for a few seconds.
+func VirtualRemoveText() Msg {
+	return Msg{Code: "virtual.removeText"}
+}
+
 // VirtualRemoved: The virtual serial port was removed from the system
 func VirtualRemoved() Msg {
 	return Msg{Code: "virtual.removed"}
+}
+
+// VirtualSerial: Virtual serial port
+func VirtualSerial() Msg {
+	return Msg{Code: "virtual.serial"}
 }
 
 // VirtualUnsupported: Virtual serial ports are not available on this system

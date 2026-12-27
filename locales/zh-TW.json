@@ -274,6 +274,7 @@
     "badIdleTimeout": "{name}：閒置逾時不能為負數",
     "badValue": "{name}：{field} 無效：{value}",
     "baud": "鮑率",
+    "busy": "佔用中",
     "busyElsewhere": "由其他程式使用中",
     "busyShared": "{port} 已由 {name} 使用",
     "byPort": "連接埠名稱",
@@ -624,9 +625,16 @@
   },
   "virtual": {
     "attachFailed": "無法建立虛擬序列埠",
+    "badInstaller": "下載的驅動程式安裝檔與預期不符",
+    "creating": "正在建立",
+    "driver": "虛擬序列埠驅動程式",
+    "installFailed": "無法安裝驅動程式",
+    "installText": "此電腦上的 USB 3.0 裝置會中斷數秒。",
     "noDriver": "未安裝虛擬序列埠驅動程式",
     "noPort": "系統沒有產生序列埠",
+    "removeText": "虛擬序列埠將會消失，USB 3.0 裝置會中斷數秒。",
     "removed": "虛擬序列埠已從系統移除",
+    "serial": "虛擬序列埠",
     "unsupported": "此系統無法使用虛擬序列埠"
   }
 }

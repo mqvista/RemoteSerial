@@ -274,6 +274,7 @@
     "badIdleTimeout": "{name}: the idle timeout must not be negative",
     "badValue": "{name}: invalid {field}: {value}",
     "baud": "Baud rate",
+    "busy": "Busy",
     "busyElsewhere": "In use by another program",
     "busyShared": "{port} is already used by {name}",
     "byPort": "Port name",
@@ -624,9 +625,16 @@
   },
   "virtual": {
     "attachFailed": "The virtual serial port could not be created",
+    "badInstaller": "The downloaded driver installer is not the expected one",
+    "creating": "Creating",
+    "driver": "Virtual serial port driver",
+    "installFailed": "The driver could not be installed",
+    "installText": "USB 3.0 devices on this computer disconnect for a few seconds.",
     "noDriver": "The virtual serial port driver is not installed",
     "noPort": "The system did not create a serial port",
+    "removeText": "Virtual serial ports disappear, and USB 3.0 devices disconnect for a few seconds.",
     "removed": "The virtual serial port was removed from the system",
+    "serial": "Virtual serial port",
     "unsupported": "Virtual serial ports are not available on this system"
   }
 }

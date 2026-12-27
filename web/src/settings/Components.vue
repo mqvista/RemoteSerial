@@ -3,10 +3,14 @@ import { computed } from 'vue'
 import Btn from '@/ui/Btn.vue'
 import Field from '@/ui/Field.vue'
 import Group from '@/ui/Group.vue'
-import { deploy, runDeploy, running } from './deploy'
+import { deploy, installDriver, runDeploy, running } from './deploy'
+import { confirm } from '@/ui/feedback'
 import { m } from '@/i18n/msg'
 
-const show = computed(() => deploy.value && (deploy.value.firewall.supported || deploy.value.webview2.supported || deploy.value.autoLogon.supported))
+const show = computed(() => deploy.value && (deploy.value.firewall.supported || deploy.value.webview2.supported || deploy.value.usbip.supported || deploy.value.autoLogon.supported))
+async function removeDriver() {
+  if (await confirm(m('virtual.driver'), m('virtual.removeText'), m('ui.uninstall'))) await runDeploy('usbip-remove')
+}
 </script>
 
 <template>
@@ -22,6 +26,11 @@ const show = computed(() => deploy.value && (deploy.value.firewall.supported || 
     <Field v-if="deploy.webview2.supported" label="WebView2">
       <span>{{ deploy.webview2.installed ? deploy.webview2.version || m('ui.installed') : m('ui.notInstalled') }}</span>
       <Btn v-if="!deploy.webview2.installed" :busy="running === 'webview2-install'" @click="runDeploy('webview2-install')">{{ m('ui.install') }}</Btn>
+    </Field>
+    <Field v-if="deploy.usbip.supported || deploy.usbip.installed" :label="m('virtual.driver')">
+      <span>{{ deploy.usbip.installed ? deploy.usbip.version || m('ui.installed') : m('ui.notInstalled') }}</span>
+      <Btn v-if="!deploy.usbip.installed" :busy="running === 'usbip-install'" @click="installDriver">{{ m('ui.install') }}</Btn>
+      <Btn v-else :busy="running === 'usbip-remove'" @click="removeDriver">{{ m('ui.uninstall') }}</Btn>
     </Field>
     <Field v-if="deploy.autoLogon.supported" :label="m('deploy.autoLogon')">{{ deploy.autoLogon.enabled ? deploy.autoLogon.user || m('ui.enabled') : m('ui.notEnabled') }}</Field>
   </Group>

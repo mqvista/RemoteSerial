@@ -46,6 +46,14 @@ function inspect(groups) {
   if (document.scrollingElement.scrollWidth > innerWidth) out.push('page is wider than the window')
   for (const el of document.querySelectorAll('main .view, main .split > *, dialog')) if (visible(el) && el.scrollWidth > el.clientWidth + 1) out.push('overflows sideways: ' + name(el))
   // 省略号只允许出现在带全文的地方；其余文字必须放得下
+  // 单元格的内边距会掩盖放不下的几个像素，表头另按文字宽度量
+  for (const th of document.querySelectorAll('main th')) {
+    if (!visible(th) || !th.textContent) continue
+    const range = document.createRange()
+    range.selectNodeContents(th)
+    const s = getComputedStyle(th)
+    if (range.getBoundingClientRect().width > th.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 0.5) out.push('heading does not fit: ' + name(th))
+  }
   for (const el of document.querySelectorAll('main *, nav *')) {
     if (!visible(el) || el.closest('.xterm') || el.scrollWidth <= el.clientWidth + 1 || !el.clientWidth) continue
     const s = getComputedStyle(el)

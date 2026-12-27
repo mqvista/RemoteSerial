@@ -30,7 +30,7 @@ func runAction(o Options, action string) error {
 		return serviceAction(o, action)
 	case ActionUpdateApply:
 		return updateApplyAndRestartService(o)
-	case ActionTaskInstall, ActionTaskRemove, ActionFirewallAdd, ActionFirewallRemove, ActionWebView2Install:
+	case ActionTaskInstall, ActionTaskRemove, ActionFirewallAdd, ActionFirewallRemove, ActionWebView2Install, ActionUSBIPInstall, ActionUSBIPRemove:
 		return msg.RequestUnknownAction()
 	}
 	return msg.RequestUnknownAction()

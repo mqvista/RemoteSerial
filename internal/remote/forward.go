@@ -33,6 +33,7 @@ func (l *peerLink) setForwards(list []Forward) {
 	want := map[string]Forward{}
 	for _, f := range list {
 		if f.Enabled {
+			f.Virtual = false // 由 setVirtuals 管，开关它不影响本机端口
 			want[f.key()] = f
 		}
 	}

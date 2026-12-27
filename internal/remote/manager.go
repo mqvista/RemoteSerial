@@ -26,6 +26,7 @@ import (
 	"rsagent/internal/link"
 	"rsagent/internal/msg"
 	"rsagent/internal/secret"
+	"rsagent/internal/vserial"
 )
 
 // Remote 是保存的一台远端。
@@ -46,6 +47,7 @@ type Forward struct {
 	Port    int    `json:"port"`             // 0 表示自动选择，保存的是选定的端口
 	Form    string `json:"form,omitempty"`   // 串口：link.FormControl（RFC2217）或 link.FormRaw
 	Enabled bool   `json:"enabled"`
+	Virtual bool   `json:"virtual,omitempty"` // 串口：另在本机给出虚拟串口（R-011），与本机端口各自开关
 }
 
 func (f Forward) key() string { return f.Target + "/" + f.Device }
@@ -205,6 +207,7 @@ func (m *Manager) reconcile() {
 			m.mu.Unlock()
 		}
 		l.setForwards(r.Forwards)
+		l.setVirtuals(r.Forwards)
 	}
 }
 
@@ -291,10 +294,13 @@ func (m *Manager) Remove(id string) error {
 func (m *Manager) SetForward(id string, f Forward) (int, error) {
 	switch {
 	case f.Target == link.TargetWeb:
-		f.Device, f.Form = "", ""
+		f.Device, f.Form, f.Virtual = "", "", false
 	case f.Target == link.TargetSerial && f.Device != "" && (f.Form == link.FormControl || f.Form == link.FormRaw):
 	default:
 		return 0, msg.RemoteBadForward()
+	}
+	if f.Virtual && !vserial.Supported() {
+		return 0, msg.VirtualUnsupported()
 	}
 	if f.Port < 0 || f.Port > 65535 {
 		return 0, msg.AddressBadHostPort(f.Port)
@@ -308,7 +314,9 @@ func (m *Manager) SetForward(id string, f Forward) (int, error) {
 				}
 			}
 		}
-		if f.Port == 0 {
+		if f.Port == 0 && !f.Enabled {
+			// 只用虚拟串口，不占端口
+		} else if f.Port == 0 {
 			if f.Port = freePort(used); f.Port == 0 {
 				return msg.RemoteNoFreePort()
 			}
@@ -424,6 +432,10 @@ type ForwardStatus struct {
 	Listening bool         `json:"listening"`
 	Clients   int          `json:"clients"`
 	Problem   *msg.Payload `json:"problem,omitempty"`
+
+	VirtualPort    string       `json:"virtualPort,omitempty"` // 系统分配的串口名
+	VirtualOpen    bool         `json:"virtualOpen,omitempty"`
+	VirtualProblem *msg.Payload `json:"virtualProblem,omitempty"`
 }
 
 // Status 返回全部远端的状态，按保存的顺序。
@@ -442,6 +454,7 @@ func (m *Manager) Status() []Status {
 			fs := ForwardStatus{Forward: f}
 			if l != nil {
 				l.fillForward(&fs)
+				l.fillVirtual(&fs)
 			}
 			s.Forwards = append(s.Forwards, fs)
 		}

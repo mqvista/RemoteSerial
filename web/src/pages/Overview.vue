@@ -68,7 +68,7 @@ const local = computed<Row[]>(() => [
 const remote = computed<Row[]>(() =>
   (status.value?.remotes ?? []).flatMap((r) =>
     r.forwards
-      .filter((f) => f.target === 'serial' && f.enabled)
+      .filter((f) => f.target === 'serial' && (f.enabled || f.virtual))
       .map((f) => {
         const d = r.info?.devices.find((x) => x.id === f.device)
         const on = r.state === 'online'
@@ -78,9 +78,9 @@ const remote = computed<Row[]>(() =>
           name: f.name || f.device || '',
           place: remoteName(r),
           params: d?.params ?? '',
-          who: `127.0.0.1:${f.port}`,
+          who: [f.virtual ? f.virtualPort : '', f.enabled ? `127.0.0.1:${f.port}` : ''].filter(Boolean).join(', '),
           channel: on ? channelNames[r.channel]() : m('remote.offline'),
-          since: f.clients ? m('serial.used') : '',
+          since: f.clients || f.virtualOpen ? m('serial.used') : '',
           rx: '',
           tx: '',
           off: !on,

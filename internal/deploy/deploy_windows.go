@@ -42,6 +42,7 @@ func fillStatus(st *Status, o Options) {
 	st.Service = serviceStatus(o)
 	st.Firewall = FirewallStatus{Supported: true, Installed: firewallRuleExists(), UDPPort: o.UDPPort}
 	st.WebView2 = webview2Status()
+	st.USBIP = usbipStatus()
 	st.AutoLogo = autoLogonStatus()
 }
 
@@ -61,6 +62,10 @@ func runAction(o Options, action string) error {
 		return firewallRemove()
 	case ActionWebView2Install:
 		return webview2Install()
+	case ActionUSBIPInstall:
+		return usbipInstall()
+	case ActionUSBIPRemove:
+		return usbipRemove()
 	case ActionUpdateApply:
 		return updateApplyAndRestartService(o)
 	}

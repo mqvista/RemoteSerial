@@ -18,6 +18,7 @@ import (
 	"rsagent/internal/platform"
 	"rsagent/internal/remote"
 	"rsagent/internal/tsnode"
+	"rsagent/internal/vserial"
 )
 
 func (s *Server) routes() {
@@ -113,6 +114,13 @@ type StatusResponse struct {
 	Update        UpdateSummary    `json:"update"`
 	Access        *AccessView      `json:"access,omitempty"` // 通道与接入；空表示不可用
 	Remotes       []remote.Status  `json:"remotes"`
+	VirtualSerial VirtualSerial    `json:"virtualSerial"`
+}
+
+// VirtualSerial 是本机能不能提供虚拟串口。
+type VirtualSerial struct {
+	Supported bool `json:"supported"`
+	Installed bool `json:"installed"` // 驱动已安装
 }
 
 // UpdateSummary 是总览里的更新提示。
@@ -142,6 +150,7 @@ func (s *Server) buildStatus(r *http.Request) StatusResponse {
 		Bridges:       []bridge.Status{},
 		Access:        s.accessView(),
 		Remotes:       s.remoteList(),
+		VirtualSerial: VirtualSerial{Supported: vserial.Supported(), Installed: vserial.Installed()},
 	}
 	if r != nil {
 		resp.Source = SourceOf(r)

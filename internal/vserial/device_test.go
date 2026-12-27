@@ -212,6 +212,7 @@ func TestRemoteIsUsedOnlyWhileThePortIsOpen(t *testing.T) {
 	}
 	first := h.read(4096)
 	r := <-opened
+	eventually(t, "first settings", func() bool { return len(r.notes()) >= 2 })
 	h.set(0x20, 0, lineCoding(19200, 2, 2, 7))
 	h.set(0x22, 1, nil)
 	h.write("abc")

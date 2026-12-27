@@ -8,7 +8,7 @@ export interface Column<R> {
   title: string
   width?: string
   kind?: 'num' | 'act'
-  wide?: boolean // 只在宽于 860 px 时显示
+  wide?: boolean | 'xl' // 只在宽于 860 px 时显示；xl 为 1120 px
   corner?: boolean // 窄窗口里放在名称那一行的右端，用于单个开关
   label?: string // 窄窗口里放在值前面，说明这个值是什么
   text?: (row: R) => string | number | undefined
@@ -44,12 +44,12 @@ const value = (c: Column<T>, row: T) => {
     <table :style="minWidth ? { '--min': minWidth + 'px' } : undefined">
       <thead>
         <tr>
-          <th v-for="c in columns" :key="c.key" scope="col" :class="[c.kind, { wide: c.wide }]" :style="c.width ? { width: c.width } : undefined">{{ c.title }}</th>
+          <th v-for="c in columns" :key="c.key" scope="col" :class="[c.kind, { wide: c.wide, xl: c.wide === 'xl' }]" :style="c.width ? { width: c.width } : undefined">{{ c.title }}</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="row in rows" :key="rowKey(row)" :class="{ off: off?.(row), go: to?.(row) }" @click="open(row, $event)">
-          <td v-for="(c, i) in columns" :key="c.key" :class="[c.kind, { wide: c.wide, corner: c.corner, name: i === 0 }]" :title="value(c, row) || undefined" :data-l="c.label && value(c, row) ? c.label : undefined">
+          <td v-for="(c, i) in columns" :key="c.key" :class="[c.kind, { wide: c.wide, xl: c.wide === 'xl', corner: c.corner, name: i === 0 }]" :title="value(c, row) || undefined" :data-l="c.label && value(c, row) ? c.label : undefined">
             <component :is="i === 0 && to?.(row) ? RouterLink : 'span'" v-if="i === 0" v-bind="to?.(row) ? { to: to(row)! } : {}" class="nm">
               <slot :name="'lead'" :row="row" />
               <span class="clip"><slot :name="c.key" :row="row">{{ value(c, row) }}</slot></span>
@@ -147,6 +147,11 @@ tbody tr:hover td {
 }
 .none:hover td {
   background: none;
+}
+@container page (max-width: 1120px) {
+  .xl {
+    display: none;
+  }
 }
 @container page (max-width: 860px) {
   .wide {
