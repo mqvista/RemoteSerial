@@ -1,68 +1,65 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
-	"net/http"
+	"io"
 	"os"
-	"strconv"
-	"time"
 
-	"rsagent/internal/config"
+	"github.com/spf13/cobra"
+
 	"rsagent/internal/photonicat"
 )
 
-// cmdScreen 管理外部显示屏上的 rsagent 状态页，目前支持 Photonicat 2 的小屏幕。
-func cmdScreen(args []string) error {
-	const usageLine = "usage: rsagent screen photonicat install|remove|status [--data-dir dir]"
-	if len(args) < 2 || args[0] != "photonicat" {
-		return errors.New(usageLine)
+// screenCmd 管理外部显示屏上的 rsagent 状态页，目前支持 Photonicat 2 的小屏幕。
+func (c *cli) screenCmd() *cobra.Command {
+	return group(&cobra.Command{Use: "screen", Short: "Show rsagent on a device's built-in screen"},
+		group(&cobra.Command{Use: "photonicat", Short: "RemoteSerial page on the Photonicat 2 screen"},
+			&cobra.Command{Use: "status", Short: "Show whether the page is installed, as JSON", Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error {
+				return printJSON(photonicat.Status())
+			}},
+			&cobra.Command{Use: "install", Short: "Add the page", Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error {
+				if err := c.setScreen(os.Stdout, true); err != nil {
+					return err
+				}
+				fmt.Println("The RemoteSerial page is on the screen; press the screen button to reach it")
+				return nil
+			}},
+			&cobra.Command{Use: "remove", Short: "Remove the page", Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error {
+				if err := c.setScreen(os.Stdout, false); err != nil {
+					return err
+				}
+				fmt.Println("The RemoteSerial page was removed from the screen")
+				return nil
+			}},
+		),
+	)
+}
+
+// setScreen 增加或移除屏幕上的页面，并开关它读取的状态文件。
+func (c *cli) setScreen(log io.Writer, on bool) error {
+	change, file, done := photonicat.Remove, "", "removed"
+	if on {
+		change, file, done = photonicat.Install, photonicat.StatusFile, "added"
 	}
-	op := args[1]
-	o, err := parseCommon("screen", args[2:], false)
-	if err != nil {
+	if err := change(log); err != nil {
 		return err
 	}
-	paths := config.ResolvePaths(o.DataDir)
-	switch op {
-	case "status":
-		enc := json.NewEncoder(os.Stdout)
-		enc.SetIndent("", "  ")
-		return enc.Encode(photonicat.Status())
-	case "install":
-		if err := photonicat.Install(os.Stdout); err != nil {
-			return err
-		}
-		if err := setStatusFile(paths, photonicat.StatusFile); err != nil {
-			return fmt.Errorf("the screen page was added, but enabling the status file failed: %w", err)
-		}
-		fmt.Println("The RemoteSerial page is on the screen; press the screen button to reach it")
-		return nil
-	case "remove":
-		if err := photonicat.Remove(os.Stdout); err != nil {
-			return err
-		}
-		if err := setStatusFile(paths, ""); err != nil {
-			return fmt.Errorf("the screen page was removed, but disabling the status file failed: %w", err)
-		}
-		fmt.Println("The RemoteSerial page was removed from the screen")
-		return nil
+	if err := c.setStatusFile(file); err != nil {
+		return fmt.Errorf("the screen page was %s, but updating the status file setting failed: %w", done, err)
 	}
-	return errors.New(usageLine)
+	return nil
 }
 
 // setStatusFile 设置 rsagent 的 statusFile：正在运行时经本机 API 立即生效，否则直接改配置文件。
-func setStatusFile(paths config.Paths, file string) error {
-	cfg, _, err := config.Load(paths.ConfigFile)
+func (c *cli) setStatusFile(file string) error {
+	api, err := c.client()
 	if err != nil {
 		return err
 	}
-	c := &ctlClient{cfg: cfg, base: "http://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(cfg.ConsolePort())), http: &http.Client{Timeout: 10 * time.Second}}
-	if _, err := c.call("PUT", "/api/settings", map[string]any{"statusFile": file}); !errors.Is(err, errAPIDown) {
+	if _, err := api.call("PUT", "/api/settings", map[string]any{"statusFile": file}); !errors.Is(err, errAPIDown) {
 		return err
 	}
-	cfg.StatusFile = file
-	return cfg.Save(paths.ConfigFile)
+	api.cfg.StatusFile = file
+	return api.cfg.Save(api.paths.ConfigFile)
 }

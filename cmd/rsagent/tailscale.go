@@ -1,77 +1,70 @@
 package main
 
 import (
-	"encoding/json"
+	"context"
 	"fmt"
+	"io"
 	"os"
+
+	"github.com/spf13/cobra"
 
 	"rsagent/internal/config"
 	"rsagent/internal/systs"
 )
 
-// cmdTailscale 管理系统自带的 tailscale（OpenWrt），以及选择网络后端。
-func cmdTailscale(args []string) error {
-	const usageLine = "usage: rsagent tailscale status|install|start|firewall|service|backend <embedded|system> [options]"
-	if len(args) == 0 {
-		return fmt.Errorf(usageLine)
+// tailscaleCmd 管理本机已装的 tailscale（OpenWrt），以及选择网络后端。
+func (c *cli) tailscaleCmd() *cobra.Command {
+	step := func(use, short string, run func(context.Context, io.Writer) error) *cobra.Command {
+		return &cobra.Command{Use: use, Short: short, Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error {
+			ctx, stop := signalContext()
+			defer stop()
+			return run(ctx, os.Stdout)
+		}}
 	}
-	op, rest := args[0], args[1:]
-	var value string
-	if op == "backend" {
-		if len(rest) == 0 || rest[0] == "" || rest[0][0] == '-' {
-			return fmt.Errorf(usageLine)
-		}
-		value, rest = rest[0], rest[1:]
+	return group(&cobra.Command{Use: "tailscale", Short: "Manage the system Tailscale used by rsagent"},
+		&cobra.Command{Use: "status", Short: "Show the backend and the system Tailscale as JSON", Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error {
+			cfg, _, err := config.Load(config.ResolvePaths(c.o.DataDir).ConfigFile)
+			if err != nil {
+				return err
+			}
+			return printJSON(struct {
+				Backend string     `json:"backend"`
+				System  systs.Info `json:"system"`
+			}{cfg.Tailscale.EffectiveBackend(), systs.Detect(cfg.Tailscale.Socket())})
+		}},
+		step("install", "Install, start and configure the firewall", systs.Install),
+		step("start", "Start the installed Tailscale and enable it at boot", func(ctx context.Context, w io.Writer) error {
+			if err := systs.StartService(ctx, w); err != nil {
+				return err
+			}
+			return systs.EnsureFirewall(ctx, w)
+		}),
+		step("firewall", "Configure the firewall only", systs.EnsureFirewall),
+		step("service", "Create the boot service for an installed Tailscale", systs.InstallService),
+		&cobra.Command{
+			Use: "backend embedded|system", Short: "Choose the built-in node or the system Tailscale",
+			Args: cobra.ExactArgs(1), ValidArgs: []string{config.BackendEmbedded, config.BackendSystem},
+			RunE: func(_ *cobra.Command, args []string) error { return c.setBackend(args[0]) },
+		},
+	)
+}
+
+func (c *cli) setBackend(value string) error {
+	if value != config.BackendEmbedded && value != config.BackendSystem {
+		return fmt.Errorf("backend must be %q or %q", config.BackendEmbedded, config.BackendSystem)
 	}
-	o, err := parseCommon("tailscale "+op, rest, false)
+	paths := config.ResolvePaths(c.o.DataDir)
+	if err := paths.Ensure(); err != nil {
+		return err
+	}
+	cfg, _, err := config.Load(paths.ConfigFile)
 	if err != nil {
 		return err
 	}
-	paths := config.ResolvePaths(o.DataDir)
-	ctx, stop := signalContext()
-	defer stop()
-
-	switch op {
-	case "status":
-		cfg, _, err := config.Load(paths.ConfigFile)
-		if err != nil {
-			return err
-		}
-		out := struct {
-			Backend string     `json:"backend"`
-			System  systs.Info `json:"system"`
-		}{cfg.Tailscale.EffectiveBackend(), systs.Detect(cfg.Tailscale.Socket())}
-		enc := json.NewEncoder(os.Stdout)
-		enc.SetIndent("", "  ")
-		return enc.Encode(out)
-	case "install":
-		return systs.Install(ctx, os.Stdout)
-	case "start":
-		if err := systs.StartService(ctx, os.Stdout); err != nil {
-			return err
-		}
-		return systs.EnsureFirewall(ctx, os.Stdout)
-	case "firewall":
-		return systs.EnsureFirewall(ctx, os.Stdout)
-	case "service":
-		return systs.InstallService(ctx, os.Stdout)
-	case "backend":
-		if value != config.BackendEmbedded && value != config.BackendSystem {
-			return fmt.Errorf("backend must be %q or %q", config.BackendEmbedded, config.BackendSystem)
-		}
-		if err := paths.Ensure(); err != nil {
-			return err
-		}
-		cfg, _, err := config.Load(paths.ConfigFile)
-		if err != nil {
-			return err
-		}
-		cfg.Tailscale.Backend = value
-		if err := cfg.Save(paths.ConfigFile); err != nil {
-			return err
-		}
-		fmt.Printf("tailscale backend set to %s; restart rsagent to apply\n", value)
-		return nil
+	cfg.Tailscale.Backend = value
+	if err := cfg.Save(paths.ConfigFile); err != nil {
+		return err
 	}
-	return fmt.Errorf("unknown tailscale operation %q", op)
+	fmt.Printf("tailscale backend set to %s; restart rsagent to apply\n", value)
+	return nil
 }
