@@ -2,12 +2,14 @@
 VERSION ?= dev
 COMMIT  := $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
 DATE    := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
-LDFLAGS := -s -w \
+# 检查 Tailscale 与 Tailcat 的新版本并给出要注入的版本号，用到时才运行，一次 make 只查一次
+DEPS_FLAGS = $(eval DEPS_FLAGS := $(shell go run ./tools/deps))$(DEPS_FLAGS)
+LDFLAGS = -s -w $(DEPS_FLAGS) \
 	-X rsagent/internal/buildinfo.Version=$(VERSION) \
 	-X rsagent/internal/buildinfo.Commit=$(COMMIT) \
 	-X rsagent/internal/buildinfo.Date=$(DATE)
 
-.PHONY: all check web windows linux-arm64 linux-amd64 darwin darwin-arm64 darwin-amd64 macapp dmg deb openwrt openwrt-pkg router luci luci-pot manifest release run test clean
+.PHONY: all check deps-release web windows linux-arm64 linux-amd64 darwin darwin-arm64 darwin-amd64 macapp dmg deb openwrt openwrt-pkg router luci luci-pot manifest release run test clean
 
 all: web windows linux-arm64
 
@@ -118,9 +120,14 @@ dmg: macapp
 	hdiutil create -volname "RemoteSerial Agent" -srcfolder "$$TMP/dmg" -ov -format UDZO "$$TMP/rsagent-macos.dmg" && \
 	cp "$$TMP/rsagent-macos.dmg" "$(DMG)"
 
-# 一键构建全部发布产物（macOS 主机）：make release VERSION=0.6.8
+# 发布前的依赖检查：落后就停下。要留在现在的版本时逐个点名：KEEP="tailscale.com@v1.2.3"
+deps-release:
+	go run ./tools/deps -release $(addprefix -keep ,$(KEEP)) > /dev/null
+
+# 一键构建全部发布产物（macOS 主机）：make release VERSION=0.6.8 [KEEP="模块@新版本 …"]
 release:
 	@test "$(VERSION)" != "dev" || { echo "usage: make release VERSION=x.y.z"; exit 2; }
+	$(MAKE) deps-release
 	rm -rf dist
 	$(MAKE) web windows linux-arm64 linux-amd64 VERSION=$(VERSION)
 	$(MAKE) deb VERSION=$(VERSION) ARCH=arm64

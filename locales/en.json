@@ -1,4 +1,7 @@
 {
+  "about": {
+    "newer": "{version} was available at build time"
+  },
   "access": {
     "badDecision": "Unknown decision",
     "channelNotOnline": "The channel is not online",

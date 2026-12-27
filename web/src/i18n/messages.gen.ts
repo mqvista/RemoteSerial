@@ -1,5 +1,6 @@
 // 由 tools/i18n 生成，不要手改。每个键需要的参数；没有参数的为 undefined。
 export interface MessageParams {
+  'about.newer': { version: string | number }
   'access.badDecision': undefined
   'access.channelNotOnline': undefined
   'access.cutsSelf': undefined

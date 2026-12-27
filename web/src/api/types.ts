@@ -42,6 +42,13 @@ export interface SystemTailscale {
   needMB?: number
 }
 
+/** 编入程序的依赖；latest 是编译时已有的更新版本。 */
+export interface Dependency {
+  name: string
+  version: string
+  latest?: string
+}
+
 /** 本机已安装的 Tailscale 的概况。 */
 export interface LocalTailscale {
   online: boolean

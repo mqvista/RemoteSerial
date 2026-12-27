@@ -2,9 +2,10 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { NAlert, NButton, NCard, NDynamicTags, NForm, NFormItem, NInput, NInputNumber, NSelect, NSpace, NSwitch, NText, useMessage } from 'naive-ui'
 import { api } from '@/api'
-import type { Config, ConsoleInfo, ProxyInfo } from '@/api'
+import type { Config, ConsoleInfo, Dependency, ProxyInfo } from '@/api'
 import { useStatus } from '@/stores/status'
 import { t } from '@/i18n'
+import { m } from '@/i18n/msg'
 import type { MessageKey } from '@/i18n'
 
 const { status } = useStatus()
@@ -30,6 +31,14 @@ const nodeStopped = computed(() => {
   return s === 'NotConfigured' || s === 'Stopped' || s === 'Error' || s === 'NeedsLogin'
 })
 const source = computed(() => status.value?.source)
+const deps = ref<Dependency[]>([])
+onMounted(async () => {
+  try {
+    deps.value = (await api.version()).dependencies
+  } catch {
+    // 只是显示版本，取不到就不显示
+  }
+})
 const isOpenWrt = computed(() => status.value?.platform === 'openwrt')
 const pendingNames: Record<string, MessageKey> = { listen: 'settings.listen', webPort: 'settings.webPort', udpPort: 'settings.udpPort' }
 
@@ -382,6 +391,10 @@ onUnmounted(() => window.clearTimeout(prxTimer))
     <NCard :title="t('settings.info')">
       <NText depth="3">{{ t('settings.dataDir', { d: status?.dataDir ?? '' }) }}</NText><br />
       <NText depth="3">{{ t('settings.version', { v: `${status?.version ?? ''} (${status?.commit ?? ''})` }) }}</NText><br />
+      <template v-for="d in deps" :key="d.name">
+        <NText depth="3">{{ d.name }} {{ d.version }}</NText>
+        <NText v-if="d.latest" type="warning" style="margin-left: 8px">{{ m('about.newer', { version: d.latest }) }}</NText><br />
+      </template>
       <NText v-if="source === 'tailnet'" depth="3">{{ t('settings.viaTailnet') }}</NText>
       <NText v-else-if="source === 'lan'" depth="3">{{ t('settings.viaLAN') }}</NText>
     </NCard>

@@ -89,8 +89,8 @@ flowchart LR
 | `locales/` | 全部界面文字的唯一来源，每种语言一个文件（R-009） |
 | `internal/msg` | 发给界面的消息：代码、参数、原始报错；构造函数由 `tools/i18n` 生成 |
 | `internal/i18n` | 旧的后端文字，随接口与界面重做逐步移到 `locales/` |
-| `internal/buildinfo` | 版本信息 |
-| `tools/` | 图标、发布清单、OpenWrt 套件、LuCI 翻译、依赖版本检查 ◇ |
+| `internal/buildinfo` | 程序与依赖的版本信息 |
+| `tools/` | 图标、发布清单、OpenWrt 套件、LuCI 翻译、依赖版本检查（R-006） |
 | `web/src` | Vue 3 前端：`api`、`stores`、`i18n`、`layout`、`pages`、`utils`（R-007） |
 | `deploy/` | 安装脚本、ACL 模板，以及 `linux`、`macos`、`windows`、`openwrt`（含 LuCI 页面）各平台的打包 |
 

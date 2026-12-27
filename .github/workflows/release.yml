@@ -10,6 +10,9 @@ on:
       version:
         description: '版本号，如 0.4.0（不带 v）'
         required: true
+      keep:
+        description: '落后时仍要发布的依赖，如 tailscale.com@v1.2.3，多个用空格隔开'
+        required: false
 
 permissions:
   contents: write
@@ -37,6 +40,10 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - name: 依赖版本
+        env:
+          KEEP: ${{ github.event.inputs.keep }}
+        run: make deps-release KEEP="$KEEP"
       - name: 前端
         run: |
           cd web && npm ci && npm run build

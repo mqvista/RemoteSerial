@@ -2,6 +2,11 @@
 
 package msg
 
+// AboutNewer: {version} was available at build time
+func AboutNewer(version any) Msg {
+	return Msg{Code: "about.newer", Args: map[string]any{"version": version}}
+}
+
 // AccessBadDecision: Unknown decision
 func AccessBadDecision() Msg {
 	return Msg{Code: "access.badDecision"}

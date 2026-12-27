@@ -1,4 +1,7 @@
 {
+  "about": {
+    "newer": "編譯時已有 {version}"
+  },
   "access": {
     "badDecision": "未知的操作",
     "channelNotOnline": "通道尚未上線",

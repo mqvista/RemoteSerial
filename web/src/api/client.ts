@@ -29,6 +29,7 @@ import type {
   DeployResult,
   DeployAction,
   ConsoleInfo,
+  Dependency,
 } from './types'
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -61,6 +62,7 @@ export const api = {
   setProxy: (p: { url: string; update: boolean; tailscale: boolean }) => request<ProxyInfo>('/api/proxy', json('PUT', p)),
   consoleInfo: () => request<ConsoleInfo>('/api/console'),
   setConsole: (u: { port?: number; lan?: boolean }) => request<ConsoleInfo>('/api/console', json('PUT', u)),
+  version: () => request<{ version: string; commit: string; date: string; dependencies: Dependency[] }>('/api/version'),
   status: () => request<Status>('/api/status'),
   logs: (n = 500, level = 'debug') => request<{ entries: LogEntry[] }>(`/api/logs?n=${n}&level=${encodeURIComponent(level)}`),
   settings: () => request<Config>('/api/settings'),

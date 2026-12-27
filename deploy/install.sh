@@ -224,7 +224,7 @@ install_packages() {
 }
 
 if [ "$OPENWRT" = 1 ] && [ -z "${RSAGENT_FROM_FILE:-}" ] && [ "$PACKAGE" = yes ] && [ "$TAILSCALE" != no ] && install_packages; then
-    say "Installed $("$BIN" version)"
+    say "Installed $("$BIN" version | head -n 1)"
     # 套件的安装后脚本里不能再调用套件管理器，所以在这里补装
     ensure_ts_service || true
     install_drivers "$PM"
@@ -265,7 +265,7 @@ if [ "$OPENWRT" = 1 ]; then
     # 升级固件时保留配置与节点状态
     mkdir -p /lib/upgrade/keep.d
     echo "$DATA/" > /lib/upgrade/keep.d/rsagent
-    say "Installed $("$BIN" version)"
+    say "Installed $("$BIN" version | head -n 1)"
 
     if [ ! -x /usr/sbin/tailscaled ] && [ "$TAILSCALE" = ask ]; then
         if (exec </dev/tty) 2>/dev/null; then
@@ -340,7 +340,7 @@ fi
 install -m 755 "$TMP/rsagent" "$BIN"
 mkdir -p "$DATA"
 chmod 700 "$DATA"
-say "Installed $("$BIN" version)"
+say "Installed $("$BIN" version | head -n 1)"
 
 if [ -n "${RSAGENT_AUTH_KEY:-}" ]; then
     say "Joining the tailnet..."

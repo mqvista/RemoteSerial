@@ -169,10 +169,11 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleVersion(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{
-		"version": buildinfo.Version,
-		"commit":  buildinfo.Commit,
-		"date":    buildinfo.Date,
+	writeJSON(w, http.StatusOK, map[string]any{
+		"version":      buildinfo.Version,
+		"commit":       buildinfo.Commit,
+		"date":         buildinfo.Date,
+		"dependencies": buildinfo.Deps(),
 	})
 }
 

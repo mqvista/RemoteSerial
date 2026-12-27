@@ -74,13 +74,16 @@ macOS 版双击 `.app` 进入菜单栏图标 + 窗口模式（窗口为系统 We
 
 macOS 的系统服务注册为 launchd 守护进程（`/Library/LaunchDaemons/RemoteSerialAgent.plist`），开机即运行但以数据目录属主（安装者本人）身份执行，日志写到数据目录的 `logs/`。安装、启停、卸载需要管理员权限，部署页会弹出系统的管理员授权框；core 以服务运行时，这些操作需在本机的 RemoteSerial Agent 窗口中进行（服务进程本身弹不出授权框）。自更新下载 `rsagent-macos.zip` 并替换整个 `.app`，服务使用的程序副本一并替换后原地重启。
 
-界面语言支持 English 与正體中文，在网页右上角切换，保存在配置的 `language`（`en` / `zh-TW`，留空跟随系统）。网页、托盘/菜单栏、后端返回的提示与日志都跟随这一设置；命令行输出始终为英文。后端文字的译文在 `internal/i18n/catalog.go`，`go test ./internal/i18n` 会检查是否有遗漏。
+界面语言支持 English 与正體中文，在网页右上角切换，保存在配置的 `language`（`en` / `zh-TW`，留空跟随系统）。网页、托盘/菜单栏与后端返回的提示都跟随这一设置；日志与命令行输出始终为英文。文字写在 `locales/`，改完运行 `go run ./tools/i18n`（R-009）；还没有换过去的旧后端文字在 `internal/i18n/catalog.go`。
+
+每次编译都会检查 Tailscale 与 Tailcat 有没有新版本并打印出来（`tools/deps`），日常编译只提示；发布时落后就停下（R-006）。编入的版本见 `rsagent version` 与“设置”页。
 
 发布：在 macOS 上本地编译并上传（Windows 安装包需在 Windows 上用 Inno Setup 打包，或从 Actions 产物取得）：
 
 ```sh
 V=0.5.1
 git tag -a v$V -m v$V && git push origin v$V
+make deps-release                   # Tailscale 或 Tailcat 有新版本就停下；确定不升级时 KEEP="模块@新版本"
 rm -rf dist && make web windows linux-arm64 linux-amd64 VERSION=$V
 make deb VERSION=$V ARCH=arm64 && make deb VERSION=$V ARCH=amd64   # 需要 nfpm
 make dmg openwrt openwrt-pkg VERSION=$V   # openwrt-pkg 需要 docker（OrbStack 即可）

@@ -6,19 +6,31 @@
 #   .\build.ps1 -Targets windows     only one target (windows | linux-arm64 | linux-amd64)
 #   .\build.ps1 -Installer           also build the Inno Setup installer (needs ISCC.exe; see Find-ISCC)
 #   .\build.ps1 -Manifest -BaseURL https://.../v0.4.0   also write dist/manifest.json + SHA256SUMS
+# With -Installer or -Manifest (release artifacts) the build stops when Tailscale or Tailcat has a newer
+# version; -Keep tailscale.com@v1.2.3 stays behind that version on purpose.
 param(
     [string]$Version = "dev",
     [switch]$SkipWeb,
     [string[]]$Targets = @("windows", "linux-arm64"),
     [switch]$Installer,
     [switch]$Manifest,
-    [string]$BaseURL = ""
+    [string]$BaseURL = "",
+    [string[]]$Keep = @()
 )
 
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $distDir = Join-Path $root "dist"
 New-Item -ItemType Directory -Force $distDir | Out-Null
+
+# Checks for new versions of Tailscale and Tailcat, and prints the version stamps to link in.
+$depsArgs = @()
+if ($Installer -or $Manifest) {
+    $depsArgs += "-release"
+    foreach ($k in $Keep) { $depsArgs += @("-keep", $k) }
+}
+$depsFlags = go run ./tools/deps @depsArgs
+if ($LASTEXITCODE -ne 0) { throw "dependency check failed" }
 
 if (-not $SkipWeb) {
     Write-Host "==> building web"
@@ -38,7 +50,7 @@ if (-not $SkipWeb) {
 $commit = "none"
 try { $c = (git -C $root rev-parse --short HEAD 2>$null); if ($c) { $commit = $c.Trim() } } catch {}
 $date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-$ldflags = "-s -w " +
+$ldflags = "-s -w $depsFlags " +
     "-X rsagent/internal/buildinfo.Version=$Version " +
     "-X rsagent/internal/buildinfo.Commit=$commit " +
     "-X rsagent/internal/buildinfo.Date=$date"

@@ -66,7 +66,16 @@ Environment:
 		c.provisionCmd(), c.tailscaleCmd(), c.screenCmd(), c.ctlCmd(),
 		&cobra.Command{
 			Use: "version", Short: "Print the version", Args: cobra.NoArgs,
-			Run: func(*cobra.Command, []string) { fmt.Println(buildinfo.String()) },
+			Run: func(*cobra.Command, []string) {
+				fmt.Println(buildinfo.String())
+				for _, d := range buildinfo.Deps() {
+					newer := ""
+					if d.Latest != "" {
+						newer = " (" + d.Latest + " was available at build time)"
+					}
+					fmt.Println(d.Name, d.Version+newer)
+				}
+			},
 		},
 	)
 	return root
