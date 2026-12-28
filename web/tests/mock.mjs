@@ -49,7 +49,7 @@ export const status = {
     ],
     sessions: [{ id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'serial', device: 'b4', relay: 'Sydney', since: ago(95) }, { id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'web', relay: 'Sydney', since: ago(60) }, { id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'forward', device: 'f1a2', relay: 'Sydney', since: ago(40), count: 3 }, { id: 'ts:n1', name: 'office-pc.example.ts.net', channel: 'tailscale', target: 'serial', device: 'b1', remote: '100.64.0.12:50122', since: ago(3900) }],
   },
-  virtualSerial: { supported: true, installed: true },
+  virtualSerial: { supported: true, installed: true, optional: false },
   firewallBlocks: true,
   remotes: [
     {

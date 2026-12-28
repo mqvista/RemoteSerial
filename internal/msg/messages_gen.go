@@ -3042,14 +3042,14 @@ func VirtualDriver() Msg {
 	return Msg{Code: "virtual.driver"}
 }
 
+// VirtualInstallApp: usbip.app, made by a third party, is downloaded from GitHub into the Applications folder.
+func VirtualInstallApp() Msg {
+	return Msg{Code: "virtual.installApp"}
+}
+
 // VirtualInstallFailed: The driver could not be installed
 func VirtualInstallFailed() Msg {
 	return Msg{Code: "virtual.installFailed"}
-}
-
-// VirtualInstallSite: usbip.app is made by a third party; put it in the Applications folder.
-func VirtualInstallSite() Msg {
-	return Msg{Code: "virtual.installSite"}
 }
 
 // VirtualInstallText: USB 3.0 devices on this computer disconnect for a few seconds.
@@ -3067,9 +3067,9 @@ func VirtualNoPort() Msg {
 	return Msg{Code: "virtual.noPort"}
 }
 
-// VirtualOpenDownload: Open download page
-func VirtualOpenDownload() Msg {
-	return Msg{Code: "virtual.openDownload"}
+// VirtualRemoveApp: Virtual serial ports lose DTR and RTS, and programs using them are disconnected.
+func VirtualRemoveApp() Msg {
+	return Msg{Code: "virtual.removeApp"}
 }
 
 // VirtualRemoveText: Virtual serial ports disappear, and USB 3.0 devices disconnect for a few seconds.

@@ -42,15 +42,16 @@ watch(
   (now, old) => now && old && now !== old && settled(),
 )
 
-/** 安装虚拟串口的驱动；取消或失败时返回 false。要使用者自行安装时打开下载页，装好后程序自动换过去。 */
+/** 安装虚拟串口的驱动；取消，或失败而没有驱动就不能用时，返回 false。 */
 export async function installDriver(): Promise<boolean> {
-  const url = status.value?.virtualSerial.url
-  if (url) {
-    const yes = await confirm(m('virtual.driver'), m('virtual.installSite'), m('virtual.openDownload'), false)
-    if (yes) window.open(url, '_blank', 'noopener')
-    return yes
-  }
-  return (await confirm(m('virtual.driver'), m('virtual.installText'), m('ui.install'))) && (await runDeploy('usbip-install'))
+  const optional = !!status.value?.virtualSerial.optional
+  if (!(await confirm(m('virtual.driver'), optional ? m('virtual.installApp') : m('virtual.installText'), m('ui.install'), !optional))) return false
+  return (await runDeploy('usbip-install')) || optional
+}
+
+export async function removeDriver() {
+  const text = status.value?.virtualSerial.optional ? m('virtual.removeApp') : m('virtual.removeText')
+  if (await confirm(m('virtual.driver'), text, m('ui.uninstall'))) await runDeploy('usbip-remove')
 }
 
 export async function runDeploy(action: DeployAction): Promise<boolean> {

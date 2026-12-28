@@ -8,8 +8,8 @@ import (
 	"rsagent/internal/msg"
 )
 
-// DownloadURL 只在要由使用者自行安装的系统上才有。
-const DownloadURL = ""
+// Optional 报告没有驱动时能不能建立虚拟串口。
+const Optional = false
 
 // Installed 报告系统里有没有 USB/IP 使用端。
 func Installed() bool { return false }

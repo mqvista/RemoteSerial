@@ -1,18 +1,11 @@
 package deploy
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"errors"
-	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"syscall"
-	"time"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -58,12 +51,8 @@ func usbipInstall() error {
 		return err
 	}
 	defer held.Close()
-	sum := sha256.New()
-	if _, err := io.Copy(sum, held); err != nil {
+	if err := checkSum(held, usbipSHA256); err != nil {
 		return err
-	}
-	if hex.EncodeToString(sum.Sum(nil)) != usbipSHA256 {
-		return msg.VirtualBadInstaller()
 	}
 	// 安装程序默认会自动重启电脑
 	return runSetup(path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOCLOSEAPPLICATIONS", "/COMPONENTS=main,client")
@@ -102,21 +91,4 @@ func holdFile(path string) (*os.File, error) {
 		return nil, err
 	}
 	return os.NewFile(uintptr(h), path), nil
-}
-
-func download(url, path string) error {
-	resp, err := (&http.Client{Timeout: 10 * time.Minute}).Get(url)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("HTTP %d", resp.StatusCode)
-	}
-	f, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	_, err = io.Copy(f, io.LimitReader(resp.Body, 100<<20))
-	return errors.Join(err, f.Close())
 }

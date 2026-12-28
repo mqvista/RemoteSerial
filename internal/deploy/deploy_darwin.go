@@ -45,7 +45,11 @@ func runAction(o Options, action string) error {
 		return loginEnable(o)
 	case ActionLoginDisable:
 		return loginDisable()
-	case ActionTaskInstall, ActionTaskRemove, ActionFirewallAdd, ActionFirewallRemove, ActionWebView2Install, ActionUSBIPInstall, ActionUSBIPRemove:
+	case ActionUSBIPInstall:
+		return usbipInstall()
+	case ActionUSBIPRemove:
+		return usbipRemove()
+	case ActionTaskInstall, ActionTaskRemove, ActionFirewallAdd, ActionFirewallRemove, ActionWebView2Install:
 		return msg.RequestUnknownAction()
 	}
 	return msg.RequestUnknownAction()

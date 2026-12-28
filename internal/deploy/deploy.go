@@ -91,7 +91,7 @@ type WebView2Status struct {
 	Version   string `json:"version,omitempty"`
 }
 
-// USBIPStatus 是虚拟串口驱动（Windows 为 usbip-win2，macOS 为使用者自行安装的 usbip-macos，R-011）的状态。
+// USBIPStatus 是虚拟串口驱动（Windows 为 usbip-win2，macOS 为 usbip-macos，R-011）的状态。
 type USBIPStatus struct {
 	Supported bool   `json:"supported"`
 	Installed bool   `json:"installed"`
@@ -165,6 +165,9 @@ func NeedsElevation(o Options, action string) bool {
 	case ActionLoginEnable, ActionLoginDisable:
 		// 用户自己的 LaunchAgent
 		return false
+	case ActionUSBIPInstall, ActionUSBIPRemove:
+		// macOS 上放进当前用户能写的“应用程序”
+		return runtime.GOOS != "darwin"
 	case ActionUpdateApply:
 		// 目标目录当前用户能写就不用提权；要替换正在运行的服务副本时需要提权重启服务。
 		_, _, binSum, ok := update.PendingBinary(o.DataDir)
