@@ -262,7 +262,7 @@ func TestTargetProblemsAreReported(t *testing.T) {
 	_, token, _ := f.NewToken("patrol")
 	for want, h := range map[link.Code]link.Hello{
 		link.CodeDeviceNotFound: {Target: link.TargetSerial, ID: "nope", Form: link.FormRaw},
-		link.CodeUnsupported:    {Target: "usb", ID: "1"},
+		link.CodeUnsupported:    {Target: "disk", ID: "1"},
 	} {
 		_, err := f.dialDirect(t, with(h, token))
 		wantCode(t, err, want)

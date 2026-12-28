@@ -41,8 +41,9 @@ func (l *peerLink) setForwards(list []Forward) {
 	var stale []*forwarder
 	for k, w := range l.forwards {
 		f, ok := want[k]
-		w.f.Name = f.Name // 只供显示，改了不必重开端口
-		if ok && f == w.f {
+		same := w.f
+		same.Name = f.Name // 只供显示，改了不必重开端口
+		if ok && f == same {
 			delete(want, k)
 			continue
 		}

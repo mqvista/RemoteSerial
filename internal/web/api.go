@@ -20,6 +20,7 @@ import (
 	"rsagent/internal/platform"
 	"rsagent/internal/remote"
 	"rsagent/internal/tsnode"
+	"rsagent/internal/usb"
 	"rsagent/internal/vserial"
 )
 
@@ -76,7 +77,7 @@ func (s *Server) routes() {
 	api.HandleFunc("POST /api/update/auto", s.handleUpdateAuto)
 	api.HandleFunc("GET /api/deploy/status", s.handleDeployStatus)
 	api.HandleFunc("POST /api/deploy/{action}", s.handleDeployAction)
-	api.HandleFunc("POST /api/deploy/usbip-install/cancel", s.handleDriverCancel)
+	api.HandleFunc("POST /api/deploy/{action}/cancel", s.handleDriverCancel)
 
 	api.HandleFunc("GET /api/session", s.handleSession)
 	api.HandleFunc("POST /api/session/login", s.handleSessionLogin)
@@ -88,6 +89,7 @@ func (s *Server) routes() {
 
 	s.accessRoutes(api)
 	s.forwardRoutes(api)
+	s.usbRoutes(api)
 	s.remoteRoutes(api)
 	api.HandleFunc("GET "+link.UpgradePath, s.handleLink)
 	api.HandleFunc("GET /ws/events", s.handleEvents)
@@ -117,10 +119,13 @@ type StatusResponse struct {
 	WebPort        int              `json:"webPort"`
 	Bridges        []bridge.Status  `json:"bridges"`
 	Forwards       []forward.Status `json:"forwards"`
+	USB            []usb.Status     `json:"usb"`
 	Update         UpdateSummary    `json:"update"`
 	Access         *AccessView      `json:"access,omitempty"` // 通道与接入；空表示不可用
 	Remotes        []remote.Status  `json:"remotes"`
 	VirtualSerial  VirtualSerial    `json:"virtualSerial"`
+	USBShare       USBSupport       `json:"usbShare"`       // 能不能共享本机的 USB 设备
+	USBUse         USBSupport       `json:"usbUse"`         // 能不能使用远端的；要的驱动与虚拟串口相同
 	FirewallBlocks bool             `json:"firewallBlocks"` // 防火墙会拦住已开放的连接
 }
 
@@ -131,6 +136,14 @@ type VirtualSerial struct {
 	Optional   bool            `json:"optional"`             // 没有驱动也能建立，只是没有 DTR、RTS
 	URL        string          `json:"url,omitempty"`        // 驱动的下载地址，供改用浏览器下载
 	Installing *DriverProgress `json:"installing,omitempty"` // 正在下载或安装驱动
+}
+
+// USBSupport 是 USB 设备的一个方向（R-015）。
+type USBSupport struct {
+	Supported  bool            `json:"supported"`
+	Installed  bool            `json:"installed"` // 需要的组件已安装
+	URL        string          `json:"url,omitempty"`
+	Installing *DriverProgress `json:"installing,omitempty"`
 }
 
 // UpdateSummary 是总览里的更新提示。
@@ -163,7 +176,10 @@ func (s *Server) buildStatus(r *http.Request) StatusResponse {
 		Forwards:      s.forwardList(),
 		Access:        s.accessView(),
 		Remotes:       s.remoteList(),
-		VirtualSerial: VirtualSerial{Supported: vserial.Supported(), Installed: vserial.Installed(), Optional: vserial.Optional, URL: deploy.USBIPURL(), Installing: s.driver.progress()},
+		VirtualSerial: VirtualSerial{Supported: vserial.Supported(), Installed: vserial.Installed(), Optional: vserial.Optional, URL: deploy.DriverURL(s.driver.action), Installing: s.driver.progress()},
+		USB:           s.usbList(),
+		USBShare:      USBSupport{Supported: usb.CanShare(), Installed: usb.ShareInstalled(), URL: deploy.DriverURL(s.usbipd.action), Installing: s.usbipd.progress()},
+		USBUse:        USBSupport{Supported: usb.CanUse(), Installed: usb.UseInstalled()},
 	}
 	if r != nil {
 		resp.Source = SourceOf(r)

@@ -21,6 +21,7 @@ import (
 	"rsagent/internal/forward"
 	"rsagent/internal/link"
 	"rsagent/internal/remote"
+	"rsagent/internal/usb"
 	"rsagent/internal/web"
 )
 
@@ -121,7 +122,7 @@ func TestUseRemoteSerialOnLocalPort(t *testing.T) {
 	defer bridges.StopAll()
 	bridges.Apply([]config.Bridge{{ID: "b1", Name: "plc", Port: "COM9", Mode: "raw", Baud: 9600, DataBits: 8, Parity: "N", StopBits: 1, ClientPolicy: "replace", TCPPort: 1, Enabled: true}})
 	srv := web.New(web.Deps{Log: log, Config: config.Default(), Paths: paths, Bridges: bridges})
-	host, err := newAccess(paths, log, srv, bridges, forward.NewManager(forward.Options{}), "", nil, nil)
+	host, err := newAccess(paths, log, srv, bridges, forward.NewManager(forward.Options{}), usb.NewManager(usb.Options{}), "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

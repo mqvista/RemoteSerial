@@ -11,9 +11,9 @@ import CopyButton from '@/ui/CopyButton.vue'
 import ChannelMark from '@/ui/ChannelMark.vue'
 import type { IconName } from '@/ui/icons'
 import { api } from '@/api'
-import type { BridgeStatus, ForwardStatus } from '@/api'
+import type { BridgeStatus, ForwardStatus, UsbStatus } from '@/api'
 import { connected, error, status } from '@/stores/status'
-import { bridgeName, bridgePort, channelLight, channelNames, channelStateText, channelUsers, clientVia, forwardName, forwardText, forwardUsers, pathText, remoteName, serialUse, subnets, subnetSlug, tailscaleLight, tailscaleChannelText, useText, virtualName } from '@/stores/devices'
+import { bridgeName, bridgePort, channelLight, channelNames, channelStateText, channelUsers, clientVia, forwardName, forwardText, forwardUsers, pathText, remoteName, serialUse, subnets, subnetSlug, tailscaleLight, tailscaleChannelText, usbUse, useText, virtualName } from '@/stores/devices'
 import { formatRate, sinceText } from '@/utils/format'
 import { m } from '@/i18n/msg'
 
@@ -68,9 +68,15 @@ function forwardRow(f: ForwardStatus): Row {
   return { id: f.id, icon: 'forward', name: forwardName(f), place: f.target, params: f.protocol.toUpperCase(), who: (used && users.names) || forwardText(f), channel: used ? users.channels : '', since: '', rx: '', tx: '', off: ['off', 'error'].includes(f.state), idle: !used, to: { name: 'forward', params: { id: f.id } } }
 }
 
+function usbRow(u: UsbStatus): Row {
+  const use = usbUse(u)
+  return { id: u.id, icon: 'usb', name: u.name, place: u.bus, params: `${u.vid}:${u.pid}`, who: use.user || use.text, channel: use.channel, since: sinceText(use.since), rx: '', tx: '', off: ['off', 'absent'].includes(u.state), idle: u.state !== 'used', to: { name: 'usb', params: { id: u.id } } }
+}
+
 const local = computed<Row[]>(() => [
   ...(status.value?.bridges ?? []).map(serialRow),
   ...(status.value?.forwards ?? []).map(forwardRow),
+  ...(status.value?.usb ?? []).map(usbRow),
   ...subnets.value.advertised.map((c) => {
     const ok = subnets.value.approved.includes(c)
     return { id: c, icon: 'net' as const, name: c, place: m('subnet.subnet'), params: '', who: ok ? m('subnet.everyNode') : m('subnet.waiting'), channel: ok ? 'Tailscale' : '', since: '', rx: '', tx: '', off: false, idle: !ok, to: { name: 'subnet', params: { slug: subnetSlug(c) } } }
@@ -86,11 +92,11 @@ const remote = computed<Row[]>(() =>
         const on = r.state === 'online'
         return {
           id: r.id + '/' + f.device,
-          icon: f.target === 'forward' ? ('forward' as const) : ('serial' as const),
+          icon: f.target as 'serial' | 'forward' | 'usb',
           name: f.name || f.device || '',
           place: remoteName(r),
-          params: f.target === 'forward' ? (f.form ?? '').toUpperCase() : (d?.params ?? ''),
-          who: [f.virtual ? virtualName(f.virtualPort) : '', f.enabled ? `127.0.0.1:${f.port}` : ''].filter(Boolean).join(', '),
+          params: f.target === 'usb' ? (r.info?.usb?.find((x) => x.id === f.device)?.device ?? '') : f.target === 'forward' ? (f.form ?? '').toUpperCase() : (d?.params ?? ''),
+          who: f.target === 'usb' ? '' : [f.virtual ? virtualName(f.virtualPort) : '', f.enabled ? `127.0.0.1:${f.port}` : ''].filter(Boolean).join(', '),
           channel: on ? channelNames[r.channel]() : m('remote.offline'),
           since: f.clients || f.virtualOpen ? m('serial.used') : '',
           rx: '',

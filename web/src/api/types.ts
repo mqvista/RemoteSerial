@@ -170,6 +170,26 @@ export interface ForwardStatus extends ForwardConfig {
   problem?: MsgPayload
 }
 
+/** 插在本机上、可以共享的 USB 设备（R-015）。 */
+export interface UsbDevice {
+  vid: string
+  pid: string
+  serial?: string
+  bus: string // 所在的插口
+  name: string
+}
+export interface UsbStatus extends UsbDevice {
+  id: string
+  enabled: boolean
+  state: 'off' | 'absent' | 'ready' | 'used'
+  problem?: MsgPayload
+}
+export interface DriverProgress {
+  received: number
+  total: number
+  installing: boolean
+}
+
 export interface Status {
   host: string // 电脑名
   language?: string
@@ -188,10 +208,13 @@ export interface Status {
   webPort: number
   bridges: BridgeStatus[]
   forwards: ForwardStatus[]
+  usb: UsbStatus[]
   update: { available: boolean; latest?: string; downloaded?: string; applying?: string; percent?: number } // applying 为正在换成的版本
   access?: AccessStatus // 不可用时没有
   remotes: RemoteStatus[]
-  virtualSerial: { supported: boolean; installed: boolean; optional: boolean; url?: string; installing?: { received: number; total: number; installing: boolean } } // optional：没有驱动也能建立，只是没有 DTR、RTS
+  virtualSerial: { supported: boolean; installed: boolean; optional: boolean; url?: string; installing?: DriverProgress } // optional：没有驱动也能建立，只是没有 DTR、RTS
+  usbShare: { supported: boolean; installed: boolean; url?: string; installing?: DriverProgress } // 共享本机的 USB 设备
+  usbUse: { supported: boolean; installed: boolean } // 使用远端的；驱动与虚拟串口相同
   firewallBlocks: boolean // 防火墙会拦住已开放的连接
 }
 
@@ -229,7 +252,7 @@ export interface AccessSession {
   id: string // 与授权的 id 相同；没有单独批准过的没有对应的授权
   name: string
   channel: Channel
-  target: 'serial' | 'forward' | 'web' | 'watch'
+  target: 'serial' | 'forward' | 'usb' | 'web' | 'watch'
   device?: string
   remote?: string
   relay?: string
@@ -253,7 +276,7 @@ export interface RemoteStatus {
   since?: string
   rttMs?: number
   path: { addr?: string; relay?: string }
-  info?: { name: string; version: string; os?: string; devices: RemoteDevice[]; forwards?: RemoteForwardInfo[]; update?: 'remote' | 'package' | 'blocked' } // update：能不能远程升级，空为版本太旧
+  info?: { name: string; version: string; os?: string; devices: RemoteDevice[]; forwards?: RemoteForwardInfo[]; usb?: RemoteUsbInfo[]; update?: 'remote' | 'package' | 'blocked' } // update：能不能远程升级，空为版本太旧
   forwards: RemoteForward[]
   updateTo?: string // 可以升级到的版本
   update?: { phase: 'preparing' | 'sending' | 'confirming' | 'done' | 'failed'; version?: string; sent?: number; total?: number; problem?: MsgPayload }
@@ -277,14 +300,21 @@ export interface RemoteForwardInfo {
   code?: string
 }
 
+export interface RemoteUsbInfo {
+  id: string
+  name: string
+  device: string // 厂商号:产品号
+  code?: string
+}
+
 export interface RemoteForwardConfig {
-  target: 'serial' | 'forward' | 'web'
+  target: 'serial' | 'forward' | 'usb' | 'web'
   device?: string
   name?: string
   port: number // 0 为自动选择
-  form?: 'control' | 'raw' | ForwardProtocol // control 带波特率与控制线（RFC2217）；端口转发为它的协议
+  form?: 'control' | 'raw' | 'usbip' | ForwardProtocol // control 带波特率与控制线（RFC2217）；端口转发为它的协议
   enabled: boolean
-  virtual?: boolean // 另在本机给出虚拟串口，与本机端口各自开关
+  virtual?: boolean // 串口：另在本机给出虚拟串口，与本机端口各自开关；USB 设备：接到本机
 }
 
 export interface RemoteForward extends RemoteForwardConfig {
@@ -464,6 +494,7 @@ export interface DeployStatus {
   firewall: { supported: boolean; installed: boolean; udpPort: number }
   webview2: { supported: boolean; installed: boolean; version?: string }
   usbip: { supported: boolean; installed: boolean; version?: string } // 虚拟串口的驱动
+  usbShare: { supported: boolean; installed: boolean; version?: string } // Windows：共享 USB 设备用的 usbipd-win
   autoLogon: { supported: boolean; enabled: boolean; user?: string }
   app: { supported: boolean; bundle?: string; customData?: boolean } // 能否在这里卸载程序，只有 macOS
   loginItem?: { supported: boolean; enabled: boolean; bundle?: string; detail?: string }
@@ -489,6 +520,8 @@ export type DeployAction =
   | 'webview2-install'
   | 'usbip-install'
   | 'usbip-remove'
+  | 'usbipd-install'
+  | 'usbipd-remove'
   | 'login-enable'
   | 'login-disable'
 

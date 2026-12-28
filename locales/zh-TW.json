@@ -135,7 +135,7 @@
     "stopService": "停止系統服務",
     "uninstall": "解除安裝 RemoteSerial Agent",
     "uninstallData": "一併刪除設定、登入狀態與記錄（無法復原）",
-    "uninstallText": "程式、登入後啟動、系統服務與虛擬序列埠驅動程式將一併移除，使用中的連線會中斷。"
+    "uninstallText": "程式、登入後啟動、系統服務與虛擬裝置驅動程式將一併移除，使用中的連線會中斷。"
   },
   "direct": {},
   "forward": {
@@ -160,6 +160,8 @@
     "BAD_REQUEST": "遠端無法辨識此請求",
     "BLOCKED": "遠端已封鎖此裝置",
     "BUSY": "正由其他人使用",
+    "DEVICE_ABSENT": "USB 裝置未接上",
+    "DEVICE_FAILED": "遠端無法接管 USB 裝置",
     "DEVICE_NOT_FOUND": "遠端已沒有此裝置",
     "DEVICE_STOPPED": "目前未共用",
     "PAIRING_REQUIRED": "等待遠端授權",
@@ -404,7 +406,7 @@
   "setup": {
     "firewall": "允許通過 Windows 防火牆",
     "removeData": "是否一併刪除設定、登入狀態與記錄？刪除後無法復原。",
-    "removeDriver": "是否一併解除安裝虛擬序列埠驅動程式（usbip-win2）？其他程式可能正在使用。"
+    "removeDriver": "是否一併解除安裝虛擬裝置驅動程式（usbip-win2、usbipd-win）？其他程式可能正在使用。"
   },
   "subnet": {
     "addTitle": "新增子網路",
@@ -673,17 +675,43 @@
     "update": "更新",
     "updating": "正在更新到 {version}"
   },
+  "usb": {
+    "addTitle": "共用 USB 裝置",
+    "attachFailed": "無法將 USB 裝置接上這台電腦",
+    "connected": "已接上",
+    "delete": "刪除 USB 裝置",
+    "deleteText": "{name} 將停止共用，使用中的連線會中斷。",
+    "device": "USB 裝置",
+    "disconnected": "USB 裝置已中斷連線",
+    "duplicate": "此 USB 裝置已以「{name}」共用",
+    "interrupts": "USB 裝置正在使用中，將會中斷連線。",
+    "needsRoot": "USB 裝置需要 rsagent 以 root 執行，請安裝為系統服務",
+    "noModule": "系統沒有核心模組 {name}",
+    "noShareTool": "未安裝 USB 共用元件",
+    "notAllowed": "該電腦尚未允許共用此 USB 裝置，請重新新增",
+    "notFound": "此 USB 裝置已不在清單中",
+    "notPlugged": "USB 裝置已不在這台電腦上",
+    "removeToolText": "這台電腦的 USB 裝置將無法再共用。",
+    "serialNumber": "序號",
+    "shareTool": "USB 共用元件",
+    "shareToolText": "將從 GitHub 下載並安裝 usbipd-win。",
+    "takeOverFailed": "無法接管 USB 裝置",
+    "tooMany": "USB 裝置最多 {count} 個",
+    "unavailable": "無法使用 USB 裝置功能",
+    "unsupported": "此系統不支援 USB 裝置"
+  },
   "virtual": {
     "attachFailed": "無法建立虛擬序列埠",
     "badInstaller": "下載的驅動程式安裝檔與預期不符",
     "browserDownload": "使用瀏覽器下載",
     "creating": "正在建立",
-    "driver": "虛擬序列埠驅動程式",
+    "device": "虛擬裝置",
+    "driver": "虛擬裝置驅動程式",
     "installApp": "將從 GitHub 下載第三方的 usbip.app，並放入「應用程式」檔案夾。",
     "installFailed": "無法安裝驅動程式",
     "installText": "此電腦上的 USB 3.0 裝置會中斷數秒。",
     "installing": "正在安裝",
-    "noDriver": "未安裝虛擬序列埠驅動程式",
+    "noDriver": "未安裝虛擬裝置驅動程式",
     "noPort": "系統沒有產生序列埠",
     "removeApp": "虛擬序列埠將不再支援 DTR 與 RTS，使用中的程式會中斷連線。",
     "removeText": "虛擬序列埠將會消失，USB 3.0 裝置會中斷數秒。",

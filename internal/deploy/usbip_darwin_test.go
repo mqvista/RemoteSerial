@@ -52,7 +52,7 @@ func TestInstallUSBIP(t *testing.T) {
 	apps := t.TempDir()
 	o := Options{DataDir: t.TempDir()}
 	none := func(int64, int64) {}
-	if err := FetchUSBIP(context.Background(), o, none); err == nil {
+	if err := FetchDriver(context.Background(), o, ActionUSBIPInstall, none); err == nil {
 		t.Error("accepted a file that does not match")
 	}
 	empty(o.DataDir)
@@ -66,13 +66,13 @@ func TestInstallUSBIP(t *testing.T) {
 	usbipSHA256 = hex.EncodeToString(sum[:])
 	// 下载到一半时取消，不留下文件
 	ctx, cancel := context.WithCancel(context.Background())
-	err = FetchUSBIP(ctx, o, func(int64, int64) { cancel() })
+	err = FetchDriver(ctx, o, ActionUSBIPInstall, func(int64, int64) { cancel() })
 	if p := msg.ProblemOf(err); p == nil || p.Code != msg.UpdateCanceled().Code {
 		t.Errorf("canceled: %v", err)
 	}
 	empty(o.DataDir)
 	var got, total int64
-	if err := FetchUSBIP(context.Background(), o, func(a, b int64) { got, total = a, b }); err != nil {
+	if err := FetchDriver(context.Background(), o, ActionUSBIPInstall, func(a, b int64) { got, total = a, b }); err != nil {
 		t.Fatal(err)
 	}
 	if got != int64(len(data)) || total != got {
@@ -100,7 +100,7 @@ func TestRealUSBIP(t *testing.T) {
 		t.Skip("set RSAGENT_USBIP_DIR to download the real release")
 	}
 	o := Options{DataDir: t.TempDir()}
-	if err := FetchUSBIP(context.Background(), o, func(int64, int64) {}); err != nil {
+	if err := FetchDriver(context.Background(), o, ActionUSBIPInstall, func(int64, int64) {}); err != nil {
 		t.Fatal(err)
 	}
 	if err := installUSBIP(usbipPackage(o), dir); err != nil {

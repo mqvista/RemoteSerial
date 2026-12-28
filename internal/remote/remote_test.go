@@ -217,7 +217,7 @@ func TestEditing(t *testing.T) {
 	if m.Status()[1].Forwards[0].Port != p2 {
 		t.Error("a refused change was kept")
 	}
-	if _, err := m.SetForward(a, Forward{Target: "usb", Device: "1"}); !errors.Is(err, msg.RemoteBadForward()) {
+	if _, err := m.SetForward(a, Forward{Target: "disk", Device: "1"}); !errors.Is(err, msg.RemoteBadForward()) {
 		t.Errorf("unknown target: %v", err)
 	}
 

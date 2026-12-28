@@ -99,22 +99,26 @@ func (c *cli) runService() error {
 }
 
 func (c *cli) deployCmd() *cobra.Command {
-	return &cobra.Command{
+	var usb string
+	cmd := &cobra.Command{
 		Use:       "deploy <action>",
 		Short:     "Run one deployment action, or show their status as JSON",
 		Long:      "Run one deployment action. Actions that need administrator rights must be started with them.\n\nActions: status, " + strings.Join(deploy.Actions, ", "),
 		Args:      cobra.ExactArgs(1),
 		ValidArgs: append([]string{"status"}, deploy.Actions...),
-		RunE:      func(_ *cobra.Command, args []string) error { return c.deploy(args[0]) },
+		RunE:      func(_ *cobra.Command, args []string) error { return c.deploy(args[0], usb) },
 	}
+	cmd.Flags().StringVar(&usb, "usb", "", "USB port of the device for usb-bind and usb-unbind, e.g. 2-3")
+	return cmd
 }
 
 // deploy 执行一个部署动作并把结果写回数据目录，供发起它的界面进程读取。
-func (c *cli) deploy(action string) error {
+func (c *cli) deploy(action, usb string) error {
 	dopts, err := c.deployOptions()
 	if err != nil {
 		return err
 	}
+	dopts.USBBus = usb
 	if action == "status" {
 		return printJSON(deploy.GetStatus(dopts))
 	}

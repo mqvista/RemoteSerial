@@ -50,7 +50,7 @@ func runAction(o Options, action string) error {
 		return usbipInstall(o)
 	case ActionUSBIPRemove:
 		return usbipRemove()
-	case ActionTaskInstall, ActionTaskRemove, ActionFirewallAdd, ActionFirewallRemove, ActionWebView2Install:
+	case ActionTaskInstall, ActionTaskRemove, ActionFirewallAdd, ActionFirewallRemove, ActionWebView2Install, ActionUSBIPDInstall, ActionUSBIPDRemove, ActionUSBBind, ActionUSBUnbind:
 		return msg.RequestUnknownAction()
 	}
 	return msg.RequestUnknownAction()

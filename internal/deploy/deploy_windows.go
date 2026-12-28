@@ -42,6 +42,7 @@ func fillStatus(st *Status, o Options) {
 	st.Firewall = FirewallStatus{Supported: true, Installed: FirewallOK(o), UDPPort: o.UDPPort}
 	st.WebView2 = webview2Status()
 	st.USBIP = usbipStatus()
+	st.USBShare = usbipdStatus()
 	st.AutoLogo = autoLogonStatus()
 }
 
@@ -65,6 +66,12 @@ func runAction(o Options, action string) error {
 		return usbipInstall(o)
 	case ActionUSBIPRemove:
 		return usbipRemove()
+	case ActionUSBIPDInstall:
+		return usbipdInstall(o)
+	case ActionUSBIPDRemove:
+		return usbipdRemove()
+	case ActionUSBBind, ActionUSBUnbind:
+		return usbBind(o, action == ActionUSBBind)
 	case ActionUpdateApply:
 		return updateApplyAndRestartService(o)
 	}
@@ -339,6 +346,9 @@ func elevateAndWait(o Options, action string) error {
 	params := "deploy " + action + " --data-dir " + quoteArg(o.DataDir)
 	if o.Listen != "" {
 		params += " --listen " + o.Listen
+	}
+	if o.USBBus != "" {
+		params += " --usb " + quoteArg(o.USBBus)
 	}
 	info := shellExecuteInfo{
 		fMask: seeMaskNoCloseProcess,

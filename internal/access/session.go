@@ -225,7 +225,9 @@ func (h *Host) deliver(s *session, hello link.Hello) link.Code {
 		}
 		return ""
 	case link.TargetForward:
-		return h.deliverForward(s, hello)
+		return h.deliverForward(s, hello, h.o.Forward)
+	case link.TargetUSB:
+		return h.deliverForward(s, hello, h.o.USB)
 	case link.TargetSerial:
 		if hello.Form != link.FormControl && hello.Form != link.FormRaw {
 			return link.CodeUnsupported
@@ -249,11 +251,11 @@ func (h *Host) deliver(s *session, hello link.Hello) link.Code {
 	return link.CodeUnsupported
 }
 
-func (h *Host) deliverForward(s *session, hello link.Hello) link.Code {
-	if h.o.Forward == nil {
+func (h *Host) deliverForward(s *session, hello link.Hello, get func(string) (Forward, bool)) link.Code {
+	if get == nil {
 		return link.CodeDeviceNotFound
 	}
-	f, ok := h.o.Forward(hello.ID)
+	f, ok := get(hello.ID)
 	if !ok {
 		return link.CodeDeviceNotFound
 	}
@@ -265,7 +267,7 @@ func (h *Host) deliverForward(s *session, hello link.Hello) link.Code {
 		_ = target.Close()
 		return ""
 	}
-	h.o.Log.Info("remote client connected", "channel", s.peer.Channel, "peer", s.peer.Name, "forward", hello.ID)
+	h.o.Log.Info("remote client connected", "channel", s.peer.Channel, "peer", s.peer.Name, hello.Target, hello.ID)
 	var c net.Conn = s
 	if hello.Form == link.FormUDP {
 		c = link.Packets(s)

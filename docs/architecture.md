@@ -46,7 +46,7 @@ flowchart LR
 | 串口 | 裸 TCP、RFC2217 | ✓ | ✓ | — |
 | 端口转发 | TCP、UDP（R-014） | ✓ | — | — |
 | 局域网段 | 子网路由（只走 Tailscale） | — | — | — |
-| USB 设备（规划中） | — | — | — | ✓ |
+| USB 设备（R-015） | — | — | — | ✓ |
 
 网络端口不要求使用者装 rsagent；其余三种要求双方都有。
 
@@ -84,6 +84,7 @@ flowchart LR
 | `internal/access` | 被控端：Tailcat 与直连的监听；三个通道共用的授权（信任名单、待授权、单次授权、令牌）与全部连接的登记 |
 | `internal/fsutil` | 小文件的原子保存 |
 | `internal/remote` | 控制端：已保存的远端、tailnet 中的自动发现、拨号、重连、本机端口、虚拟串口、远程升级 |
+| `internal/usb` | USB 设备：接管本机的设备供远端使用，把远端的设备交给系统（R-015） |
 | `internal/vserial` | 虚拟串口：模拟 USB 串口设备，经 USB/IP 交给系统的驱动（R-011） |
 | `internal/web` | HTTP API、来源识别与登录、事件推送、网页终端、嵌入的前端 |
 | `internal/config` | 配置文件与数据目录布局 |

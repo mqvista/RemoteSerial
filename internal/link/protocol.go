@@ -3,8 +3,8 @@
 // 连接建立后（Tailcat 隧道内的 TCP 流，或直连的 TLS 连接），控制端先发一帧 Hello，被控端认证后回一帧
 // Reply；通过后连接上只剩目标的原始数据，不再有任何封装。帧为 4 字节魔数、2 字节大端长度与 JSON。
 //
-// 目标是管理界面（web，HTTP）、设备清单（watch），或一个设备，设备写作种类加编号（R-010）；现在的种类有
-// serial 与 forward，以后加 USB 不改协议。要访问多个目标就开多条连接，不在一条连接里复用。
+// 目标是管理界面（web，HTTP）、设备清单（watch），或一个设备，设备写作种类加编号（R-010）；种类有
+// serial、forward 与 usb。要访问多个目标就开多条连接，不在一条连接里复用。
 //
 // Tailscale 上的控制端用同一套协议，连接由管理端口的 HTTP 升级而来，对端身份由 tailnet 认定（upgrade.go）。
 package link
@@ -31,6 +31,7 @@ const (
 	TargetWatch   = "watch"   // 设备清单与变化，也用来判断远端是否在线（watch.go）
 	TargetSerial  = "serial"  // 串口，编号为桥接 id
 	TargetForward = "forward" // 端口转发（R-014）
+	TargetUSB     = "usb"     // USB 设备（R-015）
 )
 
 // Hello 由控制端发出。Token 只在直连（或用令牌经 Tailcat 接入）时带上。
@@ -39,7 +40,7 @@ type Hello struct {
 	Token  string `json:"token,omitempty"`
 	Target string `json:"target"`
 	ID     string `json:"id,omitempty"`   // 设备编号，web 时为空
-	Form   string `json:"form,omitempty"` // 使用方式：串口为 FormControl 或 FormRaw，端口转发为 FormTCP 或 FormUDP
+	Form   string `json:"form,omitempty"` // 使用方式：串口为 FormControl 或 FormRaw，端口转发为 FormTCP 或 FormUDP，USB 设备为 FormUSBIP
 }
 
 // 串口的使用方式。
@@ -53,6 +54,9 @@ const (
 	FormTCP = "tcp"
 	FormUDP = "udp"
 )
+
+// FormUSBIP 是 USB 设备唯一的使用方式，数据见 internal/usb。
+const FormUSBIP = "usbip"
 
 // Code 是被控端拒绝连接的原因，两端按它判断，不看文字。
 type Code string
@@ -69,12 +73,15 @@ const (
 	CodeUnsupported     Code = "UNSUPPORTED" // 被控端不认识这种设备或使用方式
 	CodeBusy            Code = "BUSY"
 	CodeUnreachable     Code = "TARGET_UNREACHABLE" // 端口转发：被控端连不上目标
+	CodeDeviceAbsent    Code = "DEVICE_ABSENT"      // USB 设备没有插着
+	CodeDeviceFailed    Code = "DEVICE_FAILED"      // 被控端没能接管 USB 设备
 )
 
 // Codes 是全部原因，每个都要有界面文字（locales 的 link 组）。
 var Codes = []Code{
 	CodeBadRequest, CodePairingRequired, CodeRejected, CodeBlocked, CodeTokenRequired,
 	CodeTokenInvalid, CodeDeviceNotFound, CodeDeviceStopped, CodeUnsupported, CodeBusy, CodeUnreachable,
+	CodeDeviceAbsent, CodeDeviceFailed,
 }
 
 // Reply 由被控端发出，Code 为空表示通过。

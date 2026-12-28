@@ -135,7 +135,7 @@
     "stopService": "Stop the system service",
     "uninstall": "Uninstall RemoteSerial Agent",
     "uninstallData": "Also delete the settings, sign-in state and logs (cannot be recovered)",
-    "uninstallText": "The program, its login item, the system service and the virtual serial port driver are removed. Connections in use are interrupted."
+    "uninstallText": "The program, its login item, the system service and the virtual device driver are removed. Connections in use are interrupted."
   },
   "direct": {},
   "forward": {
@@ -160,6 +160,8 @@
     "BAD_REQUEST": "The remote device did not understand the request",
     "BLOCKED": "This device is blocked by the remote device",
     "BUSY": "In use by someone else",
+    "DEVICE_ABSENT": "The USB device is not connected",
+    "DEVICE_FAILED": "The remote could not take over the USB device",
     "DEVICE_NOT_FOUND": "The remote device no longer shares this",
     "DEVICE_STOPPED": "Not shared at the moment",
     "PAIRING_REQUIRED": "Waiting for approval on the remote device",
@@ -404,7 +406,7 @@
   "setup": {
     "firewall": "Allow through Windows Firewall",
     "removeData": "Also delete the settings, sign-in state and logs? They cannot be recovered.",
-    "removeDriver": "Also uninstall the virtual serial port driver (usbip-win2)? Other programs may be using it."
+    "removeDriver": "Also uninstall the virtual device drivers (usbip-win2, usbipd-win)? Other programs may be using them."
   },
   "subnet": {
     "addTitle": "Share a subnet",
@@ -673,17 +675,43 @@
     "update": "Updates",
     "updating": "Updating to {version}"
   },
+  "usb": {
+    "addTitle": "Share a USB device",
+    "attachFailed": "The USB device could not be connected to this computer",
+    "connected": "Connected",
+    "delete": "Delete USB device",
+    "deleteText": "{name} is no longer shared and whoever uses it is disconnected.",
+    "device": "USB device",
+    "disconnected": "The USB device was disconnected",
+    "duplicate": "This USB device is already shared as {name}",
+    "interrupts": "The USB device is in use and will be disconnected.",
+    "needsRoot": "USB devices need rsagent to run as root; install it as a system service",
+    "noModule": "The system has no kernel module {name}",
+    "noShareTool": "The USB sharing component is not installed",
+    "notAllowed": "Sharing this USB device has not been allowed on that computer; add it again",
+    "notFound": "This USB device is no longer in the list",
+    "notPlugged": "The USB device is no longer connected",
+    "removeToolText": "USB devices of this computer can no longer be shared.",
+    "serialNumber": "Serial number",
+    "shareTool": "USB sharing component",
+    "shareToolText": "usbipd-win is downloaded from GitHub and installed.",
+    "takeOverFailed": "The USB device could not be taken over",
+    "tooMany": "No more than {count} USB devices are possible",
+    "unavailable": "USB devices are unavailable",
+    "unsupported": "USB devices are not supported on this system"
+  },
   "virtual": {
     "attachFailed": "The virtual serial port could not be created",
     "badInstaller": "The downloaded driver installer is not the expected one",
     "browserDownload": "Download in browser",
     "creating": "Creating",
-    "driver": "Virtual serial port driver",
+    "device": "Virtual device",
+    "driver": "Virtual device driver",
     "installApp": "usbip.app, made by a third party, is downloaded from GitHub into the Applications folder.",
     "installFailed": "The driver could not be installed",
     "installText": "USB 3.0 devices on this computer disconnect for a few seconds.",
     "installing": "Installing",
-    "noDriver": "The virtual serial port driver is not installed",
+    "noDriver": "The virtual device driver is not installed",
     "noPort": "The system did not create a serial port",
     "removeApp": "Virtual serial ports lose DTR and RTS, and programs using them are disconnected.",
     "removeText": "Virtual serial ports disappear, and USB 3.0 devices disconnect for a few seconds.",

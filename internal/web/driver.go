@@ -10,8 +10,10 @@ import (
 	"rsagent/internal/msg"
 )
 
-// driverInstall 是虚拟串口驱动的下载与安装。页面重新载入后再次发起的，接着等同一次。
+// driverInstall 是一个驱动或组件的下载与安装，action 是安装的动作。页面重新载入后再次发起的，接着等同一次。
 type driverInstall struct {
+	action string
+
 	mu   sync.Mutex
 	run  *driverRun
 	last time.Time // 上次推送进度
@@ -77,7 +79,7 @@ func (d *driverInstall) install(fetch func(context.Context, func(received, total
 			run.view.Installing = err == nil
 			d.mu.Unlock()
 			if err != nil {
-				run.result = deploy.Result{Action: deploy.ActionUSBIPInstall, Problem: msg.ProblemOf(err), Time: time.Now()}
+				run.result = deploy.Result{Action: d.action, Problem: msg.ProblemOf(err), Time: time.Now()}
 			} else {
 				notify()
 				run.result = install()
@@ -104,8 +106,24 @@ func (d *driverInstall) stop() {
 	}
 }
 
-// POST /api/deploy/usbip-install/cancel
-func (s *Server) handleDriverCancel(w http.ResponseWriter, _ *http.Request) {
-	s.driver.stop()
+// driverFor 返回一个安装动作的下载，不是这类动作时为空。
+func (s *Server) driverFor(action string) *driverInstall {
+	switch action {
+	case s.driver.action:
+		return &s.driver
+	case s.usbipd.action:
+		return &s.usbipd
+	}
+	return nil
+}
+
+// POST /api/deploy/{action}/cancel
+func (s *Server) handleDriverCancel(w http.ResponseWriter, r *http.Request) {
+	d := s.driverFor(r.PathValue("action"))
+	if d == nil {
+		writeErr(w, http.StatusNotFound, msg.RequestUnknownAction())
+		return
+	}
+	d.stop()
 	writeJSON(w, http.StatusOK, map[string]any{})
 }

@@ -23,26 +23,33 @@ import (
 
 const stallLimit = 60 * time.Second // 这么久没有收到数据就放弃
 
-// USBIPURL 是驱动的下载地址，供使用者改用浏览器下载。
-func USBIPURL() string { return usbipURL }
+// driver 是一个另行下载的安装文件，只用验证过的那一版。
+type driver struct{ url, sha256, file string }
 
-func usbipPackage(o Options) string { return filepath.Join(o.DataDir, "usbip-download"+usbipExt) }
+func (d driver) path(o Options) string { return filepath.Join(o.DataDir, d.file) }
 
-// FetchUSBIP 下载虚拟串口的驱动，供随后的 ActionUSBIPInstall 使用。
-func FetchUSBIP(ctx context.Context, o Options, progress func(received, total int64)) error {
-	path := usbipPackage(o)
+// DriverURL 是安装动作 action 要下载的文件，供使用者改用浏览器下载；没有时为空。
+func DriverURL(action string) string { return drivers()[action].url }
+
+// FetchDriver 下载 action 要安装的文件，供随后执行这个动作时使用。
+func FetchDriver(ctx context.Context, o Options, action string, progress func(received, total int64)) error {
+	d, ok := drivers()[action]
+	if !ok {
+		return msg.RequestUnknownAction()
+	}
+	path := d.path(o)
 	if f, err := os.Open(path); err == nil { // 上次下载好而没有装成的，例如取消了管理员授权
-		err = checkSum(f, usbipSHA256)
+		err = checkSum(f, d.sha256)
 		f.Close()
 		if err == nil {
 			return nil
 		}
 	}
-	err := download(ctx, usbipURL, path, progress)
+	err := download(ctx, d.url, path, progress)
 	if err == nil {
 		var f *os.File
 		if f, err = os.Open(path); err == nil {
-			err = checkSum(f, usbipSHA256)
+			err = checkSum(f, d.sha256)
 			f.Close()
 		}
 	}
@@ -55,7 +62,7 @@ func FetchUSBIP(ctx context.Context, o Options, progress func(received, total in
 	return err
 }
 
-// download 从作者的发布页下载虚拟串口的驱动。
+// download 从作者的发布页下载一个安装文件。
 func download(ctx context.Context, url, path string, progress func(received, total int64)) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)

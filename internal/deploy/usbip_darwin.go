@@ -20,7 +20,11 @@ var (
 	usbipSHA256 = "fec0e423f11ad567398aa45da4ded1d7c2e531c569e5db7f8affc2e91d19aaf1"
 )
 
-const usbipExt = ".dmg"
+func drivers() map[string]driver {
+	return map[string]driver{ActionUSBIPInstall: {usbipURL, usbipSHA256, "usbip-download.dmg"}}
+}
+
+func usbipPackage(o Options) string { return drivers()[ActionUSBIPInstall].path(o) }
 
 func usbipInstall(o Options) error {
 	defer os.Remove(usbipPackage(o))
@@ -31,7 +35,7 @@ func usbipInstall(o Options) error {
 	if err != nil {
 		return msg.VirtualInstallFailed().With(err)
 	}
-	if err := FetchUSBIP(context.Background(), o, func(int64, int64) {}); err != nil {
+	if err := FetchDriver(context.Background(), o, ActionUSBIPInstall, func(int64, int64) {}); err != nil {
 		return err
 	}
 	return installUSBIP(usbipPackage(o), dir)

@@ -1,7 +1,7 @@
 // 由状态得出界面上要说的话：一个串口现在怎样、谁在用、经哪个通道；一台远端、一个通道现在怎样。
 import { ref } from 'vue'
 import { api } from '@/api'
-import type { BridgeStatus, Channel, ChannelState, ForwardStatus, RemoteStatus, RouteStatus, TailscaleSnapshot } from '@/api'
+import type { BridgeStatus, Channel, ChannelState, ForwardStatus, RemoteStatus, RouteStatus, TailscaleSnapshot, UsbStatus } from '@/api'
 import { status } from './status'
 import { m } from '@/i18n/msg'
 
@@ -44,6 +44,14 @@ export function forwardUsers(f: ForwardStatus): { names: string; channels: strin
   const all = status.value?.access?.sessions.filter((s) => s.target === 'forward' && s.device === f.id) ?? []
   const list = (v: string[]) => [...new Set(v)].join(', ')
   return { names: list(all.map((s) => s.name)), channels: list(all.map((s) => channelNames[s.channel]())) }
+}
+
+const usbStates = { off: 'serial.stopped', absent: 'serial.absent', ready: 'serial.idle', used: 'serial.used' } as const
+
+/** 一个共享的 USB 设备现在怎样，谁在用。 */
+export function usbUse(u: UsbStatus): { text: string; user: string; channel: string; since?: string } {
+  const s = u.state === 'used' ? status.value?.access?.sessions.filter((x) => x.target === 'usb' && x.device === u.id).at(-1) : undefined
+  return { text: m(usbStates[u.state]), user: s?.name ?? '', channel: s ? channelNames[s.channel]() : '', since: s?.since }
 }
 
 export const channelNames: Record<Channel, () => string> = {

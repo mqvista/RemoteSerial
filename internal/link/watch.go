@@ -19,6 +19,7 @@ type Info struct {
 	Devices []Device `json:"devices"`
 	// 端口转发另列：0.7.0 的控制端把 Devices 里的都当作串口显示
 	Forwards []Forward `json:"forwards,omitempty"`
+	USB      []USB     `json:"usb,omitempty"`
 	Update   string    `json:"update,omitempty"` // 能不能远程升级，见 UpdateRemote 等；空表示版本太旧，没有这个功能
 }
 
@@ -47,6 +48,14 @@ type Forward struct {
 	Protocol string `json:"protocol"` // FormTCP 或 FormUDP
 	Target   string `json:"target"`
 	Code     Code   `json:"code,omitempty"` // 现在不能使用的原因
+}
+
+// USB 是被控端共享的一个 USB 设备（R-015）。
+type USB struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Device string `json:"device"`         // 厂商号:产品号
+	Code   Code   `json:"code,omitempty"` // 现在不能使用的原因
 }
 
 type watchFrame struct {

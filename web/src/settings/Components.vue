@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import Btn from '@/ui/Btn.vue'
 import Field from '@/ui/Field.vue'
 import Group from '@/ui/Group.vue'
-import { deploy, installDriver, removeDriver, runDeploy, running } from './deploy'
+import { deploy, installDriver, removeDriver, removeShareTool, runDeploy, running } from './deploy'
 import Uninstall from './Uninstall.vue'
 import { status } from '@/stores/status'
 import { m } from '@/i18n/msg'
@@ -24,8 +24,13 @@ const show = computed(() => deploy.value && (deploy.value.firewall.supported || 
     </Field>
     <Field v-if="deploy.usbip.supported || deploy.usbip.installed" :label="m('virtual.driver')">
       <span class="hold" :data-alt="m('ui.notInstalled')">{{ deploy.usbip.installed ? deploy.usbip.version || m('ui.installed') : m('ui.notInstalled') }}</span>
-      <Btn v-if="!deploy.usbip.installed" :alt="m('ui.uninstall')" :busy="running === 'usbip-install'" @click="installDriver">{{ m('ui.install') }}</Btn>
+      <Btn v-if="!deploy.usbip.installed" :alt="m('ui.uninstall')" :busy="running === 'usbip-install'" @click="installDriver('usbip-install')">{{ m('ui.install') }}</Btn>
       <Btn v-else :alt="m('ui.install')" :busy="running === 'usbip-remove'" @click="removeDriver">{{ m('ui.uninstall') }}</Btn>
+    </Field>
+    <Field v-if="deploy.usbShare.supported" :label="m('usb.shareTool')">
+      <span class="hold" :data-alt="m('ui.notInstalled')">{{ deploy.usbShare.installed ? deploy.usbShare.version || m('ui.installed') : m('ui.notInstalled') }}</span>
+      <Btn v-if="!deploy.usbShare.installed" :alt="m('ui.uninstall')" :busy="running === 'usbipd-install'" @click="installDriver('usbipd-install')">{{ m('ui.install') }}</Btn>
+      <Btn v-else :alt="m('ui.install')" :busy="running === 'usbipd-remove'" @click="removeShareTool">{{ m('ui.uninstall') }}</Btn>
     </Field>
     <Field v-if="deploy.autoLogon.supported" :label="m('deploy.autoLogon')">{{ deploy.autoLogon.enabled ? deploy.autoLogon.user || m('ui.enabled') : m('ui.notEnabled') }}</Field>
     <Uninstall v-if="deploy.app.supported" />

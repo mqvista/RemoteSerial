@@ -16,11 +16,13 @@ import (
 	"rsagent/internal/access"
 	"rsagent/internal/bridge"
 	"rsagent/internal/config"
+	"rsagent/internal/deploy"
 	"rsagent/internal/forward"
 	"rsagent/internal/logging"
 	"rsagent/internal/remote"
 	"rsagent/internal/tsnode"
 	"rsagent/internal/update"
+	"rsagent/internal/usb"
 )
 
 // Source 标记请求来自哪个监听。
@@ -58,6 +60,7 @@ type Deps struct {
 	Node        *tsnode.Node
 	Bridges     *bridge.Manager
 	Forwards    *forward.Manager
+	USB         *usb.Manager
 	Hub         *Hub
 	ShowUI      func() // 非空表示本进程带桌面壳，POST /api/ui/show 会唤起窗口
 	SetLogLevel func(string) error
@@ -92,10 +95,12 @@ type Server struct {
 	access     *access.Host
 	channelsMu sync.Mutex
 	forwardsMu sync.Mutex
+	usbMu      sync.Mutex
 	remotes    *remote.Manager
 
 	applying applying
-	driver   driverInstall
+	driver   driverInstall // 虚拟串口与使用 USB 设备的驱动
+	usbipd   driverInstall // Windows：共享 USB 设备用的 usbipd-win
 
 	firewall struct { // firewallBlocks 的结果
 		sync.Mutex
@@ -112,6 +117,7 @@ func New(d Deps) *Server {
 		d.Hub = NewHub()
 	}
 	s := &Server{deps: d, mux: http.NewServeMux(), hub: d.Hub, sess: newSessions()}
+	s.driver.action, s.usbipd.action = deploy.ActionUSBIPInstall, deploy.ActionUSBIPDInstall
 	s.routes()
 	return s
 }

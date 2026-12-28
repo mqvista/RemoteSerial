@@ -15,6 +15,7 @@ import (
 	"rsagent/internal/forward"
 	"rsagent/internal/link"
 	"rsagent/internal/remote"
+	"rsagent/internal/usb"
 	"rsagent/internal/web"
 )
 
@@ -66,7 +67,7 @@ func TestUseRemoteForwardOnLocalPort(t *testing.T) {
 	}
 	forwards.Apply(list)
 	srv := web.New(web.Deps{Log: log, Config: config.Default(), Paths: paths, Bridges: bridges, Forwards: forwards})
-	host, err := newAccess(paths, log, srv, bridges, forwards, "", nil, nil)
+	host, err := newAccess(paths, log, srv, bridges, forwards, usb.NewManager(usb.Options{}), "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

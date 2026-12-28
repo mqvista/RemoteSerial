@@ -23,11 +23,11 @@ func fillStatus(st *Status, o Options) {
 	st.AutoLogo = AutoLogon{Supported: false}
 }
 
-// USBIPURL 是驱动的下载地址，这个系统上没有。
-func USBIPURL() string { return "" }
+// DriverURL 是安装动作要下载的文件，这个系统上没有。
+func DriverURL(string) string { return "" }
 
-// FetchUSBIP 在这个系统上不支持。
-func FetchUSBIP(context.Context, Options, func(received, total int64)) error {
+// FetchDriver 在这个系统上不支持。
+func FetchDriver(context.Context, Options, string, func(received, total int64)) error {
 	return msg.VirtualUnsupported()
 }
 
@@ -39,7 +39,7 @@ func runAction(o Options, action string) error {
 		return serviceAction(o, action)
 	case ActionUpdateApply:
 		return updateApplyAndRestartService(o)
-	case ActionTaskInstall, ActionTaskRemove, ActionFirewallAdd, ActionFirewallRemove, ActionWebView2Install, ActionUSBIPInstall, ActionUSBIPRemove:
+	case ActionTaskInstall, ActionTaskRemove, ActionFirewallAdd, ActionFirewallRemove, ActionWebView2Install, ActionUSBIPInstall, ActionUSBIPRemove, ActionUSBIPDInstall, ActionUSBIPDRemove, ActionUSBBind, ActionUSBUnbind:
 		return msg.RequestUnknownAction()
 	}
 	return msg.RequestUnknownAction()

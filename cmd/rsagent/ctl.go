@@ -92,6 +92,14 @@ func (c *cli) ctlCmd() *cobra.Command {
 	f.IntVar(&fwd.port, "port", 0, "network port; 0 picks a free one")
 	_ = forwardAddCmd.MarkFlagRequired("target")
 
+	var usbBus, usbName string
+	usbAddCmd := op("usb-add", "Share a USB device; usb-devices lists the ones that are connected", cobra.NoArgs, func(a *apiClient, _ []string) (any, error) {
+		return a.call("POST", "/api/usb", map[string]any{"bus": usbBus, "name": usbName})
+	})
+	usbAddCmd.Flags().StringVar(&usbBus, "bus", "", "USB port of the device, e.g. 1-1.4")
+	usbAddCmd.Flags().StringVar(&usbName, "name", "", "name; empty uses the one the device reports")
+	_ = usbAddCmd.MarkFlagRequired("bus")
+
 	var port int
 	var lan string
 	console := op("console", "Show or change the console port and LAN access", cobra.NoArgs, func(a *apiClient, _ []string) (any, error) {
@@ -146,6 +154,18 @@ func (c *cli) ctlCmd() *cobra.Command {
 		}),
 		op("forward-remove <id>", "Remove a forwarded port", cobra.ExactArgs(1), func(a *apiClient, args []string) (any, error) {
 			return a.call("DELETE", "/api/forwards/"+url.PathEscape(args[0]), nil)
+		}),
+		pass("usb", "Shared USB devices", "GET", "/api/usb"),
+		pass("usb-devices", "Connected USB devices that can be shared", "GET", "/api/usb/devices"),
+		usbAddCmd,
+		op("usb-share <id> start|stop", "Start or stop sharing a USB device", cobra.ExactArgs(2), func(a *apiClient, args []string) (any, error) {
+			if args[1] != "start" && args[1] != "stop" {
+				return nil, fmt.Errorf("unknown usb action %q", args[1])
+			}
+			return a.call("PATCH", "/api/usb/"+url.PathEscape(args[0]), map[string]bool{"enabled": args[1] == "start"})
+		}),
+		op("usb-remove <id>", "Remove a shared USB device", cobra.ExactArgs(1), func(a *apiClient, args []string) (any, error) {
+			return a.call("DELETE", "/api/usb/"+url.PathEscape(args[0]), nil)
 		}),
 		console,
 		pass("token", "One-time console login token, valid for 60 s", "POST", "/api/session/token"),

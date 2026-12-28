@@ -86,6 +86,7 @@ function target(s: AccessSession): string {
     const name = f ? forwardName(f) : (s.device ?? '')
     return (s.count ?? 1) > 1 ? `${name} (${s.count})` : name
   }
+  if (s.target === 'usb') return status.value?.usb.find((x) => x.id === s.device)?.name ?? s.device ?? ''
   if (s.target !== 'serial') return ''
   const b = status.value?.bridges.find((x) => x.id === s.device)
   return b ? bridgeName(b) : (s.device ?? '')

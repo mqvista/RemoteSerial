@@ -141,6 +141,8 @@ export interface MessageParams {
   'link.BAD_REQUEST': undefined
   'link.BLOCKED': undefined
   'link.BUSY': undefined
+  'link.DEVICE_ABSENT': undefined
+  'link.DEVICE_FAILED': undefined
   'link.DEVICE_NOT_FOUND': undefined
   'link.DEVICE_STOPPED': undefined
   'link.PAIRING_REQUIRED': undefined
@@ -611,10 +613,34 @@ export interface MessageParams {
   'update.upToDate': undefined
   'update.update': undefined
   'update.updating': { version: string | number }
+  'usb.addTitle': undefined
+  'usb.attachFailed': undefined
+  'usb.connected': undefined
+  'usb.delete': undefined
+  'usb.deleteText': { name: string | number }
+  'usb.device': undefined
+  'usb.disconnected': undefined
+  'usb.duplicate': { name: string | number }
+  'usb.interrupts': undefined
+  'usb.needsRoot': undefined
+  'usb.noModule': { name: string | number }
+  'usb.noShareTool': undefined
+  'usb.notAllowed': undefined
+  'usb.notFound': undefined
+  'usb.notPlugged': undefined
+  'usb.removeToolText': undefined
+  'usb.serialNumber': undefined
+  'usb.shareTool': undefined
+  'usb.shareToolText': undefined
+  'usb.takeOverFailed': undefined
+  'usb.tooMany': { count: string | number }
+  'usb.unavailable': undefined
+  'usb.unsupported': undefined
   'virtual.attachFailed': undefined
   'virtual.badInstaller': undefined
   'virtual.browserDownload': undefined
   'virtual.creating': undefined
+  'virtual.device': undefined
   'virtual.driver': undefined
   'virtual.installApp': undefined
   'virtual.installFailed': undefined

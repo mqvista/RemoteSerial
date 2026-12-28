@@ -18,6 +18,7 @@ import (
 	"rsagent/internal/config"
 	"rsagent/internal/forward"
 	"rsagent/internal/link"
+	"rsagent/internal/usb"
 	"rsagent/internal/web"
 )
 
@@ -30,7 +31,7 @@ func TestDirectChannelReachesAdminAndBridges(t *testing.T) {
 	bridges.Apply([]config.Bridge{{ID: "b1", Port: "none", Mode: "raw", Baud: 9600, DataBits: 8, Parity: "N", StopBits: 1, ClientPolicy: "replace", TCPPort: 1}})
 	cfg := config.Default()
 	srv := web.New(web.Deps{Log: log, Config: cfg, Paths: paths, Bridges: bridges})
-	h, err := newAccess(paths, log, srv, bridges, forward.NewManager(forward.Options{}), "", nil, nil)
+	h, err := newAccess(paths, log, srv, bridges, forward.NewManager(forward.Options{}), usb.NewManager(usb.Options{}), "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

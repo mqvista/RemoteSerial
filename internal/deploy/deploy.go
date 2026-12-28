@@ -30,7 +30,9 @@ type Options struct {
 	DirectPort int
 	// TailnetUDP 表示有 UDP 端口监听在本机 Tailscale 的地址上（端口转发）；只用于防火墙。
 	TailnetUDP bool
-	Log        *slog.Logger
+	// USBBus 是要允许或停止共享的 USB 设备所在的插口，只用于 ActionUSBBind 与 ActionUSBUnbind。
+	USBBus string
+	Log    *slog.Logger
 }
 
 // Status 是部署页的检测结果。
@@ -45,6 +47,7 @@ type Status struct {
 	Firewall FirewallStatus `json:"firewall"`
 	WebView2 WebView2Status `json:"webview2"`
 	USBIP    USBIPStatus    `json:"usbip"`
+	USBShare USBIPStatus    `json:"usbShare"` // Windows：usbipd-win（R-015）
 	AutoLogo AutoLogon      `json:"autoLogon"`
 	Login    LoginItem      `json:"loginItem"`
 	App      AppStatus      `json:"app"`
@@ -135,6 +138,10 @@ const (
 	ActionWebView2Install = "webview2-install"
 	ActionUSBIPInstall    = "usbip-install" // 虚拟串口的驱动
 	ActionUSBIPRemove     = "usbip-remove"
+	ActionUSBIPDInstall   = "usbipd-install" // 共享 USB 设备用的 usbipd-win
+	ActionUSBIPDRemove    = "usbipd-remove"
+	ActionUSBBind         = "usb-bind" // 允许共享一个 USB 设备，要 USBBus
+	ActionUSBUnbind       = "usb-unbind"
 	ActionUpdateApply     = "update-apply" // 用已下载的新程序替换可执行文件
 	ActionLoginEnable     = "login-enable" // macOS：登录后启动 .app
 	ActionLoginDisable    = "login-disable"
@@ -147,6 +154,7 @@ var Actions = []string{
 	ActionFirewallAdd, ActionFirewallRemove,
 	ActionWebView2Install,
 	ActionUSBIPInstall, ActionUSBIPRemove,
+	ActionUSBIPDInstall, ActionUSBIPDRemove, ActionUSBBind, ActionUSBUnbind,
 	ActionUpdateApply,
 	ActionLoginEnable, ActionLoginDisable,
 }

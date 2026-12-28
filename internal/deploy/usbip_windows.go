@@ -19,8 +19,14 @@ const (
 	usbipURL    = "https://github.com/vadimgrn/usbip-win2/releases/download/v.0.9.8.1/USBip-0.9.8.1-x64.exe"
 	usbipSHA256 = "38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a"
 	usbipKey    = `SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{199505b0-b93d-4521-a8c7-897818e0205a}_is1`
-	usbipExt    = ".exe"
 )
+
+func drivers() map[string]driver {
+	return map[string]driver{
+		ActionUSBIPInstall:  {usbipURL, usbipSHA256, "usbip-download.exe"},
+		ActionUSBIPDInstall: {usbipdURL, usbipdSHA256, "usbipd-download.msi"},
+	}
+}
 
 func usbipStatus() USBIPStatus {
 	st := USBIPStatus{Supported: runtime.GOARCH == "amd64"}
@@ -38,10 +44,19 @@ func usbipInstall(o Options) error {
 	if runtime.GOARCH != "amd64" {
 		return msg.VirtualUnsupported()
 	}
-	if err := FetchUSBIP(context.Background(), o, func(int64, int64) {}); err != nil {
+	return withDriver(o, ActionUSBIPInstall, func(path string) error {
+		// 安装程序默认会自动重启电脑
+		return runSetup(path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOCLOSEAPPLICATIONS", "/COMPONENTS=main,client")
+	})
+}
+
+// withDriver 下载并核对一个安装文件，交给 install，完成后删除。
+func withDriver(o Options, action string, install func(path string) error) error {
+	if err := FetchDriver(context.Background(), o, action, func(int64, int64) {}); err != nil {
 		return err
 	}
-	path := usbipPackage(o)
+	d := drivers()[action]
+	path := d.path(o)
 	defer os.Remove(path)
 	// 本进程有管理员权限，而数据目录普通程序也可能能写：校验后一直占住文件直到安装结束，不给人调换的机会
 	held, err := holdFile(path)
@@ -49,11 +64,10 @@ func usbipInstall(o Options) error {
 		return err
 	}
 	defer held.Close()
-	if err := checkSum(held, usbipSHA256); err != nil {
+	if err := checkSum(held, d.sha256); err != nil {
 		return err
 	}
-	// 安装程序默认会自动重启电脑
-	return runSetup(path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOCLOSEAPPLICATIONS", "/COMPONENTS=main,client")
+	return install(path)
 }
 
 func usbipRemove() error {

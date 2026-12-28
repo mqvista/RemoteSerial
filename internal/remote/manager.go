@@ -44,13 +44,13 @@ type Remote struct {
 
 // Forward 是一个本机端口，只监听 127.0.0.1。
 type Forward struct {
-	Target  string `json:"target"`           // link.TargetSerial、link.TargetForward 或 link.TargetWeb
+	Target  string `json:"target"`           // link.TargetSerial、link.TargetForward、link.TargetUSB 或 link.TargetWeb
 	Device  string `json:"device,omitempty"` // 设备编号，web 时为空
 	Name    string `json:"name,omitempty"`   // 设备名，远端不在线时显示
 	Port    int    `json:"port"`             // 0 表示自动选择，保存的是选定的端口
 	Form    string `json:"form,omitempty"`   // 串口：link.FormControl（RFC2217）或 link.FormRaw；端口转发：link.FormTCP 或 link.FormUDP
 	Enabled bool   `json:"enabled"`
-	Virtual bool   `json:"virtual,omitempty"` // 串口：另在本机给出虚拟串口（R-011），与本机端口各自开关
+	Virtual bool   `json:"virtual,omitempty"` // 串口：另在本机给出虚拟串口（R-011），与本机端口各自开关；USB 设备：接到本机（R-015）
 }
 
 func (f Forward) key() string { return f.Target + "/" + f.Device }
@@ -319,10 +319,16 @@ func (m *Manager) SetForward(id string, f Forward) (int, error) {
 	case f.Target == link.TargetSerial && f.Device != "" && (f.Form == link.FormControl || f.Form == link.FormRaw):
 	case f.Target == link.TargetForward && f.Device != "" && (f.Form == link.FormTCP || f.Form == link.FormUDP):
 		f.Virtual = false
+	case f.Target == link.TargetUSB && f.Device != "":
+		f.Form, f.Port, f.Enabled = link.FormUSBIP, 0, false
 	default:
 		return 0, msg.RemoteBadForward()
 	}
-	if f.Virtual && !vserial.Supported() {
+	if f.Target == link.TargetUSB {
+		if f.Virtual && !canUseUSB() {
+			return 0, msg.UsbUnsupported()
+		}
+	} else if f.Virtual && !vserial.Supported() {
 		return 0, msg.VirtualUnsupported()
 	}
 	if f.Port < 0 || f.Port > 65535 {
@@ -465,8 +471,8 @@ type ForwardStatus struct {
 	Clients   int          `json:"clients"`
 	Problem   *msg.Payload `json:"problem,omitempty"`
 
-	VirtualPort    string       `json:"virtualPort,omitempty"` // 系统分配的串口名；macOS 上为路径
-	VirtualOpen    bool         `json:"virtualOpen,omitempty"`
+	VirtualPort    string       `json:"virtualPort,omitempty"` // 系统分配的串口名；macOS 上为路径；USB 设备没有
+	VirtualOpen    bool         `json:"virtualOpen,omitempty"` // USB 设备：已接到本机
 	VirtualProblem *msg.Payload `json:"virtualProblem,omitempty"`
 }
 

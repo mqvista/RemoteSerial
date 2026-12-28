@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 安装虚拟串口驱动的对话框：确认、下载进度、失败后重试都在这一个里，随时可以改用浏览器下载。
+// 安装驱动或组件的对话框：确认、下载进度、失败后重试都在这一个里，随时可以改用浏览器下载。
 import { computed } from 'vue'
 import Btn from '@/ui/Btn.vue'
 import Modal from '@/ui/Modal.vue'
@@ -7,11 +7,13 @@ import ProgressBar from '@/ui/ProgressBar.vue'
 import { status } from '@/stores/status'
 import { formatBytes } from '@/utils/format'
 import { m } from '@/i18n/msg'
-import { driverDialog as dialog, driverBrowser, driverClose, driverStart } from './deploy'
+import { driverDialog as dialog, driverBrowser, driverClose, driverStart, driverState } from './deploy'
 
-const serial = computed(() => status.value?.virtualSerial)
+const share = computed(() => dialog.value?.action === 'usbipd-install')
+const title = computed(() => (share.value ? m('usb.shareTool') : m('virtual.driver')))
+const text = computed(() => (share.value ? m('usb.shareToolText') : status.value?.virtualSerial.optional ? m('virtual.installApp') : m('virtual.installText')))
 const running = computed(() => dialog.value?.phase === 'running')
-const now = computed(() => (running.value ? serial.value?.installing : undefined))
+const now = computed(() => (running.value && dialog.value ? driverState(dialog.value.action)?.installing : undefined))
 const percent = computed(() => (now.value?.total && !now.value.installing ? Math.min(100, Math.round((now.value.received / now.value.total) * 100)) : undefined))
 const step = computed(() => {
   const n = now.value
@@ -25,10 +27,10 @@ const local = computed(() => status.value?.source === 'local')
 </script>
 
 <template>
-  <Modal v-if="dialog" :title="m('virtual.driver')" :width="440" :locked="!!now?.installing" @close="driverClose" @submit="driverStart">
-    <p>{{ serial?.optional ? m('virtual.installApp') : m('virtual.installText') }}</p>
+  <Modal v-if="dialog" :title="title" :width="440" :locked="!!now?.installing" @close="driverClose" @submit="driverStart">
+    <p>{{ text }}</p>
     <div class="state">
-      <ProgressBar v-if="running" :percent="percent" :label="m('virtual.driver')" />
+      <ProgressBar v-if="running" :percent="percent" :label="title" />
       <p :class="{ err: dialog.phase === 'failed' }" role="status">{{ step }}</p>
     </div>
     <template #actions>

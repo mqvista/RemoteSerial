@@ -32,10 +32,10 @@ type Device interface {
 	Serve(c net.Conn, label string, control bool)
 }
 
-// Forward 是一条端口转发。
+// Forward 是一条端口转发，或一个 USB 设备：答复对方之前先连上目标，之后原样转发。
 type Forward interface {
 	// Open 在答复对方之前连上目标；不能使用时返回原因。
-	Open(ctx context.Context, protocol string) (net.Conn, link.Code)
+	Open(ctx context.Context, form string) (net.Conn, link.Code)
 	// Serve 在 c 与 target 之间转发并立即返回，用完时关闭两者。
 	Serve(c, target net.Conn)
 }
@@ -47,6 +47,7 @@ type Options struct {
 	Web       func(ctx context.Context, ln net.Listener) // 在 ln 上提供管理界面，阻塞到 ctx 取消
 	Serial    func(id string) (Device, bool)
 	Forward   func(id string) (Forward, bool)
+	USB       func(id string) (Forward, bool)
 	Info      func() link.Info // 发给控制端的概况与设备清单
 	OnActive  func(bool)       // Tailcat 与直连有没有开启
 	OnTailnet func(bool)       // tailnet 侧要不要监听

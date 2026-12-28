@@ -34,6 +34,12 @@ export const status = {
   tailscale: { state: 'Running', hostname: 'line-a', controlURL: '', hasState: true, ip: '100.64.0.12', ipv6: 'fd7a:115c:a1e0::12', dnsName: 'line-a.example.ts.net', tailnet: 'example.com', tags: ['tag:serial-agent'], homeRelay: 'Sydney', since: ago(273000), backend: 'embedded' },
   bridges: bridges.map((b) => b.status),
   forwards,
+  usb: [
+    { id: 'u1', name: 'J-Link', vid: '1366', pid: '0101', serial: '000123456789', bus: '2-3', enabled: true, state: 'used' },
+    { id: 'u2', name: 'Licence dongle of a machine with a rather long name', vid: '0529', pid: '0001', bus: '1-1.4.2', enabled: true, state: 'absent', problem: { code: 'usb.takeOverFailed', detail: 'USB/IP status 3' } },
+  ],
+  usbShare: { supported: true, installed: true },
+  usbUse: { supported: true, installed: true },
   update: { available: true, latest: '0.8.0' },
   access: {
     channels: { tailscale: { enabled: true }, tailcat: { enabled: true }, direct: { enabled: true, port: 7891 } },
@@ -47,7 +53,7 @@ export const status = {
       { id: 'g3', name: 'Spare tablet', kind: 'token', created: ago(300000) },
       { id: 'g4', name: 'Unknown', kind: 'key', channel: 'direct', key: '11AA-22BB', blocked: true, created: ago(100000) },
     ],
-    sessions: [{ id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'serial', device: 'b4', relay: 'Sydney', since: ago(95) }, { id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'web', relay: 'Sydney', since: ago(60) }, { id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'forward', device: 'f1a2', relay: 'Sydney', since: ago(40), count: 3 }, { id: 'ts:n1', name: 'office-pc.example.ts.net', channel: 'tailscale', target: 'serial', device: 'b1', remote: '100.64.0.12:50122', since: ago(3900) }],
+    sessions: [{ id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'serial', device: 'b4', relay: 'Sydney', since: ago(95) }, { id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'web', relay: 'Sydney', since: ago(60) }, { id: 'g1', name: 'engineering-workstation-with-a-long-name', channel: 'tailcat', target: 'forward', device: 'f1a2', relay: 'Sydney', since: ago(40), count: 3 }, { id: 'ts:n1', name: 'office-pc.example.ts.net', channel: 'tailscale', target: 'serial', device: 'b1', remote: '100.64.0.12:50122', since: ago(3900) }, { id: 'ts:n1', name: 'office-pc.example.ts.net', channel: 'tailscale', target: 'usb', device: 'u1', remote: '100.64.0.12:50124', since: ago(300) }],
   },
   virtualSerial: { supported: true, installed: true, optional: false },
   firewallBlocks: true,
@@ -55,8 +61,8 @@ export const status = {
     {
       id: 'r1', name: 'Workshop 3', channel: 'tailcat', address: 'tc…GQEu', key: '4E19-C02B', hasToken: false, enabled: true, state: 'online', since: ago(11520), rttMs: 4.2, path: { addr: '203.0.113.8:41641' },
       updateTo: '0.8.0', update: { phase: 'sending', version: '0.8.0', sent: 13000000, total: 31457280 },
-      info: { name: 'WORKSHOP-3', version: '0.7.0', os: 'windows', update: 'remote', devices: [device('b1', 'PLC programming port', 'COM1', '19200 8E1'), device('b2', 'Temperature meter', 'COM4', '9600 8N1', { user: 'night shift' }), device('b3', 'Printer', 'COM5', '9600 8N1', { code: 'DEVICE_STOPPED' })], forwards: [{ id: 'f1', name: 'Gateway admin page', protocol: 'tcp', target: '192.168.20.1:443' }, { id: 'f2', name: 'Sensor broadcast', protocol: 'udp', target: '192.168.20.255:5005' }] },
-      forwards: [forward('b1', 'PLC programming port', 2230, { enabled: false, listening: false, virtual: true, virtualPort: 'COM5', virtualOpen: true }), forward('b2', 'Temperature meter', 2231, { virtual: true, virtualPort: '/Users/someone/.rsagent/RS0123456789AB', problem: { code: 'link.BUSY' } }), { ...forward('f1', 'Gateway admin page', 2233, { clients: 2 }), target: 'forward', form: 'tcp' }, { ...forward('f2', 'Sensor broadcast', 2234, { problem: { code: 'link.TARGET_UNREACHABLE' } }), target: 'forward', form: 'udp' }],
+      info: { name: 'WORKSHOP-3', version: '0.7.0', os: 'windows', update: 'remote', devices: [device('b1', 'PLC programming port', 'COM1', '19200 8E1'), device('b2', 'Temperature meter', 'COM4', '9600 8N1', { user: 'night shift' }), device('b3', 'Printer', 'COM5', '9600 8N1', { code: 'DEVICE_STOPPED' })], forwards: [{ id: 'f1', name: 'Gateway admin page', protocol: 'tcp', target: '192.168.20.1:443' }, { id: 'f2', name: 'Sensor broadcast', protocol: 'udp', target: '192.168.20.255:5005' }], usb: [{ id: 'd1', name: 'ST-Link', device: '0483:3748' }, { id: 'd2', name: 'Backup drive', device: '0781:5581', code: 'DEVICE_ABSENT' }] },
+      forwards: [forward('b1', 'PLC programming port', 2230, { enabled: false, listening: false, virtual: true, virtualPort: 'COM5', virtualOpen: true }), forward('b2', 'Temperature meter', 2231, { virtual: true, virtualPort: '/Users/someone/.rsagent/RS0123456789AB', problem: { code: 'link.BUSY' } }), { ...forward('f1', 'Gateway admin page', 2233, { clients: 2 }), target: 'forward', form: 'tcp' }, { ...forward('f2', 'Sensor broadcast', 2234, { problem: { code: 'link.TARGET_UNREACHABLE' } }), target: 'forward', form: 'udp' }, { target: 'usb', device: 'd1', name: 'ST-Link', port: 0, form: 'usbip', enabled: false, virtual: true, virtualOpen: true, listening: false, clients: 0 }],
     },
     { id: 'r2', name: 'Test bench', channel: 'direct', address: '192.0.2.40:7891', hasToken: true, enabled: true, state: 'offline', problem: { code: 'remote.unreachable', detail: 'dial tcp 192.0.2.40:7891: i/o timeout' }, path: {}, updateTo: '0.8.0', update: { phase: 'failed', version: '0.8.0', problem: { code: 'update.rolledBack', args: { version: '0.8.0' } } }, info: { name: 'BENCH', version: '0.7.0', os: 'linux', update: 'remote', devices: [device('b1', 'Load cell', 'ttyUSB0', '57600 8N1')] }, forwards: [forward('b1', 'Load cell', 2232)] },
     { id: 'r3', name: 'New site', channel: 'tailcat', address: 'tc…9fKa', hasToken: false, enabled: true, state: 'pairing', problem: { code: 'link.PAIRING_REQUIRED' }, path: {}, forwards: [] },
@@ -89,12 +95,13 @@ const replies = {
   'console': { port: 7890, lan: false, listen: '127.0.0.1:7890', bind: '', webPort: 80, passwordSet: true, live: true },
   'proxy': { url: '', update: false, tailscale: false, backend: 'embedded', system: false, systemHooked: false, packageHttpOnly: false },
   'update/status': { current: '0.7.0', platform: 'windows-amd64', url: config.update.url, autoCheck: true, checking: false, lastCheck: ago(5000), available: true, latest: { version: '0.8.0', notes: 'Virtual serial ports\nRemote updates', size: 31457280, url: '', sha256: '' }, downloading: false, received: 0, total: 0 },
-  'deploy/status': { os: 'windows', platform: 'windows', elevated: false, exePath: 'C:\\Program Files\\RemoteSerial\\rsagent.exe', dataDir: status.dataDir, mode: 'service', hasShell: true, task: { supported: true, installed: true, runLevel: 'Highest' }, service: { supported: true, installed: true, running: true }, firewall: { supported: true, installed: false, udpPort: 41641 }, webview2: { supported: true, installed: true, version: '142.0.3595.80' }, usbip: { supported: true, installed: true, version: '0.9.8.1' }, autoLogon: { supported: true, enabled: false }, app: { supported: true, bundle: '/Applications/RemoteSerial Agent.app' } },
+  'usb/devices': { devices: [{ vid: '0483', pid: '3748', serial: '066DFF', bus: '2-4', name: 'STMicroelectronics ST-LINK/V2.1' }, { vid: '0403', pid: '6001', bus: '1-1.4.2', name: 'USB Serial Converter with a rather long description text' }] },
+  'deploy/status': { os: 'windows', platform: 'windows', elevated: false, exePath: 'C:\\Program Files\\RemoteSerial\\rsagent.exe', dataDir: status.dataDir, mode: 'service', hasShell: true, task: { supported: true, installed: true, runLevel: 'Highest' }, service: { supported: true, installed: true, running: true }, firewall: { supported: true, installed: false, udpPort: 41641 }, webview2: { supported: true, installed: true, version: '142.0.3595.80' }, usbip: { supported: true, installed: true, version: '0.9.8.1' }, usbShare: { supported: true, installed: true, version: '5.3.0' }, autoLogon: { supported: true, enabled: false }, app: { supported: true, bundle: '/Applications/RemoteSerial Agent.app' } },
 }
 
 /** 登录前的样子：检查登录、二维码与空表格。 */
 const fresh = structuredClone(status)
-Object.assign(fresh, { bridges: [], forwards: [], remotes: [], update: { available: false }, firewallBlocks: false })
+Object.assign(fresh, { bridges: [], forwards: [], usb: [], remotes: [], update: { available: false }, firewallBlocks: false })
 fresh.tailscale = { state: 'NeedsLogin', hostname: 'line-a', controlURL: '', hasState: false, since: ago(10), backend: 'embedded', authURL: 'https://login.tailscale.com/a/0123456789ab' }
 Object.assign(fresh.access, { channels: { tailscale: { enabled: false }, tailcat: { enabled: false }, direct: { enabled: false, port: 7891 } }, tailcat: { state: 'off' }, direct: { state: 'off' }, pending: [], grants: [], sessions: [] })
 const freshReplies = { 'status': fresh, 'access': fresh.access, 'bridges': { bridges: [] }, 'captures': { files: [] }, 'logs': { entries: [] }, 'tailscale/routes': { advertised: [], approved: [] }, 'settings': { ...config, access: {}, bridges: [] } }

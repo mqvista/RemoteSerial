@@ -75,7 +75,8 @@ func (c *cli) remoteCmd() *cobra.Command {
 
 	var port int
 	var raw, virtual bool
-	open := on("open <remote> <device>|web", "Open a remote serial port, forwarded port or admin page on a local port", cobra.ExactArgs(2), func(a *apiClient, r remote.Status, args []string) error {
+	var open *cobra.Command
+	open = on("open <remote> <device>|web", "Open a remote serial port, forwarded port or admin page on a local port, or attach a remote USB device", cobra.ExactArgs(2), func(a *apiClient, r remote.Status, args []string) error {
 		f, err := findForward(r, args[0])
 		if err != nil {
 			return err
@@ -84,6 +85,12 @@ func (c *cli) remoteCmd() *cobra.Command {
 			if x.Target == f.Target && x.Device == f.Device {
 				f.Port, f.Form, f.Enabled, f.Virtual = x.Port, x.Form, x.Enabled, x.Virtual
 			}
+		}
+		if f.Target == link.TargetUSB {
+			if virtual || raw || open.Flags().Changed("port") {
+				return errors.New("a USB device takes no options")
+			}
+			return openVirtual(a, r, f)
 		}
 		if virtual {
 			return openVirtual(a, r, f)
@@ -111,7 +118,7 @@ func (c *cli) remoteCmd() *cobra.Command {
 	open.MarkFlagsMutuallyExclusive("virtual", "port")
 	open.MarkFlagsMutuallyExclusive("virtual", "raw")
 
-	return group(&cobra.Command{Use: "remote", Short: "Use serial ports and forwarded ports of other computers"},
+	return group(&cobra.Command{Use: "remote", Short: "Use serial ports, USB devices and forwarded ports of other computers"},
 		&cobra.Command{Use: "list", Short: "Show the saved remotes, their devices and local ports", Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error { return c.remoteList() }},
 		&cobra.Command{
 			Use: "add [name]", Short: "Save a remote and connect; the address is read from stdin",
@@ -139,7 +146,7 @@ from stdin because they are secrets; leave the token empty to ask for approval. 
 			return updateRemote(a, r)
 		}),
 		open,
-		on("close <remote> <device>|web", "Close a local port and remove the virtual serial port", cobra.ExactArgs(2), func(a *apiClient, r remote.Status, args []string) error {
+		on("close <remote> <device>|web", "Close a local port, remove the virtual serial port or detach the USB device", cobra.ExactArgs(2), func(a *apiClient, r remote.Status, args []string) error {
 			f, err := findForward(r, args[0])
 			if err != nil {
 				return err
@@ -179,15 +186,18 @@ func updateRemote(a *apiClient, r remote.Status) error {
 	}
 }
 
-// openVirtual 开启虚拟串口并等到系统分配串口名。
+// openVirtual 开启虚拟串口并等到系统分配串口名，或接上 USB 设备。
 func openVirtual(a *apiClient, r remote.Status, f remote.Forward) error {
-	if f.Target != link.TargetSerial {
+	if f.Target != link.TargetSerial && f.Target != link.TargetUSB {
 		return errors.New("only serial ports can be virtual")
 	}
-	f.Form, f.Virtual = cmp.Or(f.Form, link.FormControl), true
+	if f.Virtual = true; f.Target == link.TargetSerial {
+		f.Form = cmp.Or(f.Form, link.FormControl)
+	}
 	if _, err := a.call("PUT", remotePath(r)+"/forwards", f); err != nil {
 		return err
 	}
+	start := time.Now()
 	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(500 * time.Millisecond) {
 		now, err := findRemote(a, r.ID)
 		if err != nil {
@@ -201,12 +211,18 @@ func openVirtual(a *apiClient, r remote.Status, f remote.Forward) error {
 				fmt.Println(x.VirtualPort)
 				return nil
 			}
-			if x.VirtualProblem != nil {
+			if f.Target == link.TargetUSB && x.VirtualOpen {
+				fmt.Println("attached")
+				return nil
+			}
+			// 刚断开的 USB 设备要一两秒才归还，其间显示为使用中
+			returning := f.Target == link.TargetUSB && x.VirtualProblem != nil && x.VirtualProblem.Code == "link."+string(link.CodeBusy) && time.Since(start) < 8*time.Second
+			if x.VirtualProblem != nil && !returning {
 				return errors.New(x.VirtualProblem.In("en"))
 			}
 		}
 	}
-	return errors.New("the system did not create a serial port in time; see rsagent remote list")
+	return errors.New("the system did not create the device in time; see rsagent remote list")
 }
 
 func remotePath(r remote.Status) string { return "/api/remotes/" + url.PathEscape(r.ID) }
@@ -250,6 +266,9 @@ func findForward(r remote.Status, ref string) (remote.Forward, error) {
 			if d.Kind == link.TargetSerial {
 				byID[d.ID] = remote.Forward{Target: link.TargetSerial, Device: d.ID, Name: d.Name}
 			}
+		}
+		for _, d := range r.Info.USB {
+			byID[d.ID] = remote.Forward{Target: link.TargetUSB, Device: d.ID, Name: d.Name}
 		}
 		for _, d := range r.Info.Forwards {
 			byID[d.ID] = remote.Forward{Target: link.TargetForward, Device: d.ID, Name: d.Name, Form: d.Protocol}
@@ -349,6 +368,9 @@ func (c *cli) remoteList() error {
 				local[f.Target+"/"+f.Device] = "closed"
 			}
 			virtual := f.VirtualPort
+			if f.Target == link.TargetUSB && f.VirtualOpen {
+				virtual = "attached"
+			}
 			if f.VirtualProblem != nil {
 				virtual = f.VirtualProblem.In("en")
 			}
@@ -361,6 +383,11 @@ func (c *cli) remoteList() error {
 			for _, d := range r.Info.Devices {
 				k := d.Kind + "/" + d.ID
 				ports = append(ports, []string{r.Name, d.ID, d.Name, d.Port, string(d.Code), local[k]})
+				delete(local, k)
+			}
+			for _, d := range r.Info.USB {
+				k := link.TargetUSB + "/" + d.ID
+				ports = append(ports, []string{r.Name, d.ID, d.Name, "usb " + d.Device, string(d.Code), local[k]})
 				delete(local, k)
 			}
 			for _, d := range r.Info.Forwards {

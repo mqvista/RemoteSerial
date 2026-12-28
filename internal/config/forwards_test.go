@@ -58,3 +58,34 @@ func TestForwardsValidate(t *testing.T) {
 		}
 	}
 }
+
+func TestUSBSurvivesModifyAndValidates(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	cfg := Default()
+	u := USB{ID: "u1", Name: "board", VID: "303a", PID: "1001", Serial: "A", Bus: "1-1", Enabled: true, Bound: true}
+	saved, err := cfg.Modify(path, func(c *Config) error { c.USB = append(c.USB, u); return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved.USB[0].Name = "changed"
+	if again, _, err := Load(path); err != nil || len(again.USB) != 1 || again.USB[0] != u || cfg.Snapshot().USB[0] != u {
+		t.Fatalf("%+v, %v", again, err)
+	}
+	add := func(x USB) error {
+		_, err := cfg.Modify("", func(c *Config) error { c.USB = append(c.USB, x); return nil })
+		return err
+	}
+	// 换了插口的仍是同一个设备
+	if err := add(USB{ID: "u2", VID: "303a", PID: "1001", Serial: "A", Bus: "1-2"}); !errors.Is(err, msg.UsbDuplicate("")) {
+		t.Fatalf("duplicate: %v", err)
+	}
+	if err := add(USB{ID: "u3", VID: "30/a", PID: "1001", Bus: "1-2"}); err == nil {
+		t.Fatal("bad vendor ID accepted")
+	}
+	// 没有序列号的同型号设备，插口不同就是两个
+	for _, x := range []USB{{ID: "u4", VID: "0483", PID: "3748", Bus: "1-2"}, {ID: "u5", VID: "0483", PID: "3748", Bus: "1-3"}} {
+		if err := add(x); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

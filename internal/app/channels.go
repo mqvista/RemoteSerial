@@ -22,6 +22,7 @@ import (
 	"rsagent/internal/forward"
 	"rsagent/internal/link"
 	"rsagent/internal/tsnode"
+	"rsagent/internal/usb"
 	"rsagent/internal/web"
 )
 
@@ -32,7 +33,7 @@ func hostName() string {
 }
 
 // newAccess 把 Tailcat 与直连通道接到管理界面和串口桥接上。
-func newAccess(paths config.Paths, log *slog.Logger, srv *web.Server, bridges *bridge.Manager, forwards *forward.Manager, updateWay string, onTailnet func(bool), onChange func()) (*access.Host, error) {
+func newAccess(paths config.Paths, log *slog.Logger, srv *web.Server, bridges *bridge.Manager, forwards *forward.Manager, usbs *usb.Manager, updateWay string, onTailnet func(bool), onChange func()) (*access.Host, error) {
 	return access.New(access.Options{
 		Dir: paths.RemoteDir,
 		Log: log,
@@ -46,9 +47,11 @@ func newAccess(paths config.Paths, log *slog.Logger, srv *web.Server, bridges *b
 			return serialDevice{b}, ok
 		},
 		Forward: func(id string) (access.Forward, bool) { return forwards.Get(id) },
+		USB:     func(id string) (access.Forward, bool) { return usbs.Get(id) },
 		Info: func() link.Info {
 			info := hostInfo(bridges)
 			info.Forwards = forwards.Info()
+			info.USB = usbs.Info()
 			info.Update = updateWay
 			return info
 		},

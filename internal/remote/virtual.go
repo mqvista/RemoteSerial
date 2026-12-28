@@ -13,7 +13,8 @@ import (
 	"rsagent/internal/vserial"
 )
 
-// virtual 是远端一个串口在本机的虚拟串口。远端离线时它仍在，恢复后程序不必重新打开。
+// virtual 是远端一个串口在本机的虚拟串口，或接到本机的一个 USB 设备（usb.go）。
+// 远端离线时虚拟串口仍在，恢复后程序不必重新打开。
 type virtual struct {
 	l      *peerLink
 	f      Forward
@@ -22,12 +23,12 @@ type virtual struct {
 
 	mu      sync.Mutex
 	name    string // 系统分配的串口名
-	open    bool   // 有程序打开着
-	missing error  // 没有虚拟串口的原因
+	open    bool   // 有程序打开着；USB 设备：已接上
+	missing error  // 没有虚拟串口、没有接上 USB 设备的原因
 	problem error  // 最近一次连接远端串口的失败
 }
 
-// setVirtuals 让虚拟串口与清单一致。
+// setVirtuals 让虚拟串口与接到本机的 USB 设备与清单一致。
 func (l *peerLink) setVirtuals(list []Forward) {
 	want := map[string]Forward{}
 	for _, f := range list {
@@ -56,9 +57,13 @@ func (l *peerLink) setVirtuals(list []Forward) {
 		l.mu.Lock()
 		l.virtuals[k] = v
 		l.mu.Unlock()
+		run := v.run
+		if f.Target == link.TargetUSB {
+			run = v.runUSB
+		}
 		go func() {
 			defer close(v.done)
-			v.run(ctx)
+			run(ctx)
 		}()
 	}
 }

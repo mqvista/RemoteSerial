@@ -34,6 +34,7 @@ import type {
   RemoteStatus,
   RemoteForwardConfig,
   ForwardConfig,
+  UsbDevice,
 } from './types'
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -80,7 +81,7 @@ export const api = {
     if (!r.ok && !body.result) throw new Error(body.code ? payloadText(body) : (body.error ?? `${r.status}`))
     return body
   },
-  cancelDriver: () => request<unknown>('/api/deploy/usbip-install/cancel', { method: 'POST' }),
+  cancelDriver: (action: DeployAction) => request<unknown>(`/api/deploy/${action}/cancel`, { method: 'POST' }),
 
   tailscaleStatus: () => request<TailscaleSnapshot>('/api/tailscale/status'),
   tailscaleLogin: (body: { authKey: string; hostname: string; controlURL: string; tags: string[] }) =>
@@ -130,6 +131,11 @@ export const api = {
   addForward: (f: Omit<ForwardConfig, 'id' | 'enabled'>) => request<{ id: string }>('/api/forwards', json('POST', f)),
   updateForward: (id: string, f: Partial<Omit<ForwardConfig, 'id' | 'protocol'>>) => request<{ id: string }>(`/api/forwards/${encodeURIComponent(id)}`, json('PATCH', f)),
   removeForward: (id: string) => request<{ id: string }>(`/api/forwards/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  usbDevices: () => request<{ devices: UsbDevice[] }>('/api/usb/devices'),
+  addUsb: (u: { bus: string; name: string }) => request<{ id: string }>('/api/usb', json('POST', u)),
+  updateUsb: (id: string, u: { name?: string; enabled?: boolean }) => request<{ id: string }>(`/api/usb/${encodeURIComponent(id)}`, json('PATCH', u)),
+  removeUsb: (id: string) => request<{ id: string }>(`/api/usb/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   serialPorts: () => request<{ ports: SerialPort[] }>('/api/serial/ports'),
   bridges: () => request<{ bridges: BridgeView[] }>('/api/bridges'),

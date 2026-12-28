@@ -43,15 +43,20 @@ watch(
 )
 
 // 安装驱动的对话框，见 DriverInstall.vue
-export const driverDialog = ref<{ phase: 'ask' | 'running' | 'failed'; problem: string; finish: (go: boolean) => void } | null>(null)
+export type DriverAction = 'usbip-install' | 'usbipd-install'
+export const driverDialog = ref<{ action: DriverAction; phase: 'ask' | 'running' | 'failed'; problem: string; finish: (go: boolean) => void } | null>(null)
 
-/** 安装虚拟串口的驱动。返回可不可以接着建立虚拟串口：没有驱动也能用的，失败或改用浏览器下载时也可以。 */
-export function installDriver(): Promise<boolean> {
+/** 一个要另外安装的驱动或组件现在怎样。 */
+export const driverState = (action: DriverAction) => (action === 'usbip-install' ? status.value?.virtualSerial : status.value?.usbShare)
+
+/** 安装驱动或组件。返回可不可以接着用：没有驱动也能用的，失败或改用浏览器下载时也可以。 */
+export function installDriver(action: DriverAction): Promise<boolean> {
   driverDialog.value?.finish(false)
   return new Promise((resolve) => {
     // 页面重新载入前发起的还在进行时，直接接着显示
-    const going = !!status.value?.virtualSerial.installing
+    const going = !!driverState(action)?.installing
     driverDialog.value = {
+      action,
       phase: 'ask',
       problem: '',
       finish: (go) => {
@@ -63,13 +68,13 @@ export function installDriver(): Promise<boolean> {
   })
 }
 
-const optional = () => !!status.value?.virtualSerial.optional
+const optional = (action: DriverAction) => action === 'usbip-install' && !!status.value?.virtualSerial.optional
 
 export async function driverStart() {
   const d = driverDialog.value
   if (!d || d.phase === 'running') return
   Object.assign(d, { phase: 'running', problem: '' })
-  const problem = await deployProblem('usbip-install')
+  const problem = await deployProblem(d.action)
   if (driverDialog.value !== d) return // 已经取消
   if (problem === undefined) d.finish(true)
   else Object.assign(d, { phase: 'failed', problem: problem || m('ui.failed') })
@@ -77,29 +82,34 @@ export async function driverStart() {
 
 export function driverClose() {
   const d = driverDialog.value
-  if (!d || status.value?.virtualSerial.installing?.installing) return
-  if (d.phase === 'running') cancelDownload()
-  d.finish(d.phase === 'failed' && optional())
+  if (!d || driverState(d.action)?.installing?.installing) return
+  if (d.phase === 'running') cancelDownload(d.action)
+  d.finish(d.phase === 'failed' && optional(d.action))
 }
 
 export function driverBrowser() {
   const d = driverDialog.value
-  const url = status.value?.virtualSerial.url
+  const url = d && driverState(d.action)?.url
   if (!d || !url) return
-  if (window.chrome?.webview) window.chrome.webview.postMessage('download-driver')
+  if (window.chrome?.webview) window.chrome.webview.postMessage(d.action === 'usbip-install' ? 'download-driver' : 'download-usbipd')
   else window.open(url, '_blank', 'noopener')
-  if (d.phase === 'running') cancelDownload()
-  d.finish(optional())
+  if (d.phase === 'running') cancelDownload(d.action)
+  d.finish(optional(d.action))
 }
 
-function cancelDownload() {
-  if (status.value) status.value.virtualSerial.installing = undefined // 不等推送，否则马上再打开时会当成还在下载
-  void api.cancelDriver().catch(toast.fail)
+function cancelDownload(action: DriverAction) {
+  const state = driverState(action)
+  if (state) state.installing = undefined // 不等推送，否则马上再打开时会当成还在下载
+  void api.cancelDriver(action).catch(toast.fail)
 }
 
 export async function removeDriver() {
   const text = status.value?.virtualSerial.optional ? m('virtual.removeApp') : m('virtual.removeText')
   if (await confirm(m('virtual.driver'), text, m('ui.uninstall'))) await runDeploy('usbip-remove')
+}
+
+export async function removeShareTool() {
+  if (await confirm(m('usb.shareTool'), m('usb.removeToolText'), m('ui.uninstall'))) await runDeploy('usbipd-remove')
 }
 
 export async function runDeploy(action: DeployAction): Promise<boolean> {

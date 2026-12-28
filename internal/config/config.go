@@ -42,6 +42,7 @@ type Config struct {
 	Update    Update    `json:"update"`
 	Bridges   []Bridge  `json:"bridges"`
 	Forwards  []Forward `json:"forwards"`
+	USB       []USB     `json:"usb"`
 	Proxy     Proxy     `json:"proxy"`
 	Channels  Channels  `json:"channels"` // Tailscale 之外的接入通道
 	// StatusFile 非空时每 2 秒把精简状态写到这个文件（JSON），供外部显示（如 Photonicat 小屏幕）读取
@@ -225,6 +226,21 @@ type Forward struct {
 	Enabled  bool   `json:"enabled"`
 }
 
+// USB 是一个共享的 USB 设备（R-015）。有序列号的按厂商号、产品号与序列号认，没有的再加上插口。
+type USB struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	VID     string `json:"vid"`
+	PID     string `json:"pid"`
+	Serial  string `json:"serial,omitempty"`
+	Bus     string `json:"bus"` // 新增时所在的插口
+	Enabled bool   `json:"enabled"`
+	Bound   bool   `json:"bound,omitempty"` // Windows：由 rsagent 向 usbipd-win 允许的，删除时撤销
+}
+
+// MaxUSB 限制个数，理由同 MaxForwards。
+const MaxUSB = 32
+
 const (
 	// MaxForwards 限制条数：清单要放得进发给控制端的一帧。
 	MaxForwards    = 64
@@ -251,6 +267,9 @@ func (c *Config) normalize() {
 	}
 	if c.Forwards == nil {
 		c.Forwards = []Forward{}
+	}
+	if c.USB == nil {
+		c.USB = []USB{}
 	}
 }
 
@@ -289,6 +308,7 @@ func Default() *Config {
 		Update:   Update{URL: DefaultUpdateURL, AutoCheck: true},
 		Bridges:  []Bridge{},
 		Forwards: []Forward{},
+		USB:      []USB{},
 		// OpenWrt 上 Tailscale 是主要的连入方式，装好即用；其他系统由使用者打开
 		Channels: Channels{Tailscale: TailscaleChannel{Enabled: platform.OpenWrt()}, Direct: DirectChannel{Port: DefaultDirectPort}},
 	}
@@ -368,6 +388,7 @@ func (c *Config) cloneLocked() *Config {
 		cp.Bridges[i] = b
 	}
 	cp.Forwards = append([]Forward{}, c.Forwards...)
+	cp.USB = append([]USB{}, c.USB...)
 	return cp
 }
 
@@ -382,6 +403,7 @@ func (c *Config) copyFieldsLocked(src *Config) {
 	c.Update = src.Update
 	c.Bridges = src.Bridges
 	c.Forwards = src.Forwards
+	c.USB = src.USB
 	c.Proxy = src.Proxy
 	c.Channels = src.Channels
 	c.StatusFile = src.StatusFile
@@ -563,7 +585,43 @@ func (c *Config) Validate() error {
 			return msg.SerialBadIdleTimeout(b.ID)
 		}
 	}
+	if err := c.validateUSB(); err != nil {
+		return err
+	}
 	return c.validateForwards()
+}
+
+var usbID = regexp.MustCompile(`^[0-9a-f]{4}$`)
+
+func (c *Config) validateUSB() error {
+	if len(c.USB) > MaxUSB {
+		return msg.UsbTooMany(MaxUSB)
+	}
+	ids, devices := map[string]bool{}, map[string]string{}
+	for _, u := range c.USB {
+		if u.ID == "" || ids[u.ID] {
+			return msg.ConfigBadValue("usb.id", u.ID)
+		}
+		ids[u.ID] = true
+		if !usbID.MatchString(u.VID) || !usbID.MatchString(u.PID) {
+			return msg.ConfigBadValue("usb.vid", u.VID+":"+u.PID)
+		}
+		if len([]rune(u.Name)) > maxForwardName {
+			return msg.ConfigBadValue("name", u.Name)
+		}
+		if u.Serial == "" && u.Bus == "" {
+			return msg.ConfigBadValue("usb.bus", u.Bus)
+		}
+		k := u.VID + ":" + u.PID + "/s" + u.Serial
+		if u.Serial == "" {
+			k = u.VID + ":" + u.PID + "/b" + u.Bus
+		}
+		if other, dup := devices[k]; dup {
+			return msg.UsbDuplicate(other)
+		}
+		devices[k] = cmp.Or(u.Name, u.ID)
+	}
+	return nil
 }
 
 func (c *Config) validateForwards() error {

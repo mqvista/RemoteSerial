@@ -108,9 +108,26 @@ const rows = computed<Row[]>(() => {
       com: '',
     })
   }
+  const usb = r.info?.usb ?? []
+  for (const d of usb) {
+    const f = r.forwards.find((x) => x.target === 'usb' && x.device === d.id)
+    const mine = !!f?.virtualOpen
+    const problem = mine ? undefined : f?.virtualProblem
+    list.push({
+      id: 'usb/' + d.id,
+      name: d.name,
+      port: d.device,
+      params: '',
+      state: r.state !== 'online' ? '' : mine ? m('serial.used') : problem ? payloadText(problem) : d.code ? payloadText({ code: `link.${d.code}` }) : m('serial.idle'),
+      bad: !!problem,
+      forward: f ?? { target: 'usb', device: d.id, name: d.name, port: 0, form: 'usbip', enabled: false },
+      listening: false,
+      com: '',
+    })
+  }
   // 远端已经没有、但本机还留着端口的
   for (const f of r.forwards) {
-    if (f.target === 'web' || (f.target === 'serial' ? devices : targets).some((d) => d.id === f.device)) continue
+    if (f.target === 'web' || { serial: devices, forward: targets, usb }[f.target].some((d) => d.id === f.device)) continue
     list.push({ gone: true, id: f.target + '/' + f.device, name: f.name || f.device || '', port: '', params: '', state: r.info ? payloadText({ code: 'link.DEVICE_NOT_FOUND' }) : m('remote.offline'), bad: false, forward: f, listening: f.listening, com: f.virtualPort ?? '' })
   }
   return list
@@ -119,14 +136,15 @@ const forwardOf = (row: Row, change: Partial<RemoteForwardConfig>): RemoteForwar
   const { target, device, port, form, enabled, virtual } = row.forward
   return { target, device, port, form, enabled, virtual, name: row.name, ...change }
 }
-// 转发的编号不会重用，远端已删除的关掉后不必留着
+// 转发与 USB 设备的编号不会重用，远端已删除的关掉后不必留着
 const setForward = (row: Row, change: Partial<RemoteForwardConfig>) =>
-  run(() => (row.gone && row.forward.target === 'forward' && change.enabled === false ? api.deleteForward(props.id, 'forward', row.forward.device) : api.setForward(props.id, forwardOf(row, change))), false)
+  run(() => (row.gone && (row.forward.target === 'forward' ? change.enabled === false : row.forward.target === 'usb') ? api.deleteForward(props.id, row.forward.target, row.forward.device) : api.setForward(props.id, forwardOf(row, change))), false)
 
 // 没有驱动时先问要不要装
 const driver = computed(() => status.value?.virtualSerial)
 async function setVirtual(row: Row, on: boolean) {
-  if (on && !driver.value?.installed && !(await installDriver())) {
+  const ready = row.forward.target === 'usb' ? status.value?.usbUse.installed : driver.value?.installed
+  if (on && !ready && !(await installDriver('usbip-install'))) {
     undo.value++
     return
   }
@@ -147,7 +165,7 @@ const columns = computed<Column<Row>[]>(() => [
   { key: 'state', title: m('ui.state'), text: (r) => r.why || r.state },
   { key: 'form', title: m('serial.protocol'), width: '104px' },
   { key: 'local', title: m('remote.localPort'), width: '176px', label: m('remote.localPort'), text: (r) => (r.listening ? `127.0.0.1:${r.forward.port}` : ' ') },
-  ...(driver.value?.supported ? [{ key: 'virtual', title: m('virtual.serial'), width: '132px', label: m('virtual.serial'), text: (r: Row) => r.com || ' ' }] : []),
+  ...(driver.value?.supported || status.value?.usbUse.supported ? [{ key: 'virtual', title: m('virtual.device'), width: '132px', label: m('virtual.device'), text: (r: Row) => r.com || ' ' }] : []),
 ])
 
 async function openAdmin() {
@@ -197,10 +215,11 @@ async function remove() {
       <div class="split">
         <div class="mainc">
           <DataGrid :label="m('remote.devices')" :columns="columns" :rows="rows" :row-key="(r) => r.id" :off="() => !online" :empty="m('ui.none')">
-            <template #lead="{ row }"><Icon :name="row.forward.target === 'forward' ? 'forward' : 'serial'" /></template>
+            <template #lead="{ row }"><Icon :name="row.forward.target as 'serial' | 'forward' | 'usb'" /></template>
             <template #state="{ row }"><span :class="{ err: row.bad }">{{ row.state }}</span></template>
             <template #form="{ row }">
               <template v-if="row.forward.target === 'forward'">{{ row.forward.form?.toUpperCase() }}</template>
+              <template v-else-if="row.forward.target === 'usb'">USB</template>
               <SelectBox
                 v-else
                 :model-value="row.forward.form ?? 'control'"
@@ -211,7 +230,8 @@ async function remove() {
               />
             </template>
             <template #local="{ row }">
-              <span class="set local">
+              <span v-if="row.forward.target === 'usb'">–</span>
+              <span v-else class="set local">
                 <SwitchBox :key="undo" :model-value="row.forward.enabled" :label="m('remote.localPort') + ' ' + row.name" @update:model-value="setForward(row, { enabled: !!$event })" />
                 <TextBox
                   :model-value="editing?.id === row.id ? editing.port : row.forward.port || ''"
@@ -226,7 +246,10 @@ async function remove() {
               </span>
             </template>
             <template #virtual="{ row }">
-              <span v-if="row.forward.target === 'forward'">–</span>
+              <span v-if="row.forward.target === 'forward' || (row.forward.target === 'serial' && !driver?.supported)">–</span>
+              <span v-else-if="row.forward.target === 'usb'" class="set">
+                <SwitchBox :key="undo" :model-value="!!row.forward.virtual" :disabled="!row.forward.virtual && !status?.usbUse.supported" :why="m('usb.unsupported')" :label="m('usb.device') + ' ' + row.name" @update:model-value="setVirtual(row, !!$event)" />
+              </span>
               <span v-else class="set">
                 <SwitchBox :key="undo" :model-value="!!row.forward.virtual" :label="m('virtual.serial') + ' ' + row.name" @update:model-value="setVirtual(row, !!$event)" />
                 <span class="clip">{{ virtualName(row.com) || (row.forward.virtual && !row.bad ? m('virtual.creating') : '') }}</span>

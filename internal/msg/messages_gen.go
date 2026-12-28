@@ -607,7 +607,7 @@ func DeployUninstallData() Msg {
 	return Msg{Code: "deploy.uninstallData"}
 }
 
-// DeployUninstallText: The program, its login item, the system service and the virtual serial port driver are removed. Connections in use are interrupted.
+// DeployUninstallText: The program, its login item, the system service and the virtual device driver are removed. Connections in use are interrupted.
 func DeployUninstallText() Msg {
 	return Msg{Code: "deploy.uninstallText"}
 }
@@ -705,6 +705,16 @@ func LinkBlocked() Msg {
 // LinkBusy: In use by someone else
 func LinkBusy() Msg {
 	return Msg{Code: "link.BUSY"}
+}
+
+// LinkDeviceAbsent: The USB device is not connected
+func LinkDeviceAbsent() Msg {
+	return Msg{Code: "link.DEVICE_ABSENT"}
+}
+
+// LinkDeviceFailed: The remote could not take over the USB device
+func LinkDeviceFailed() Msg {
+	return Msg{Code: "link.DEVICE_FAILED"}
 }
 
 // LinkDeviceNotFound: The remote device no longer shares this
@@ -1797,7 +1807,7 @@ func SetupRemoveData() Msg {
 	return Msg{Code: "setup.removeData"}
 }
 
-// SetupRemoveDriver: Also uninstall the virtual serial port driver (usbip-win2)? Other programs may be using it.
+// SetupRemoveDriver: Also uninstall the virtual device drivers (usbip-win2, usbipd-win)? Other programs may be using them.
 func SetupRemoveDriver() Msg {
 	return Msg{Code: "setup.removeDriver"}
 }
@@ -3057,6 +3067,121 @@ func UpdateUpdating(version any) Msg {
 	return Msg{Code: "update.updating", Args: map[string]any{"version": version}}
 }
 
+// UsbAddTitle: Share a USB device
+func UsbAddTitle() Msg {
+	return Msg{Code: "usb.addTitle"}
+}
+
+// UsbAttachFailed: The USB device could not be connected to this computer
+func UsbAttachFailed() Msg {
+	return Msg{Code: "usb.attachFailed"}
+}
+
+// UsbConnected: Connected
+func UsbConnected() Msg {
+	return Msg{Code: "usb.connected"}
+}
+
+// UsbDelete: Delete USB device
+func UsbDelete() Msg {
+	return Msg{Code: "usb.delete"}
+}
+
+// UsbDeleteText: {name} is no longer shared and whoever uses it is disconnected.
+func UsbDeleteText(name any) Msg {
+	return Msg{Code: "usb.deleteText", Args: map[string]any{"name": name}}
+}
+
+// UsbDevice: USB device
+func UsbDevice() Msg {
+	return Msg{Code: "usb.device"}
+}
+
+// UsbDisconnected: The USB device was disconnected
+func UsbDisconnected() Msg {
+	return Msg{Code: "usb.disconnected"}
+}
+
+// UsbDuplicate: This USB device is already shared as {name}
+func UsbDuplicate(name any) Msg {
+	return Msg{Code: "usb.duplicate", Args: map[string]any{"name": name}}
+}
+
+// UsbInterrupts: The USB device is in use and will be disconnected.
+func UsbInterrupts() Msg {
+	return Msg{Code: "usb.interrupts"}
+}
+
+// UsbNeedsRoot: USB devices need rsagent to run as root; install it as a system service
+func UsbNeedsRoot() Msg {
+	return Msg{Code: "usb.needsRoot"}
+}
+
+// UsbNoModule: The system has no kernel module {name}
+func UsbNoModule(name any) Msg {
+	return Msg{Code: "usb.noModule", Args: map[string]any{"name": name}}
+}
+
+// UsbNoShareTool: The USB sharing component is not installed
+func UsbNoShareTool() Msg {
+	return Msg{Code: "usb.noShareTool"}
+}
+
+// UsbNotAllowed: Sharing this USB device has not been allowed on that computer; add it again
+func UsbNotAllowed() Msg {
+	return Msg{Code: "usb.notAllowed"}
+}
+
+// UsbNotFound: This USB device is no longer in the list
+func UsbNotFound() Msg {
+	return Msg{Code: "usb.notFound"}
+}
+
+// UsbNotPlugged: The USB device is no longer connected
+func UsbNotPlugged() Msg {
+	return Msg{Code: "usb.notPlugged"}
+}
+
+// UsbRemoveToolText: USB devices of this computer can no longer be shared.
+func UsbRemoveToolText() Msg {
+	return Msg{Code: "usb.removeToolText"}
+}
+
+// UsbSerialNumber: Serial number
+func UsbSerialNumber() Msg {
+	return Msg{Code: "usb.serialNumber"}
+}
+
+// UsbShareTool: USB sharing component
+func UsbShareTool() Msg {
+	return Msg{Code: "usb.shareTool"}
+}
+
+// UsbShareToolText: usbipd-win is downloaded from GitHub and installed.
+func UsbShareToolText() Msg {
+	return Msg{Code: "usb.shareToolText"}
+}
+
+// UsbTakeOverFailed: The USB device could not be taken over
+func UsbTakeOverFailed() Msg {
+	return Msg{Code: "usb.takeOverFailed"}
+}
+
+// UsbTooMany: No more than {count} USB devices are possible
+func UsbTooMany(count any) Msg {
+	return Msg{Code: "usb.tooMany", Args: map[string]any{"count": count}}
+}
+
+// UsbUnavailable: USB devices are unavailable
+func UsbUnavailable() Msg {
+	return Msg{Code: "usb.unavailable"}
+}
+
+// UsbUnsupported: USB devices are not supported on this system
+func UsbUnsupported() Msg {
+	return Msg{Code: "usb.unsupported"}
+}
+
 // VirtualAttachFailed: The virtual serial port could not be created
 func VirtualAttachFailed() Msg {
 	return Msg{Code: "virtual.attachFailed"}
@@ -3077,7 +3202,12 @@ func VirtualCreating() Msg {
 	return Msg{Code: "virtual.creating"}
 }
 
-// VirtualDriver: Virtual serial port driver
+// VirtualDevice: Virtual device
+func VirtualDevice() Msg {
+	return Msg{Code: "virtual.device"}
+}
+
+// VirtualDriver: Virtual device driver
 func VirtualDriver() Msg {
 	return Msg{Code: "virtual.driver"}
 }
@@ -3102,7 +3232,7 @@ func VirtualInstalling() Msg {
 	return Msg{Code: "virtual.installing"}
 }
 
-// VirtualNoDriver: The virtual serial port driver is not installed
+// VirtualNoDriver: The virtual device driver is not installed
 func VirtualNoDriver() Msg {
 	return Msg{Code: "virtual.noDriver"}
 }

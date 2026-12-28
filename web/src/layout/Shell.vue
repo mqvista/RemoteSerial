@@ -12,7 +12,7 @@ import { menuKey } from '@/ui/menu'
 import { api } from '@/api'
 import { needLogin, sessionInfo } from '@/stores/session'
 import { startStatus, status, stopStatus } from '@/stores/status'
-import { bridgeName, bridgePort, channelLight, forwardName, forwardText, loadSubnets, portName, remoteName, remoteStateText, serialUse, subnets, subnetSlug, tailscaleLight, useText, virtualName } from '@/stores/devices'
+import { bridgeName, bridgePort, channelLight, forwardName, forwardText, loadSubnets, portName, remoteName, remoteStateText, serialUse, subnets, subnetSlug, tailscaleLight, usbUse, useText, virtualName } from '@/stores/devices'
 import { m } from '@/i18n/msg'
 
 const route = useRoute()
@@ -84,6 +84,7 @@ provide(menuKey, { narrow, open, show })
             :items="[
               { icon: 'serial', label: m('serial.serialPort'), to: { name: 'serial-new' } },
               { icon: 'forward', label: m('forward.portForwarding'), to: { name: 'forward-new' } },
+              { icon: 'usb', label: m('usb.device'), to: { name: 'usb-new' }, disabled: !status?.usbShare.supported, why: m('usb.unsupported') },
               { icon: 'net', label: m('subnet.subnet'), to: { name: 'subnet-new' } },
             ]"
           />
@@ -106,6 +107,15 @@ provide(menuKey, { narrow, open, show })
           :meta="['off', 'error'].includes(f.state) ? forwardText(f) : f.protocol.toUpperCase() + ' ' + f.port"
           :off="['off', 'error'].includes(f.state)"
         />
+        <TreeLink
+          v-for="u in status?.usb"
+          :key="u.id"
+          :to="{ name: 'usb', params: { id: u.id } }"
+          icon="usb"
+          :label="u.name"
+          :meta="u.state === 'ready' ? u.vid + ':' + u.pid : usbUse(u).text"
+          :off="u.state === 'off' || u.state === 'absent'"
+        />
         <TreeLink v-for="c in subnets.advertised" :key="c" :to="{ name: 'subnet', params: { slug: subnetSlug(c) } }" icon="net" :label="c" />
 
         <div class="sec">
@@ -125,7 +135,7 @@ provide(menuKey, { narrow, open, show })
             :key="r.id + f.device"
             kid
             :to="{ name: 'remote', params: { id: r.id } }"
-            :icon="f.target === 'forward' ? 'forward' : 'serial'"
+            :icon="f.target === 'web' ? 'pc' : f.target"
             :label="f.name || f.device || ''"
             :meta="virtualName(f.virtualPort) || (f.enabled ? ':' + f.port : '')"
             :off="r.state !== 'online'"

@@ -229,7 +229,9 @@ func (w *window) embed() (err error) {
 		case "ready":
 			w.reveal()
 		case "download-driver": // 网页自己打开的窗口仍是 WebView2，不是使用者的浏览器
-			openBrowser(deploy.USBIPURL())
+			openBrowser(deploy.DriverURL(deploy.ActionUSBIPInstall))
+		case "download-usbipd":
+			openBrowser(deploy.DriverURL(deploy.ActionUSBIPDInstall))
 		}
 	}
 	c.NavigationCompletedCallback = func(*edge.ICoreWebView2, *edge.ICoreWebView2NavigationCompletedEventArgs) {

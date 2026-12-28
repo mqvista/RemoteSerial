@@ -23,6 +23,7 @@ import (
 	"rsagent/internal/remote"
 	"rsagent/internal/tsnode"
 	"rsagent/internal/update"
+	"rsagent/internal/usb"
 	"rsagent/internal/web"
 )
 
@@ -111,6 +112,8 @@ func Run(ctx context.Context, o Options) error {
 	forwards := forward.NewManager(forward.Options{
 		Log: fwdLog, Admit: admitTailnet(node, host.Load, cfg, fwdLog, link.TargetForward), Own: ownAdmin(cfg), OnChange: hub.Notify,
 	})
+	usbs := usb.NewManager(usb.Options{Log: lg.Logger.With("mod", "usb"), OnChange: hub.Notify})
+	defer usbs.StopAll()
 	in.open = func() {
 		con.nodeStarted()
 		bridges.SetListener(node.Listen)
@@ -124,6 +127,7 @@ func Run(ctx context.Context, o Options) error {
 	con.node = node
 	bridges.Apply(cfg.Bridges)
 	forwards.Apply(cfg.Forwards)
+	usbs.Apply(cfg.USB)
 	prx := newProxyCtl(ctx, lg.Logger.With("mod", "proxy"), node, cfg.Proxy)
 	go prx.loop()
 
@@ -151,6 +155,7 @@ func Run(ctx context.Context, o Options) error {
 		Node:        node,
 		Bridges:     bridges,
 		Forwards:    forwards,
+		USB:         usbs,
 		Hub:         hub,
 		ShowUI:      o.ShowUI,
 		SetLogLevel: lg.SetLevel,
@@ -170,7 +175,7 @@ func Run(ctx context.Context, o Options) error {
 		}
 		in.allow(cfg.Snapshot().Channels.Tailscale.Enabled)
 	}
-	h, err := newAccess(paths, lg.Logger.With("mod", "access"), srv, bridges, forwards, updateWay, in.allow, hub.Notify)
+	h, err := newAccess(paths, lg.Logger.With("mod", "access"), srv, bridges, forwards, usbs, updateWay, in.allow, hub.Notify)
 	if err != nil {
 		// 信任名单读不出来时不开放通道，其余功能照常
 		lg.Error("remote access unavailable", "err", err)

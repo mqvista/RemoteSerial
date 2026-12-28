@@ -75,7 +75,8 @@ func (s *Server) handleDeployAction(w http.ResponseWriter, r *http.Request) {
 	}
 	opts := s.deployOptions()
 	by := requesterLabel(r)
-	if action == deploy.ActionUpdateApply {
+	switch action {
+	case deploy.ActionUpdateApply, deploy.ActionUSBBind, deploy.ActionUSBUnbind: // 各有自己的接口
 		writeErr(w, http.StatusBadRequest, msg.RequestUnknownAction())
 		return
 	}
@@ -110,10 +111,10 @@ func (s *Server) handleDeployAction(w http.ResponseWriter, r *http.Request) {
 
 	s.deps.Log.Info("running deploy action", "action", action, "by", by)
 	var res deploy.Result
-	if action == deploy.ActionUSBIPInstall {
-		res = s.driver.install(
+	if d := s.driverFor(action); d != nil {
+		res = d.install(
 			func(ctx context.Context, progress func(received, total int64)) error {
-				return deploy.FetchUSBIP(ctx, opts, progress)
+				return deploy.FetchDriver(ctx, opts, action, progress)
 			},
 			func() deploy.Result { return deploy.Execute(opts, action) },
 			s.hub.Notify)
