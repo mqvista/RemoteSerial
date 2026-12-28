@@ -99,6 +99,7 @@ export interface MessageParams {
   'deploy.bootOn': undefined
   'deploy.canceled': undefined
   'deploy.components': undefined
+  'deploy.customData': { path: string | number }
   'deploy.firewall': undefined
   'deploy.firewallBlocks': undefined
   'deploy.installService': undefined
@@ -107,6 +108,8 @@ export interface MessageParams {
   'deploy.needsWindow': undefined
   'deploy.noApp': undefined
   'deploy.notAdded': undefined
+  'deploy.onlyWindow': undefined
+  'deploy.program': undefined
   'deploy.removeService': undefined
   'deploy.removeText': undefined
   'deploy.repair': undefined
@@ -116,6 +119,9 @@ export interface MessageParams {
   'deploy.startup': undefined
   'deploy.stopRemoteText': undefined
   'deploy.stopService': undefined
+  'deploy.uninstall': undefined
+  'deploy.uninstallData': undefined
+  'deploy.uninstallText': undefined
   'forward.addTitle': undefined
   'forward.badProtocol': { value: string | number }
   'forward.connections': { count: string | number }
@@ -353,6 +359,7 @@ export interface MessageParams {
   'settings.restartNeeded': undefined
   'setup.firewall': undefined
   'setup.removeData': undefined
+  'setup.removeDriver': undefined
   'subnet.addTitle': undefined
   'subnet.approved': undefined
   'subnet.enterSubnet': undefined

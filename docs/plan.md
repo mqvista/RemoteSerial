@@ -28,7 +28,7 @@
 - **端口转发**：在两台真实电脑之间，经 Tailcat 与本机 Tailscale；拔网线、断电后一分钟内断开；长时间连着 PLC。
 - **网络**：Tailcat 跨 NAT，直连经端口映射，Headscale。
 - **升级**：从 0.6 升级；远程升级在 Windows 系统服务、macOS 与 OpenWrt 上；升级时的进度条。
-- **Windows**：安装系统服务后界面自动恢复；防火墙的修复与移除按钮；以系统服务运行时使用本机 Tailscale；安装包的实际安装。
-- **macOS**：这一版的全部改动，包括菜单栏图标的左右键与使用本机 Tailscale。
+- **Windows**：安装系统服务后界面自动恢复；防火墙的修复与移除按钮；以系统服务运行时使用本机 Tailscale；安装包的实际安装；卸载时询问并卸载虚拟串口的驱动（安装包还没有编译过这一改动）。
+- **macOS**：装有系统服务时在界面中卸载程序，包括取消授权；这一版的全部改动，包括菜单栏图标的左右键与使用本机 Tailscale。
 - **Linux 与 OpenWrt**：deb 与套件的实际安装。Photonicat 2 的待实机确认项见 [photonicat.md](photonicat.md)。
 - **第三方工具**：hub4com 映射。

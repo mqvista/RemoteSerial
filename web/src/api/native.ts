@@ -23,7 +23,7 @@ export function hasNativeDeploy(): boolean {
 }
 
 /** 经由本机窗口执行部署动作，会弹出系统的管理员授权框。 */
-export function nativeDeploy(action: DeployAction): Promise<DeployResult> {
+export function nativeDeploy(action: DeployAction | 'uninstall' | 'uninstall-data'): Promise<DeployResult> {
   const bridge = nativeBridge()
   if (!bridge) return Promise.reject(new Error('native bridge unavailable'))
   const id = ++nativeSeq

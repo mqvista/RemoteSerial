@@ -457,7 +457,7 @@ func DeployAdded() Msg {
 	return Msg{Code: "deploy.added"}
 }
 
-// DeployAdminPrompt: RemoteSerial Agent needs administrator rights to manage the service or update itself.
+// DeployAdminPrompt: RemoteSerial Agent needs administrator rights to manage the service, update or uninstall itself.
 func DeployAdminPrompt() Msg {
 	return Msg{Code: "deploy.adminPrompt"}
 }
@@ -495,6 +495,11 @@ func DeployCanceled() Msg {
 // DeployComponents: System components
 func DeployComponents() Msg {
 	return Msg{Code: "deploy.components"}
+}
+
+// DeployCustomData: The settings are in a custom location and cannot be deleted here: {path}
+func DeployCustomData(path any) Msg {
+	return Msg{Code: "deploy.customData", Args: map[string]any{"path": path}}
 }
 
 // DeployFirewall: Windows Firewall
@@ -535,6 +540,16 @@ func DeployNoApp() Msg {
 // DeployNotAdded: Not allowed
 func DeployNotAdded() Msg {
 	return Msg{Code: "deploy.notAdded"}
+}
+
+// DeployOnlyWindow: Use the RemoteSerial Agent window on that Mac
+func DeployOnlyWindow() Msg {
+	return Msg{Code: "deploy.onlyWindow"}
+}
+
+// DeployProgram: Program
+func DeployProgram() Msg {
+	return Msg{Code: "deploy.program"}
 }
 
 // DeployRemoveService: Remove the system service
@@ -580,6 +595,21 @@ func DeployStopRemoteText() Msg {
 // DeployStopService: Stop the system service
 func DeployStopService() Msg {
 	return Msg{Code: "deploy.stopService"}
+}
+
+// DeployUninstall: Uninstall RemoteSerial Agent
+func DeployUninstall() Msg {
+	return Msg{Code: "deploy.uninstall"}
+}
+
+// DeployUninstallData: Also delete the settings, sign-in state and logs (cannot be recovered)
+func DeployUninstallData() Msg {
+	return Msg{Code: "deploy.uninstallData"}
+}
+
+// DeployUninstallText: The program, its login item, the system service and the virtual serial port driver are removed. Connections in use are interrupted.
+func DeployUninstallText() Msg {
+	return Msg{Code: "deploy.uninstallText"}
 }
 
 // ForwardAddTitle: Forward a port
@@ -1765,6 +1795,11 @@ func SetupFirewall() Msg {
 // SetupRemoveData: Also delete the settings, sign-in state and logs? They cannot be recovered.
 func SetupRemoveData() Msg {
 	return Msg{Code: "setup.removeData"}
+}
+
+// SetupRemoveDriver: Also uninstall the virtual serial port driver (usbip-win2)? Other programs may be using it.
+func SetupRemoveDriver() Msg {
+	return Msg{Code: "setup.removeDriver"}
 }
 
 // SubnetAddTitle: Share a subnet

@@ -120,6 +120,12 @@ var nativeDeployActions = map[string]bool{
 	deploy.ActionServiceStart: true, deploy.ActionServiceStop: true, deploy.ActionServiceRestart: true,
 }
 
+// 卸载不是 deploy 的动作：没有命令行与 HTTP 接口，只有这台 Mac 的窗口能发起。
+const (
+	uninstallAction     = "uninstall"
+	uninstallDataAction = "uninstall-data" // 连同设置与登录状态
+)
+
 //export goShellDeploy
 func goShellDeploy(id C.int, action *C.char) {
 	a := C.GoString(action)
@@ -128,14 +134,25 @@ func goShellDeploy(id C.int, action *C.char) {
 	current.Unlock()
 	go func() {
 		res := deploy.Result{Action: a, Time: time.Now()}
-		if s == nil || !nativeDeployActions[a] {
+		uninstall := a == uninstallAction || a == uninstallDataAction
+		if s == nil || !uninstall && !nativeDeployActions[a] {
 			res.Problem = msg.ProblemOf(msg.RequestUnknownAction())
 		} else {
 			exe, _ := os.Executable()
 			if p, err := filepath.EvalSymlinks(exe); err == nil {
 				exe = p
 			}
-			res = deploy.Execute(deploy.Options{ExePath: exe, DataDir: s.o.DataDir, Listen: s.o.Listen, Log: s.o.Log}, a)
+			o := deploy.Options{ExePath: exe, DataDir: s.o.DataDir, Listen: s.o.Listen, Log: s.o.Log}
+			if uninstall {
+				err := deploy.Uninstall(o, a == uninstallDataAction)
+				res.OK, res.Problem = err == nil, msg.ProblemOf(err)
+				if err == nil {
+					s.Quit()
+					return
+				}
+			} else {
+				res = deploy.Execute(o, a)
+			}
 		}
 		data, _ := json.Marshal(res)
 		cs := C.CString(string(data))

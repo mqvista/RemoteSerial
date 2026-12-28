@@ -465,6 +465,7 @@ export interface DeployStatus {
   webview2: { supported: boolean; installed: boolean; version?: string }
   usbip: { supported: boolean; installed: boolean; version?: string } // 虚拟串口的驱动
   autoLogon: { supported: boolean; enabled: boolean; user?: string }
+  app: { supported: boolean; bundle?: string; customData?: boolean } // 能否在这里卸载程序，只有 macOS
   loginItem?: { supported: boolean; enabled: boolean; bundle?: string; detail?: string }
 }
 

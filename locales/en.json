@@ -105,7 +105,7 @@
   },
   "deploy": {
     "added": "Allowed",
-    "adminPrompt": "RemoteSerial Agent needs administrator rights to manage the service or update itself.",
+    "adminPrompt": "RemoteSerial Agent needs administrator rights to manage the service, update or uninstall itself.",
     "asAdmin": "As administrator",
     "atLogin": "Start at login",
     "autoLogon": "Automatic login",
@@ -113,6 +113,7 @@
     "bootOn": "starts at boot",
     "canceled": "Administrator approval was declined",
     "components": "System components",
+    "customData": "The settings are in a custom location and cannot be deleted here: {path}",
     "firewall": "Windows Firewall",
     "firewallBlocks": "Windows Firewall blocks connections to this computer",
     "installService": "Install the system service",
@@ -121,6 +122,8 @@
     "needsWindow": "This needs administrator rights; use the RemoteSerial Agent window on that Mac",
     "noApp": "RemoteSerial Agent.app was not found; run the program from the app",
     "notAdded": "Not allowed",
+    "onlyWindow": "Use the RemoteSerial Agent window on that Mac",
+    "program": "Program",
     "removeService": "Remove the system service",
     "removeText": "rsagent stops until it is opened again on that computer.",
     "repair": "Repair",
@@ -129,7 +132,10 @@
     "startFailed": "The service is installed but did not start",
     "startup": "Startup",
     "stopRemoteText": "rsagent may no longer be reachable from here.",
-    "stopService": "Stop the system service"
+    "stopService": "Stop the system service",
+    "uninstall": "Uninstall RemoteSerial Agent",
+    "uninstallData": "Also delete the settings, sign-in state and logs (cannot be recovered)",
+    "uninstallText": "The program, its login item, the system service and the virtual serial port driver are removed. Connections in use are interrupted."
   },
   "direct": {},
   "forward": {
@@ -397,7 +403,8 @@
   },
   "setup": {
     "firewall": "Allow through Windows Firewall",
-    "removeData": "Also delete the settings, sign-in state and logs? They cannot be recovered."
+    "removeData": "Also delete the settings, sign-in state and logs? They cannot be recovered.",
+    "removeDriver": "Also uninstall the virtual serial port driver (usbip-win2)? Other programs may be using it."
   },
   "subnet": {
     "addTitle": "Share a subnet",

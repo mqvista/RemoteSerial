@@ -33,6 +33,7 @@ func fillStatus(st *Status, o Options) {
 	st.USBIP = USBIPStatus{Supported: true, Installed: vserial.Installed(), Version: vserial.ToolVersion()}
 	st.AutoLogo = AutoLogon{Supported: false}
 	st.Login = loginStatus(o)
+	st.App = appStatus(o)
 }
 
 func runAction(o Options, action string) error {

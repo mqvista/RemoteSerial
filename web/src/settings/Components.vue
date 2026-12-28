@@ -4,10 +4,11 @@ import Btn from '@/ui/Btn.vue'
 import Field from '@/ui/Field.vue'
 import Group from '@/ui/Group.vue'
 import { deploy, installDriver, removeDriver, runDeploy, running } from './deploy'
+import Uninstall from './Uninstall.vue'
 import { status } from '@/stores/status'
 import { m } from '@/i18n/msg'
 
-const show = computed(() => deploy.value && (deploy.value.firewall.supported || deploy.value.webview2.supported || deploy.value.usbip.supported || deploy.value.autoLogon.supported))
+const show = computed(() => deploy.value && (deploy.value.firewall.supported || deploy.value.webview2.supported || deploy.value.usbip.supported || deploy.value.autoLogon.supported || deploy.value.app.supported))
 </script>
 
 <template>
@@ -27,5 +28,6 @@ const show = computed(() => deploy.value && (deploy.value.firewall.supported || 
       <Btn v-else :alt="m('ui.install')" :busy="running === 'usbip-remove'" @click="removeDriver">{{ m('ui.uninstall') }}</Btn>
     </Field>
     <Field v-if="deploy.autoLogon.supported" :label="m('deploy.autoLogon')">{{ deploy.autoLogon.enabled ? deploy.autoLogon.user || m('ui.enabled') : m('ui.notEnabled') }}</Field>
+    <Uninstall v-if="deploy.app.supported" />
   </Group>
 </template>

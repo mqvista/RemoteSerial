@@ -105,7 +105,7 @@
   },
   "deploy": {
     "added": "已允許",
-    "adminPrompt": "RemoteSerial Agent 需要系統管理員權限來管理服務或更新程式。",
+    "adminPrompt": "RemoteSerial Agent 需要系統管理員權限來管理服務、更新或解除安裝程式。",
     "asAdmin": "以系統管理員身分",
     "atLogin": "登入後啟動",
     "autoLogon": "自動登入",
@@ -113,6 +113,7 @@
     "bootOn": "開機時啟動",
     "canceled": "已取消系統管理員授權",
     "components": "系統元件",
+    "customData": "設定位於自訂的位置，無法在此刪除：{path}",
     "firewall": "Windows 防火牆",
     "firewallBlocks": "Windows 防火牆會阻擋連入這台電腦的連線",
     "installService": "安裝系統服務",
@@ -121,6 +122,8 @@
     "needsWindow": "此操作需要管理員授權，請在該 Mac 的 RemoteSerial Agent 視窗中操作",
     "noApp": "找不到 RemoteSerial Agent.app，請從該應用程式執行",
     "notAdded": "未允許",
+    "onlyWindow": "請在該 Mac 的 RemoteSerial Agent 視窗中操作",
+    "program": "程式",
     "removeService": "移除系統服務",
     "removeText": "rsagent 將停止，直到在該電腦上重新開啟。",
     "repair": "修復",
@@ -129,7 +132,10 @@
     "startFailed": "服務已安裝，但無法啟動",
     "startup": "啟動",
     "stopRemoteText": "可能無法再從此處連上 rsagent。",
-    "stopService": "停止系統服務"
+    "stopService": "停止系統服務",
+    "uninstall": "解除安裝 RemoteSerial Agent",
+    "uninstallData": "一併刪除設定、登入狀態與記錄（無法復原）",
+    "uninstallText": "程式、登入後啟動、系統服務與虛擬序列埠驅動程式將一併移除，使用中的連線會中斷。"
   },
   "direct": {},
   "forward": {
@@ -397,7 +403,8 @@
   },
   "setup": {
     "firewall": "允許通過 Windows 防火牆",
-    "removeData": "是否一併刪除設定、登入狀態與記錄？刪除後無法復原。"
+    "removeData": "是否一併刪除設定、登入狀態與記錄？刪除後無法復原。",
+    "removeDriver": "是否一併解除安裝虛擬序列埠驅動程式（usbip-win2）？其他程式可能正在使用。"
   },
   "subnet": {
     "addTitle": "新增子網路",

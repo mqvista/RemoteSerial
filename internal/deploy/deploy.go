@@ -47,6 +47,7 @@ type Status struct {
 	USBIP    USBIPStatus    `json:"usbip"`
 	AutoLogo AutoLogon      `json:"autoLogon"`
 	Login    LoginItem      `json:"loginItem"`
+	App      AppStatus      `json:"app"`
 }
 
 // LoginItem 是 macOS 的“登录后启动”：用户级 LaunchAgent，登录时在后台打开 .app。
@@ -55,6 +56,13 @@ type LoginItem struct {
 	Enabled   bool   `json:"enabled"`
 	Bundle    string `json:"bundle,omitempty"` // 登录时打开的 .app
 	Detail    string `json:"detail,omitempty"`
+}
+
+// AppStatus 说明能否在界面里卸载程序，只有 macOS 有：Windows 与 Linux 由安装包或套件管理卸载。
+type AppStatus struct {
+	Supported  bool   `json:"supported"`
+	Bundle     string `json:"bundle,omitempty"`
+	CustomData bool   `json:"customData,omitempty"` // 数据目录是自行指定的，不随卸载删除
 }
 
 // TaskStatus 是开机自启计划任务的状态。

@@ -22,6 +22,8 @@
 #define AppExe "rsagent.exe"
 #define ServiceName "RemoteSerialAgent"
 #define FirewallRule "RemoteSerial Agent (UDP)"
+; 虚拟串口的驱动 usbip-win2 的卸载信息，与 internal/deploy/usbip_windows.go 相同
+#define DriverKey "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{199505b0-b93d-4521-a8c7-897818e0205a}_is1"
 
 [Setup]
 AppId={{B0C7E1E2-6D0A-4F7C-9E2B-6C0B5A1D2E3F}
@@ -208,10 +210,30 @@ begin
   end;
 end;
 
+// 其他程序可能也在用，所以要问，静默卸载时保留。[UninstallRun] 的 Check 在安装时就判断了，不能放在那里。
+procedure RemoveDriver();
+var
+  Exe: String;
+  ResultCode: Integer;
+begin
+  if UninstallSilent or not RegKeyExists(HKLM64, '{#DriverKey}') then
+    exit;
+  if MsgBox(CustomMessage('setup_removeDriver'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) <> IDYES then
+    exit;
+  // 先结束使用虚拟串口的实例
+  Exe := ExpandConstant('{app}\{#AppExe}');
+  Exec(Exe, 'quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec(Exe, 'service stop', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if not Exec(Exe, 'deploy usbip-remove', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
+    MsgBox(FmtMessage(SetupMessage(msgUninstalledMost), ['usbip-win2']), mbError, MB_OK);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   DataDir: String;
 begin
+  if CurUninstallStep = usUninstall then
+    RemoveDriver();
   if CurUninstallStep = usPostUninstall then
   begin
     DataDir := ExpandConstant('{commonappdata}\RemoteSerial');
