@@ -669,11 +669,13 @@
   "virtual": {
     "attachFailed": "The virtual serial port could not be created",
     "badInstaller": "The downloaded driver installer is not the expected one",
+    "browserDownload": "Download in browser",
     "creating": "Creating",
     "driver": "Virtual serial port driver",
     "installApp": "usbip.app, made by a third party, is downloaded from GitHub into the Applications folder.",
     "installFailed": "The driver could not be installed",
     "installText": "USB 3.0 devices on this computer disconnect for a few seconds.",
+    "installing": "Installing",
     "noDriver": "The virtual serial port driver is not installed",
     "noPort": "The system did not create a serial port",
     "removeApp": "Virtual serial ports lose DTR and RTS, and programs using them are disconnected.",

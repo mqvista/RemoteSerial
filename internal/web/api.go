@@ -10,6 +10,7 @@ import (
 
 	"rsagent/internal/bridge"
 	"rsagent/internal/buildinfo"
+	"rsagent/internal/deploy"
 	"rsagent/internal/forward"
 	"rsagent/internal/i18n"
 	"rsagent/internal/link"
@@ -75,6 +76,7 @@ func (s *Server) routes() {
 	api.HandleFunc("POST /api/update/auto", s.handleUpdateAuto)
 	api.HandleFunc("GET /api/deploy/status", s.handleDeployStatus)
 	api.HandleFunc("POST /api/deploy/{action}", s.handleDeployAction)
+	api.HandleFunc("POST /api/deploy/usbip-install/cancel", s.handleDriverCancel)
 
 	api.HandleFunc("GET /api/session", s.handleSession)
 	api.HandleFunc("POST /api/session/login", s.handleSessionLogin)
@@ -124,9 +126,11 @@ type StatusResponse struct {
 
 // VirtualSerial 是本机能不能提供虚拟串口。
 type VirtualSerial struct {
-	Supported bool `json:"supported"`
-	Installed bool `json:"installed"` // 驱动已安装
-	Optional  bool `json:"optional"`  // 没有驱动也能建立，只是没有 DTR、RTS
+	Supported  bool            `json:"supported"`
+	Installed  bool            `json:"installed"`            // 驱动已安装
+	Optional   bool            `json:"optional"`             // 没有驱动也能建立，只是没有 DTR、RTS
+	URL        string          `json:"url,omitempty"`        // 驱动的下载地址，供改用浏览器下载
+	Installing *DriverProgress `json:"installing,omitempty"` // 正在下载或安装驱动
 }
 
 // UpdateSummary 是总览里的更新提示。
@@ -159,7 +163,7 @@ func (s *Server) buildStatus(r *http.Request) StatusResponse {
 		Forwards:      s.forwardList(),
 		Access:        s.accessView(),
 		Remotes:       s.remoteList(),
-		VirtualSerial: VirtualSerial{Supported: vserial.Supported(), Installed: vserial.Installed(), Optional: vserial.Optional},
+		VirtualSerial: VirtualSerial{Supported: vserial.Supported(), Installed: vserial.Installed(), Optional: vserial.Optional, URL: deploy.USBIPURL(), Installing: s.driver.progress()},
 	}
 	if r != nil {
 		resp.Source = SourceOf(r)

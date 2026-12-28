@@ -46,7 +46,7 @@ func runAction(o Options, action string) error {
 	case ActionLoginDisable:
 		return loginDisable()
 	case ActionUSBIPInstall:
-		return usbipInstall()
+		return usbipInstall(o)
 	case ActionUSBIPRemove:
 		return usbipRemove()
 	case ActionTaskInstall, ActionTaskRemove, ActionFirewallAdd, ActionFirewallRemove, ActionWebView2Install:

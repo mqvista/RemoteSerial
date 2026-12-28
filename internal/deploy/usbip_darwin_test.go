@@ -1,6 +1,7 @@
 package deploy
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
@@ -8,7 +9,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"testing"
+
+	"rsagent/internal/msg"
 )
 
 // 装好的内容完整、不留下临时文件；内容不符的下载不安装。
@@ -29,7 +33,10 @@ func TestInstallUSBIP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(data) }))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+		_, _ = w.Write(data)
+	}))
 	defer srv.Close()
 	oldURL, oldSum := usbipURL, usbipSHA256
 	defer func() { usbipURL, usbipSHA256 = oldURL, oldSum }()
@@ -43,7 +50,13 @@ func TestInstallUSBIP(t *testing.T) {
 		}
 	}
 	apps := t.TempDir()
-	if err := installUSBIP(apps); err == nil {
+	o := Options{DataDir: t.TempDir()}
+	none := func(int64, int64) {}
+	if err := FetchUSBIP(context.Background(), o, none); err == nil {
+		t.Error("accepted a file that does not match")
+	}
+	empty(o.DataDir)
+	if err := installUSBIP(image, apps); err == nil {
 		t.Error("installed a file that does not match")
 	}
 	empty(apps)
@@ -51,7 +64,21 @@ func TestInstallUSBIP(t *testing.T) {
 
 	sum := sha256.Sum256(data)
 	usbipSHA256 = hex.EncodeToString(sum[:])
-	if err := installUSBIP(apps); err != nil {
+	// 下载到一半时取消，不留下文件
+	ctx, cancel := context.WithCancel(context.Background())
+	err = FetchUSBIP(ctx, o, func(int64, int64) { cancel() })
+	if p := msg.ProblemOf(err); p == nil || p.Code != msg.UpdateCanceled().Code {
+		t.Errorf("canceled: %v", err)
+	}
+	empty(o.DataDir)
+	var got, total int64
+	if err := FetchUSBIP(context.Background(), o, func(a, b int64) { got, total = a, b }); err != nil {
+		t.Fatal(err)
+	}
+	if got != int64(len(data)) || total != got {
+		t.Errorf("progress ended at %d of %d, want %d", got, total, len(data))
+	}
+	if err := installUSBIP(usbipPackage(o), apps); err != nil {
 		t.Fatal(err)
 	}
 	st, err := os.Stat(filepath.Join(apps, "usbip.app", "Contents", "MacOS", "usbip-macos"))
@@ -72,7 +99,11 @@ func TestRealUSBIP(t *testing.T) {
 	if dir == "" {
 		t.Skip("set RSAGENT_USBIP_DIR to download the real release")
 	}
-	if err := installUSBIP(dir); err != nil {
+	o := Options{DataDir: t.TempDir()}
+	if err := FetchUSBIP(context.Background(), o, func(int64, int64) {}); err != nil {
+		t.Fatal(err)
+	}
+	if err := installUSBIP(usbipPackage(o), dir); err != nil {
 		t.Fatal(err)
 	}
 	if err := system("/usr/bin/codesign", "--verify", "--deep", "--strict", filepath.Join(dir, "usbip.app")); err != nil {

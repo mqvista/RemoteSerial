@@ -95,6 +95,7 @@ type Server struct {
 	remotes    *remote.Manager
 
 	applying applying
+	driver   driverInstall
 
 	firewall struct { // firewallBlocks 的结果
 		sync.Mutex

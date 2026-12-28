@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -108,7 +109,17 @@ func (s *Server) handleDeployAction(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.deps.Log.Info("running deploy action", "action", action, "by", by)
-	res := deploy.Execute(opts, action)
+	var res deploy.Result
+	if action == deploy.ActionUSBIPInstall {
+		res = s.driver.install(
+			func(ctx context.Context, progress func(received, total int64)) error {
+				return deploy.FetchUSBIP(ctx, opts, progress)
+			},
+			func() deploy.Result { return deploy.Execute(opts, action) },
+			s.hub.Notify)
+	} else {
+		res = deploy.Execute(opts, action)
+	}
 	if res.OK {
 		s.deps.Log.Info("deploy action finished", "action", action)
 	} else {

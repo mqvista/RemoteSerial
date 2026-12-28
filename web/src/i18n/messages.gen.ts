@@ -606,11 +606,13 @@ export interface MessageParams {
   'update.updating': { version: string | number }
   'virtual.attachFailed': undefined
   'virtual.badInstaller': undefined
+  'virtual.browserDownload': undefined
   'virtual.creating': undefined
   'virtual.driver': undefined
   'virtual.installApp': undefined
   'virtual.installFailed': undefined
   'virtual.installText': undefined
+  'virtual.installing': undefined
   'virtual.noDriver': undefined
   'virtual.noPort': undefined
   'virtual.removeApp': undefined

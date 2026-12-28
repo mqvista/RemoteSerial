@@ -6,6 +6,7 @@ import TreeLink from './TreeLink.vue'
 import MenuButton from '@/ui/MenuButton.vue'
 import IconButton from '@/ui/IconButton.vue'
 import Feedback from '@/ui/Feedback.vue'
+import DriverInstall from '@/settings/DriverInstall.vue'
 import UpdateMask from './UpdateMask.vue'
 import { menuKey } from '@/ui/menu'
 import { api } from '@/api'
@@ -146,6 +147,7 @@ provide(menuKey, { narrow, open, show })
     </nav>
     <main :inert="open"><RouterView /></main>
   </div>
+  <DriverInstall />
   <Feedback />
   <UpdateMask />
 </template>

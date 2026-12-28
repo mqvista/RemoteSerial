@@ -3032,6 +3032,11 @@ func VirtualBadInstaller() Msg {
 	return Msg{Code: "virtual.badInstaller"}
 }
 
+// VirtualBrowserDownload: Download in browser
+func VirtualBrowserDownload() Msg {
+	return Msg{Code: "virtual.browserDownload"}
+}
+
 // VirtualCreating: Creating
 func VirtualCreating() Msg {
 	return Msg{Code: "virtual.creating"}
@@ -3055,6 +3060,11 @@ func VirtualInstallFailed() Msg {
 // VirtualInstallText: USB 3.0 devices on this computer disconnect for a few seconds.
 func VirtualInstallText() Msg {
 	return Msg{Code: "virtual.installText"}
+}
+
+// VirtualInstalling: Installing
+func VirtualInstalling() Msg {
+	return Msg{Code: "virtual.installing"}
 }
 
 // VirtualNoDriver: The virtual serial port driver is not installed

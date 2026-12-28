@@ -80,6 +80,7 @@ export const api = {
     if (!r.ok && !body.result) throw new Error(body.code ? payloadText(body) : (body.error ?? `${r.status}`))
     return body
   },
+  cancelDriver: () => request<unknown>('/api/deploy/usbip-install/cancel', { method: 'POST' }),
 
   tailscaleStatus: () => request<TailscaleSnapshot>('/api/tailscale/status'),
   tailscaleLogin: (body: { authKey: string; hostname: string; controlURL: string; tags: string[] }) =>

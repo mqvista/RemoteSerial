@@ -3,6 +3,7 @@
 package deploy
 
 import (
+	"context"
 	"os"
 	"os/exec"
 
@@ -20,6 +21,14 @@ func fillStatus(st *Status, o Options) {
 	st.Firewall = FirewallStatus{Supported: false, UDPPort: o.UDPPort}
 	st.WebView2 = WebView2Status{Supported: false}
 	st.AutoLogo = AutoLogon{Supported: false}
+}
+
+// USBIPURL 是驱动的下载地址，这个系统上没有。
+func USBIPURL() string { return "" }
+
+// FetchUSBIP 在这个系统上不支持。
+func FetchUSBIP(context.Context, Options, func(received, total int64)) error {
+	return msg.VirtualUnsupported()
 }
 
 func runAction(o Options, action string) error {

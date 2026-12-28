@@ -14,6 +14,8 @@ import (
 
 	"github.com/jchv/go-webview2/pkg/edge"
 	"golang.org/x/sys/windows"
+
+	"rsagent/internal/deploy"
 )
 
 // 管理界面的窗口。不用 go-webview2 自带的窗口：它先显示窗口再创建浏览器组件，这段时间（约 1 秒）是一片白。
@@ -223,8 +225,11 @@ func (w *window) embed() (err error) {
 	_ = os.MkdirAll(c.DataPath, 0o755)
 	c.SetPermission(edge.CoreWebView2PermissionKindClipboardRead, edge.CoreWebView2PermissionStateAllow)
 	c.MessageCallback = func(m string) {
-		if m == "ready" {
+		switch m {
+		case "ready":
 			w.reveal()
+		case "download-driver": // 网页自己打开的窗口仍是 WebView2，不是使用者的浏览器
+			openBrowser(deploy.USBIPURL())
 		}
 	}
 	c.NavigationCompletedCallback = func(*edge.ICoreWebView2, *edge.ICoreWebView2NavigationCompletedEventArgs) {

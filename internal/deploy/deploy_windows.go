@@ -62,7 +62,7 @@ func runAction(o Options, action string) error {
 	case ActionWebView2Install:
 		return webview2Install()
 	case ActionUSBIPInstall:
-		return usbipInstall()
+		return usbipInstall(o)
 	case ActionUSBIPRemove:
 		return usbipRemove()
 	case ActionUpdateApply:

@@ -1,6 +1,7 @@
 package deploy
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -19,7 +20,10 @@ var (
 	usbipSHA256 = "fec0e423f11ad567398aa45da4ded1d7c2e531c569e5db7f8affc2e91d19aaf1"
 )
 
-func usbipInstall() error {
+const usbipExt = ".dmg"
+
+func usbipInstall(o Options) error {
+	defer os.Remove(usbipPackage(o))
 	if vserial.Installed() {
 		return nil
 	}
@@ -27,7 +31,10 @@ func usbipInstall() error {
 	if err != nil {
 		return msg.VirtualInstallFailed().With(err)
 	}
-	return installUSBIP(dir)
+	if err := FetchUSBIP(context.Background(), o, func(int64, int64) {}); err != nil {
+		return err
+	}
+	return installUSBIP(usbipPackage(o), dir)
 }
 
 // appsDir 是安装的位置：当前用户不能写“应用程序”时用自己的那一个，都不需要管理员授权。
@@ -44,8 +51,8 @@ func appsDir() (string, error) {
 	return dir, os.MkdirAll(dir, 0o700)
 }
 
-// installUSBIP 下载、核对，并把 usbip.app 放进 dir。
-func installUSBIP(dir string) (err error) {
+// installUSBIP 核对下载的映像，把里面的 usbip.app 放进 dir。
+func installUSBIP(pkg, dir string) error {
 	tmp, err := os.MkdirTemp("", "rsagent-usbip-") // 只有当前用户能进入，核对之后不会被调换
 	if err != nil {
 		return err
@@ -57,7 +64,7 @@ func installUSBIP(dir string) (err error) {
 		_ = os.Remove(volume)
 		_ = os.Remove(tmp)
 	}()
-	if err := download(usbipURL, image); err != nil {
+	if err := system("/bin/cp", pkg, image); err != nil {
 		return msg.VirtualInstallFailed().With(err)
 	}
 	f, err := os.Open(image)

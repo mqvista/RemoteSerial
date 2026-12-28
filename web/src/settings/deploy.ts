@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 import { api, hasNativeDeploy, nativeDeploy } from '@/api'
 import type { DeployAction, DeployStatus } from '@/api'
 import { connected, status } from '@/stores/status'
-import { confirm, toast } from '@/ui/feedback'
+import { confirm, errorText, toast } from '@/ui/feedback'
 import { m, payloadText } from '@/i18n/msg'
 
 export const deploy = ref<DeployStatus | null>(null)
@@ -42,11 +42,59 @@ watch(
   (now, old) => now && old && now !== old && settled(),
 )
 
-/** 安装虚拟串口的驱动；取消，或失败而没有驱动就不能用时，返回 false。 */
-export async function installDriver(): Promise<boolean> {
-  const optional = !!status.value?.virtualSerial.optional
-  if (!(await confirm(m('virtual.driver'), optional ? m('virtual.installApp') : m('virtual.installText'), m('ui.install'), !optional))) return false
-  return (await runDeploy('usbip-install')) || optional
+// 安装驱动的对话框，见 DriverInstall.vue
+export const driverDialog = ref<{ phase: 'ask' | 'running' | 'failed'; problem: string; finish: (go: boolean) => void } | null>(null)
+
+/** 安装虚拟串口的驱动。返回可不可以接着建立虚拟串口：没有驱动也能用的，失败或改用浏览器下载时也可以。 */
+export function installDriver(): Promise<boolean> {
+  driverDialog.value?.finish(false)
+  return new Promise((resolve) => {
+    // 页面重新载入前发起的还在进行时，直接接着显示
+    const going = !!status.value?.virtualSerial.installing
+    driverDialog.value = {
+      phase: 'ask',
+      problem: '',
+      finish: (go) => {
+        driverDialog.value = null
+        resolve(go)
+      },
+    }
+    if (going) void driverStart()
+  })
+}
+
+const optional = () => !!status.value?.virtualSerial.optional
+
+export async function driverStart() {
+  const d = driverDialog.value
+  if (!d || d.phase === 'running') return
+  Object.assign(d, { phase: 'running', problem: '' })
+  const problem = await deployProblem('usbip-install')
+  if (driverDialog.value !== d) return // 已经取消
+  if (problem === undefined) d.finish(true)
+  else Object.assign(d, { phase: 'failed', problem: problem || m('ui.failed') })
+}
+
+export function driverClose() {
+  const d = driverDialog.value
+  if (!d || status.value?.virtualSerial.installing?.installing) return
+  if (d.phase === 'running') cancelDownload()
+  d.finish(d.phase === 'failed' && optional())
+}
+
+export function driverBrowser() {
+  const d = driverDialog.value
+  const url = status.value?.virtualSerial.url
+  if (!d || !url) return
+  if (window.chrome?.webview) window.chrome.webview.postMessage('download-driver')
+  else window.open(url, '_blank', 'noopener')
+  if (d.phase === 'running') cancelDownload()
+  d.finish(optional())
+}
+
+function cancelDownload() {
+  if (status.value) status.value.virtualSerial.installing = undefined // 不等推送，否则马上再打开时会当成还在下载
+  void api.cancelDriver().catch(toast.fail)
 }
 
 export async function removeDriver() {
@@ -55,6 +103,13 @@ export async function removeDriver() {
 }
 
 export async function runDeploy(action: DeployAction): Promise<boolean> {
+  const problem = await deployProblem(action)
+  if (problem) toast.fail(problem) // 空字符串是换进程时断开的连接，不报
+  return problem === undefined
+}
+
+/** 执行动作，返回失败的原因；换进程时断开连接不算，返回空字符串。 */
+async function deployProblem(action: DeployAction): Promise<string | undefined> {
   running.value = action
   try {
     const st = deploy.value
@@ -62,17 +117,15 @@ export async function runDeploy(action: DeployAction): Promise<boolean> {
     const native = st?.os === 'darwin' && st.mode === 'service' && action.startsWith('service-') && hasNativeDeploy()
     const r = native ? { result: await nativeDeploy(action), status: st } : await api.deployAction(action)
     if (!r.result.ok) {
-      toast.fail(r.result.problem ? payloadText(r.result.problem) : m('ui.failed'))
-      return false
+      return r.result.problem ? payloadText(r.result.problem) : m('ui.failed')
     }
     // 动作的回应里没有运行方式与是否带窗口，沿用原来的
     deploy.value = { ...r.status, mode: st?.mode ?? '', hasShell: st?.hasShell ?? false }
     if (switches.includes(action)) expectRestart(false)
     else void loadDeploy(true)
-    return true
+    return undefined
   } catch (e) {
-    if (!switching.value) toast.fail(e)
-    return false
+    return switching.value ? '' : errorText(e)
   } finally {
     running.value = ''
   }

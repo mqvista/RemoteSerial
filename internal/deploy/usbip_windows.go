@@ -1,6 +1,7 @@
 package deploy
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,6 +19,7 @@ const (
 	usbipURL    = "https://github.com/vadimgrn/usbip-win2/releases/download/v.0.9.8.1/USBip-0.9.8.1-x64.exe"
 	usbipSHA256 = "38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a"
 	usbipKey    = `SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{199505b0-b93d-4521-a8c7-897818e0205a}_is1`
+	usbipExt    = ".exe"
 )
 
 func usbipStatus() USBIPStatus {
@@ -32,20 +34,16 @@ func usbipStatus() USBIPStatus {
 	return st
 }
 
-func usbipInstall() error {
+func usbipInstall(o Options) error {
 	if runtime.GOARCH != "amd64" {
 		return msg.VirtualUnsupported()
 	}
-	dir, err := os.MkdirTemp("", "rsagent-usbip-")
-	if err != nil {
+	if err := FetchUSBIP(context.Background(), o, func(int64, int64) {}); err != nil {
 		return err
 	}
-	defer os.RemoveAll(dir)
-	path := filepath.Join(dir, "USBip-setup.exe")
-	if err := download(usbipURL, path); err != nil {
-		return msg.VirtualInstallFailed().With(err)
-	}
-	// 本进程有管理员权限，而临时目录普通程序也能写：校验后一直占住文件直到安装结束，不给人调换的机会
+	path := usbipPackage(o)
+	defer os.Remove(path)
+	// 本进程有管理员权限，而数据目录普通程序也可能能写：校验后一直占住文件直到安装结束，不给人调换的机会
 	held, err := holdFile(path)
 	if err != nil {
 		return err

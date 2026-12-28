@@ -669,11 +669,13 @@
   "virtual": {
     "attachFailed": "無法建立虛擬序列埠",
     "badInstaller": "下載的驅動程式安裝檔與預期不符",
+    "browserDownload": "使用瀏覽器下載",
     "creating": "正在建立",
     "driver": "虛擬序列埠驅動程式",
     "installApp": "將從 GitHub 下載第三方的 usbip.app，並放入「應用程式」檔案夾。",
     "installFailed": "無法安裝驅動程式",
     "installText": "此電腦上的 USB 3.0 裝置會中斷數秒。",
+    "installing": "正在安裝",
     "noDriver": "未安裝虛擬序列埠驅動程式",
     "noPort": "系統沒有產生序列埠",
     "removeApp": "虛擬序列埠將不再支援 DTR 與 RTS，使用中的程式會中斷連線。",

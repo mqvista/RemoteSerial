@@ -2,6 +2,7 @@
 // 升级时盖住整页：程序随时会重启，这期间的操作会丢。升级由本页、另一台电脑或命令行发起都一样。
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { connected, status } from '@/stores/status'
+import ProgressBar from '@/ui/ProgressBar.vue'
 import { m } from '@/i18n/msg'
 
 const target = ref('') // 正在换成的版本；断线期间保留
@@ -35,9 +36,7 @@ const show = (el: unknown) => el instanceof HTMLDialogElement && !el.open && el.
 <template>
   <dialog v-if="target" :ref="show" aria-labelledby="updating" @cancel.prevent @keydown.esc.prevent>
     <p id="updating">{{ m('update.updating', { version: target }) }}</p>
-    <div class="bar" role="progressbar" aria-labelledby="updating" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="percent" :aria-valuetext="step">
-      <i :class="{ moving: !percent }" :style="percent ? { width: percent + '%' } : undefined" />
-    </div>
+    <ProgressBar class="bar" :percent="percent" :label="m('update.updating', { version: target })" :aria-valuetext="step" />
     <p class="step" role="status">{{ step }}</p>
   </dialog>
 </template>
@@ -56,32 +55,8 @@ dialog {
 dialog::backdrop {
   background: rgb(0 0 0 / 0.35);
 }
-/* 不用 <progress>：改过外观后，浏览器不再播放它没有百分比时的动画，只剩一条灰条 */
 .bar {
-  height: 6px;
   margin: 12px 0 8px;
-  border-radius: 3px;
-  overflow: hidden;
-  background: var(--hover);
-}
-.bar i {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--ok);
-  transition: width 0.2s;
-}
-.bar .moving {
-  width: 35%;
-  animation: updating 1.2s ease-in-out infinite alternate;
-}
-@keyframes updating {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(186%);
-  }
 }
 .step {
   color: var(--dim);

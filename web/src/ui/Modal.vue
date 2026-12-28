@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref, useId } from 'vue'
 
-// 用 v-if 挂载即打开；按 Esc 或提交后发出 close。标题、底部按钮由使用者给。
-defineProps<{ title: string; width?: number }>()
+// 用 v-if 挂载即打开；按 Esc 或提交后发出 close。标题、底部按钮由使用者给。locked 时按 Esc 不关。
+defineProps<{ title: string; width?: number; locked?: boolean }>()
 const emit = defineEmits<{ close: []; submit: [] }>()
 const el = ref<HTMLDialogElement>()
 const id = useId()
@@ -10,7 +10,7 @@ onMounted(() => el.value?.showModal())
 </script>
 
 <template>
-  <dialog ref="el" :aria-labelledby="id" :style="{ '--w': (width ?? 420) + 'px' }" @close="emit('close')">
+  <dialog ref="el" :aria-labelledby="id" :style="{ '--w': (width ?? 420) + 'px' }" @close="emit('close')" @cancel="locked && $event.preventDefault()" @keydown.esc="locked && $event.preventDefault()">
     <form @submit.prevent="emit('submit')">
       <h1 :id="id">{{ title }}</h1>
       <div class="body"><slot /></div>

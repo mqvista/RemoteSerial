@@ -191,7 +191,7 @@ export interface Status {
   update: { available: boolean; latest?: string; downloaded?: string; applying?: string; percent?: number } // applying 为正在换成的版本
   access?: AccessStatus // 不可用时没有
   remotes: RemoteStatus[]
-  virtualSerial: { supported: boolean; installed: boolean; optional: boolean } // optional：没有驱动也能建立，只是没有 DTR、RTS
+  virtualSerial: { supported: boolean; installed: boolean; optional: boolean; url?: string; installing?: { received: number; total: number; installing: boolean } } // optional：没有驱动也能建立，只是没有 DTR、RTS
   firewallBlocks: boolean // 防火墙会拦住已开放的连接
 }
 

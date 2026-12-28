@@ -1,3 +1,3 @@
-- macOS 新增虛擬序列埠：遠端的序列埠會出現在軟體的序列埠清單中，支援 DTR、RTS 與高鮑率；首次使用時確認後自動下載安裝 usbip-macos，未安裝時提供固定路徑，不支援 DTR、RTS
+- 安裝虛擬序列埠驅動程式時顯示下載進度，可以取消或重試，也可以改用瀏覽器下載；設定了更新代理時，下載會經過代理
 
-- Virtual serial ports on macOS: a remote serial port appears in the port lists of other programs and supports DTR, RTS and high baud rates; usbip-macos is downloaded and installed on first use after you confirm, and without it you get a fixed path without DTR and RTS
+- Installing the virtual serial port driver now shows the download progress and can be canceled or retried; you can also download it in your browser; the update proxy is used if one is set
