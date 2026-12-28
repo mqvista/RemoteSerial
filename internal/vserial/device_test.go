@@ -363,3 +363,28 @@ func TestBulkTransfer(t *testing.T) {
 		t.Error("the data changed on the way")
 	}
 }
+
+// 接入前先查询设备清单的使用端（usbip-macos）：答复清单，且不影响之后的接入。
+func TestDeviceList(t *testing.T) {
+	d := newDevice(Options{Serial: "RS1"})
+	a, b := net.Pipe()
+	defer a.Close()
+	done := make(chan error, 1)
+	go func() { done <- d.serve(b) }()
+	_ = a.SetDeadline(time.Now().Add(5 * time.Second))
+	if _, err := a.Write([]byte{1, 0x11, 0x80, 5, 0, 0, 0, 0}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := io.ReadAll(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := append([]byte{1, 0x11, 0, 5, 0, 0, 0, 0, 0, 0, 0, 1}, deviceRecord()...)
+	if !bytes.Equal(got, append(want, 2, 2, 1, 0, 10, 0, 0, 0)) {
+		t.Errorf("device list: %x", got)
+	}
+	if err := <-done; !errors.Is(err, errListed) {
+		t.Error(err)
+	}
+	attachTo(t, d)
+}

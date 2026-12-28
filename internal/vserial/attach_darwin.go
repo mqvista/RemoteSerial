@@ -15,7 +15,7 @@ import (
 	"rsagent/internal/rfc2217"
 )
 
-// macOS 用伪终端代替 USB 设备：程序打开从端，这里在主端收发。系统对伪终端拒绝 DTR、RTS 与 break，
+// 没有 usbip-macos 时，用伪终端代替 USB 设备：程序打开从端，这里在主端收发。系统对伪终端拒绝 DTR、RTS 与 break，
 // 其余与 USB 设备相同，仍由 device 负责连接远端。
 
 const (
@@ -24,12 +24,6 @@ const (
 	cookedLimit = 300 * time.Millisecond // 带回显的模式最多等程序这么久，见 ptyHost.check
 	outLimit    = 64 << 10               // 还没送往远端的数据上限，满了就让程序等
 )
-
-// Installed 报告虚拟串口能不能直接用；伪终端是系统自带的。
-func Installed() bool { return true }
-
-// Supported 报告这个系统能不能提供虚拟串口。
-func Supported() bool { return true }
 
 // linkDir 是放固定路径的目录，见 R-011。
 func linkDir() (string, error) {
@@ -58,16 +52,16 @@ func linkPort(dir, name, target string) (string, error) {
 	return path, os.Symlink(target, path)
 }
 
-// attach 提供一次伪终端，ctx 取消或出错时返回。
-func (d *device) attach(ctx context.Context, report func(string, error)) error {
+// attachPTY 提供一次伪终端，ctx 取消或出错时返回。
+func (d *device) attachPTY(ctx context.Context, report func(string, error)) error {
 	dir, err := linkDir()
 	if err != nil {
 		return msg.VirtualAttachFailed().With(err)
 	}
-	return d.attachPTY(ctx, dir, report)
+	return d.servePTY(ctx, dir, report)
 }
 
-func (d *device) attachPTY(ctx context.Context, dir string, report func(string, error)) error {
+func (d *device) servePTY(ctx context.Context, dir string, report func(string, error)) error {
 	master, slave, err := pty.Open()
 	if err != nil {
 		return msg.VirtualAttachFailed().With(err)

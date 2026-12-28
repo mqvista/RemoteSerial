@@ -15,6 +15,7 @@ import (
 const (
 	usbipVersion = 0x0111
 	opImport     = 0x8003
+	opList       = 0x8005
 	cmdSubmit    = 1
 	cmdUnlink    = 2
 	retSubmit    = 3
@@ -52,12 +53,25 @@ type session struct {
 	lastNote uint32
 }
 
+// errListed 表示这条连接只是来问有哪些设备，usbip-macos 接入前会先问一次。
+var errListed = errors.New("device list requested")
+
 // serve 处理一条连接：只有一个设备，同一时刻只接一次。
 func (d *device) serve(c net.Conn) error {
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(5 * time.Second))
 	head := make([]byte, 8+32)
-	if _, err := io.ReadFull(c, head); err != nil {
+	if _, err := io.ReadFull(c, head[:8]); err != nil {
+		return err
+	}
+	if be.Uint16(head[2:]) == opList {
+		reply := append([]byte{usbipVersion >> 8, usbipVersion & 0xff, 0, 5, 0, 0, 0, 0, 0, 0, 0, 1}, deviceRecord()...)
+		if _, err := c.Write(append(reply, 2, 2, 1, 0, 10, 0, 0, 0)); err != nil { // 两个接口的类别
+			return err
+		}
+		return errListed
+	}
+	if _, err := io.ReadFull(c, head[8:]); err != nil {
 		return err
 	}
 	if be.Uint16(head[2:]) != opImport || string(head[8:8+len(busID)+1]) != busID+"\x00" {

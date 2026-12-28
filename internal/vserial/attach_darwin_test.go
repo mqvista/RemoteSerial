@@ -47,7 +47,7 @@ func newPTY(t *testing.T) *ptyRig {
 	})
 	names := make(chan string, 1)
 	dir := t.TempDir()
-	go func() { r.done <- d.attachPTY(ctx, dir, func(name string, _ error) { names <- name }) }()
+	go func() { r.done <- d.servePTY(ctx, dir, func(name string, _ error) { names <- name }) }()
 	select {
 	case r.path = <-names:
 	case err := <-r.done:
