@@ -24,7 +24,7 @@
   | Tailcat | 没有账号、没有公网地址；能打洞就直连，否则走中继 | rsagent |
   | 直连 | 局域网或已有端口映射，不需要外网 | rsagent |
 
-- **虚拟串口**（Windows）：远端的串口成为本机的 COM 口，可以用 esptool 等工具烧录；打开时才占用远端，离线时 COM 口不消失。
+- **虚拟串口**（Windows、macOS）：远端的串口成为本机的串口，打开时才占用远端，离线时不消失。Windows 上是 COM 口，可以用 esptool 等工具烧录；macOS 上是一个固定的路径，不支持 DTR、RTS。
 - **远程改串口参数**：经 RFC2217 设置波特率、数据格式，控制 DTR/RTS，发送 break；也可以只传原始数据。
 - **在浏览器中收发**：监看两个方向、文字与 HEX、时间戳记、终端机、录制；复制时可不带时间；可以旁观而不影响正在使用的人。
 - **自动发现**：同一 tailnet 中运行着 rsagent 的设备自动列出，一键连接。
@@ -69,7 +69,7 @@ wget -qO- https://raw.githubusercontent.com/mqvista/RemoteSerial/main/deploy/ins
 
 ![远端页：启用远端的串口并得到本机端口](docs/images/remote.png)
 
-只认 COM 口的软件，在 Windows 上打开该设备的“虚拟串口”，系统里会多出一个 COM 口，见[使用说明](docs/使用说明.md)第 13 节。它需要另外安装驱动，不装时其他方式照常可用。硬件流控（RTS/CTS）不支持。
+只认 COM 口的软件，在 Windows 上打开该设备的“虚拟串口”，系统里会多出一个 COM 口，见[使用说明](docs/使用说明.md)第 13 节。它需要另外安装驱动，不装时其他方式照常可用。macOS 上不需要驱动，得到的是一个设备路径。硬件流控（RTS/CTS）不支持。
 
 ## 命令行
 

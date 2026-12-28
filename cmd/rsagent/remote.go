@@ -106,7 +106,7 @@ func (c *cli) remoteCmd() *cobra.Command {
 		return nil
 	})
 	open.Flags().IntVar(&port, "port", 0, "local port; 0 picks a free one")
-	open.Flags().BoolVar(&virtual, "virtual", false, "create a virtual serial port instead of a local port; needs the driver (rsagent deploy usbip-install)")
+	open.Flags().BoolVar(&virtual, "virtual", false, "create a virtual serial port instead of a local port; Windows needs the driver (rsagent deploy usbip-install)")
 	open.Flags().BoolVar(&raw, "raw", false, "plain TCP instead of RFC 2217; the baud rate then stays as set on the remote")
 	open.MarkFlagsMutuallyExclusive("virtual", "port")
 	open.MarkFlagsMutuallyExclusive("virtual", "raw")

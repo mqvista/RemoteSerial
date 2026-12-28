@@ -13,7 +13,7 @@ import type { IconName } from '@/ui/icons'
 import { api } from '@/api'
 import type { BridgeStatus, ForwardStatus } from '@/api'
 import { connected, error, status } from '@/stores/status'
-import { bridgeName, bridgePort, channelLight, channelNames, channelStateText, channelUsers, clientVia, forwardName, forwardText, forwardUsers, pathText, remoteName, serialUse, subnets, subnetSlug, tailscaleLight, tailscaleChannelText, useText } from '@/stores/devices'
+import { bridgeName, bridgePort, channelLight, channelNames, channelStateText, channelUsers, clientVia, forwardName, forwardText, forwardUsers, pathText, remoteName, serialUse, subnets, subnetSlug, tailscaleLight, tailscaleChannelText, useText, virtualName } from '@/stores/devices'
 import { formatRate, sinceText } from '@/utils/format'
 import { m } from '@/i18n/msg'
 
@@ -90,7 +90,7 @@ const remote = computed<Row[]>(() =>
           name: f.name || f.device || '',
           place: remoteName(r),
           params: f.target === 'forward' ? (f.form ?? '').toUpperCase() : (d?.params ?? ''),
-          who: [f.virtual ? f.virtualPort : '', f.enabled ? `127.0.0.1:${f.port}` : ''].filter(Boolean).join(', '),
+          who: [f.virtual ? virtualName(f.virtualPort) : '', f.enabled ? `127.0.0.1:${f.port}` : ''].filter(Boolean).join(', '),
           channel: on ? channelNames[r.channel]() : m('remote.offline'),
           since: f.clients || f.virtualOpen ? m('serial.used') : '',
           rx: '',

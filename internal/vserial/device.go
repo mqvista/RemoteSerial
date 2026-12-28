@@ -1,8 +1,8 @@
-// Package vserial 把远端的串口变成本机的一个 COM 口（R-011）。
+// Package vserial 把远端的串口变成本机的一个串口（R-011）。
 //
 // 它不含驱动：模拟一个标准的 USB 串口设备（CDC-ACM），用 USB/IP 协议交给系统里的 USB/IP 使用端，由系统
 // 自带的串口驱动生成 COM 口。usbip.go 是协议，cdc.go 是设备的描述与控制请求，这里是数据与使用状态，
-// port.go 把设备接到系统上。
+// port.go 与 attach_usbip.go 把设备接到系统上。macOS 没有 USB/IP，改用伪终端，见 attach_darwin.go。
 //
 // 虚拟设备一直接在系统上，远端的串口却只在程序打开 COM 口时才连：一个串口同一时刻只有一个使用者，不能
 // 长期占着。CDC-ACM 没有「打开」这个请求，以驱动有没有在读为准：打开后一直有读取挂着，关闭时全部取消。
@@ -311,7 +311,7 @@ func (d *device) relay(ctx context.Context, r Remote) error {
 		var err error
 		switch {
 		case o.set != nil:
-			if o.set.mode != sent.mode {
+			if o.set.mode != sent.mode && o.set.mode.Baud > 0 {
 				err = r.SetMode(o.set.mode)
 			}
 			if err == nil && (o.set.dtr != sent.dtr || o.set.rts != sent.rts) {

@@ -22,7 +22,7 @@ import RemoteUpdate from '@/remote/RemoteUpdate.vue'
 import { api } from '@/api'
 import type { RemoteForwardConfig, RemoteState } from '@/api'
 import { refresh, status } from '@/stores/status'
-import { channelNames, pathText, portName, remoteName, remoteStateText } from '@/stores/devices'
+import { channelNames, pathText, portName, remoteName, remoteStateText, virtualName } from '@/stores/devices'
 import { sinceText, systemName } from '@/utils/format'
 import { m, payloadText } from '@/i18n/msg'
 
@@ -229,7 +229,8 @@ async function remove() {
               <span v-if="row.forward.target === 'forward'">–</span>
               <span v-else class="set">
                 <SwitchBox :key="undo" :model-value="!!row.forward.virtual" :label="m('virtual.serial') + ' ' + row.name" @update:model-value="setVirtual(row, !!$event)" />
-                <span class="clip">{{ row.com || (row.forward.virtual && !row.bad ? m('virtual.creating') : '') }}</span>
+                <span class="clip">{{ virtualName(row.com) || (row.forward.virtual && !row.bad ? m('virtual.creating') : '') }}</span>
+                <CopyButton :text="row.com" :disabled="!row.com" :why="m('ui.off')" />
               </span>
             </template>
           </DataGrid>

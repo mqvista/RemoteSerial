@@ -465,7 +465,7 @@ type ForwardStatus struct {
 	Clients   int          `json:"clients"`
 	Problem   *msg.Payload `json:"problem,omitempty"`
 
-	VirtualPort    string       `json:"virtualPort,omitempty"` // 系统分配的串口名
+	VirtualPort    string       `json:"virtualPort,omitempty"` // 系统分配的串口名；macOS 上为路径
 	VirtualOpen    bool         `json:"virtualOpen,omitempty"`
 	VirtualProblem *msg.Payload `json:"virtualProblem,omitempty"`
 }

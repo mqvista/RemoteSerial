@@ -7,6 +7,8 @@ import { m } from '@/i18n/msg'
 
 /** 显示用的串口名，去掉 /dev/ 前缀。 */
 export const portName = (port?: string) => (port ?? '').replace(/^\/dev\//, '')
+// 虚拟串口在 macOS 上是完整路径，界面只显示最后一段，全文在悬停提示与复制中
+export const virtualName = (port?: string) => (port ?? '').replace(/^.*\//, '')
 
 export const bridgeName = (b: { name: string; id: string }) => b.name || b.id
 export const bridgePort = (b: BridgeStatus) => portName(b.resolvedPort || b.port)

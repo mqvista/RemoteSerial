@@ -11,7 +11,7 @@ import { menuKey } from '@/ui/menu'
 import { api } from '@/api'
 import { needLogin, sessionInfo } from '@/stores/session'
 import { startStatus, status, stopStatus } from '@/stores/status'
-import { bridgeName, bridgePort, channelLight, forwardName, forwardText, loadSubnets, portName, remoteName, remoteStateText, serialUse, subnets, subnetSlug, tailscaleLight, useText } from '@/stores/devices'
+import { bridgeName, bridgePort, channelLight, forwardName, forwardText, loadSubnets, portName, remoteName, remoteStateText, serialUse, subnets, subnetSlug, tailscaleLight, useText, virtualName } from '@/stores/devices'
 import { m } from '@/i18n/msg'
 
 const route = useRoute()
@@ -126,7 +126,7 @@ provide(menuKey, { narrow, open, show })
             :to="{ name: 'remote', params: { id: r.id } }"
             :icon="f.target === 'forward' ? 'forward' : 'serial'"
             :label="f.name || f.device || ''"
-            :meta="f.virtualPort || (f.enabled ? ':' + f.port : '')"
+            :meta="virtualName(f.virtualPort) || (f.enabled ? ':' + f.port : '')"
             :off="r.state !== 'online'"
           />
         </template>
