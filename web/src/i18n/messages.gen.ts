@@ -609,9 +609,11 @@ export interface MessageParams {
   'virtual.creating': undefined
   'virtual.driver': undefined
   'virtual.installFailed': undefined
+  'virtual.installSite': undefined
   'virtual.installText': undefined
   'virtual.noDriver': undefined
   'virtual.noPort': undefined
+  'virtual.openDownload': undefined
   'virtual.removeText': undefined
   'virtual.removed': undefined
   'virtual.serial': undefined

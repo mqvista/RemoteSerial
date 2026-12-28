@@ -3047,6 +3047,11 @@ func VirtualInstallFailed() Msg {
 	return Msg{Code: "virtual.installFailed"}
 }
 
+// VirtualInstallSite: usbip.app is made by a third party; put it in the Applications folder.
+func VirtualInstallSite() Msg {
+	return Msg{Code: "virtual.installSite"}
+}
+
 // VirtualInstallText: USB 3.0 devices on this computer disconnect for a few seconds.
 func VirtualInstallText() Msg {
 	return Msg{Code: "virtual.installText"}
@@ -3060,6 +3065,11 @@ func VirtualNoDriver() Msg {
 // VirtualNoPort: The system did not create a serial port
 func VirtualNoPort() Msg {
 	return Msg{Code: "virtual.noPort"}
+}
+
+// VirtualOpenDownload: Open download page
+func VirtualOpenDownload() Msg {
+	return Msg{Code: "virtual.openDownload"}
 }
 
 // VirtualRemoveText: Virtual serial ports disappear, and USB 3.0 devices disconnect for a few seconds.

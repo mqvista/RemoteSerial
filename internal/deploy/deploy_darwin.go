@@ -16,6 +16,7 @@ import (
 
 	"rsagent/internal/i18n"
 	"rsagent/internal/msg"
+	"rsagent/internal/vserial"
 )
 
 // launchd 系统守护进程的 plist。安装与启停需要 root，查询状态不需要。
@@ -29,6 +30,7 @@ func fillStatus(st *Status, o Options) {
 	st.Service = serviceStatus(o)
 	st.Firewall = FirewallStatus{Supported: false, UDPPort: o.UDPPort}
 	st.WebView2 = WebView2Status{Supported: false}
+	st.USBIP = USBIPStatus{Supported: true, Installed: vserial.Installed(), Version: vserial.ToolVersion()}
 	st.AutoLogo = AutoLogon{Supported: false}
 	st.Login = loginStatus(o)
 }

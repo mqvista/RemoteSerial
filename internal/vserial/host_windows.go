@@ -25,6 +25,9 @@ func tool() string {
 	return filepath.Join(dir, "USBip", "usbip.exe")
 }
 
+// DownloadURL 只在要由使用者自行安装的系统上才有。
+const DownloadURL = ""
+
 // Installed 报告系统里有没有 USB/IP 使用端。
 func Installed() bool {
 	_, err := os.Stat(tool())

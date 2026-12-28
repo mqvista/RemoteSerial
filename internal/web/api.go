@@ -124,8 +124,9 @@ type StatusResponse struct {
 
 // VirtualSerial 是本机能不能提供虚拟串口。
 type VirtualSerial struct {
-	Supported bool `json:"supported"`
-	Installed bool `json:"installed"` // 驱动已安装
+	Supported bool   `json:"supported"`
+	Installed bool   `json:"installed"`     // 驱动已安装
+	URL       string `json:"url,omitempty"` // 要使用者自行安装时的下载页
 }
 
 // UpdateSummary 是总览里的更新提示。
@@ -158,7 +159,7 @@ func (s *Server) buildStatus(r *http.Request) StatusResponse {
 		Forwards:      s.forwardList(),
 		Access:        s.accessView(),
 		Remotes:       s.remoteList(),
-		VirtualSerial: VirtualSerial{Supported: vserial.Supported(), Installed: vserial.Installed()},
+		VirtualSerial: VirtualSerial{Supported: vserial.Supported(), Installed: vserial.Installed(), URL: vserial.DownloadURL},
 	}
 	if r != nil {
 		resp.Source = SourceOf(r)

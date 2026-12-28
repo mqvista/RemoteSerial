@@ -25,6 +25,7 @@ type ptyRig struct {
 	remotes chan *fakeRemote
 	open    atomic.Bool
 	fail    atomic.Bool
+	leave   atomic.Bool
 	cancel  context.CancelFunc
 	done    chan error
 }
@@ -47,7 +48,7 @@ func newPTY(t *testing.T) *ptyRig {
 	})
 	names := make(chan string, 1)
 	dir := t.TempDir()
-	go func() { r.done <- d.servePTY(ctx, dir, func(name string, _ error) { names <- name }) }()
+	go func() { r.done <- d.servePTY(ctx, dir, r.leave.Load, func(name string, _ error) { names <- name }) }()
 	select {
 	case r.path = <-names:
 	case err := <-r.done:
@@ -238,5 +239,28 @@ func TestPTYLink(t *testing.T) {
 	}
 	if _, err := linkPort(dir, "b", "/dev/zero"); err == nil {
 		t.Error("replaced a file that is not a link")
+	}
+}
+
+// 装上 usbip-macos 后换过去，但不打断正在使用的程序。
+func TestPTYLeave(t *testing.T) {
+	r := newPTY(t)
+	p := r.serial(&serial.Mode{BaudRate: 9600})
+	r.remote()
+	r.leave.Store(true)
+	select {
+	case err := <-r.done:
+		t.Fatalf("left while the port was in use: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	p.Close()
+	select {
+	case err := <-r.done:
+		r.done <- err
+		if !errors.Is(err, errLeave) {
+			t.Error(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("still using the pseudo-terminal")
 	}
 }

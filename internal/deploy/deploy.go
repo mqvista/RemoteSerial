@@ -91,7 +91,7 @@ type WebView2Status struct {
 	Version   string `json:"version,omitempty"`
 }
 
-// USBIPStatus 是虚拟串口驱动（usbip-win2，R-011）的状态。
+// USBIPStatus 是虚拟串口驱动（Windows 为 usbip-win2，macOS 为使用者自行安装的 usbip-macos，R-011）的状态。
 type USBIPStatus struct {
 	Supported bool   `json:"supported"`
 	Installed bool   `json:"installed"`

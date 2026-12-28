@@ -52,16 +52,19 @@ func linkPort(dir, name, target string) (string, error) {
 	return path, os.Symlink(target, path)
 }
 
-// attachPTY 提供一次伪终端，ctx 取消或出错时返回。
-func (d *device) attachPTY(ctx context.Context, report func(string, error)) error {
+// errLeave 表示不必再用伪终端。
+var errLeave = errors.New("the pseudo-terminal is no longer needed")
+
+// attachPTY 提供一次伪终端，ctx 取消或出错时返回；没有程序打开着而 leave 为真时返回 errLeave。
+func (d *device) attachPTY(ctx context.Context, leave func() bool, report func(string, error)) error {
 	dir, err := linkDir()
 	if err != nil {
 		return msg.VirtualAttachFailed().With(err)
 	}
-	return d.servePTY(ctx, dir, report)
+	return d.servePTY(ctx, dir, leave, report)
 }
 
-func (d *device) servePTY(ctx context.Context, dir string, report func(string, error)) error {
+func (d *device) servePTY(ctx context.Context, dir string, leave func() bool, report func(string, error)) error {
 	master, slave, err := pty.Open()
 	if err != nil {
 		return msg.VirtualAttachFailed().With(err)
@@ -74,7 +77,7 @@ func (d *device) servePTY(ctx context.Context, dir string, report func(string, e
 			return msg.VirtualAttachFailed().With(err)
 		}
 	}
-	h := &ptyHost{d: d, fd: int(master.Fd())}
+	h := &ptyHost{d: d, fd: int(master.Fd()), leave: leave}
 	if err := unix.SetNonblock(h.fd, true); err != nil {
 		return msg.VirtualAttachFailed().With(err)
 	}
@@ -97,6 +100,9 @@ func (d *device) servePTY(ctx context.Context, dir string, report func(string, e
 	h.stop()
 	writer.Wait() // 两边都停下才能关主端，否则描述符可能已经换了主人
 	h.setOpen(false)
+	if errors.Is(err, errLeave) {
+		return err
+	}
 	if err != nil {
 		return msg.VirtualRemoved().With(err)
 	}
@@ -105,8 +111,9 @@ func (d *device) servePTY(ctx context.Context, dir string, report func(string, e
 
 // ptyHost 是伪终端的主端。除 fd 外的字段由 device.mu 保护，只由 collect 使用的除外。
 type ptyHost struct {
-	d  *device
-	fd int
+	d     *device
+	fd    int
+	leave func() bool
 
 	stopped bool
 	open    bool
@@ -197,6 +204,9 @@ func (h *ptyHost) collect() error {
 				}
 				continue
 			}
+		}
+		if !open && h.leave() {
+			return errLeave
 		}
 		wait := idlePoll
 		if open {

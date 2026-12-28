@@ -28,7 +28,7 @@ async function removeDriver() {
     <Field v-if="deploy.usbip.supported || deploy.usbip.installed" :label="m('virtual.driver')">
       <span class="hold" :data-alt="m('ui.notInstalled')">{{ deploy.usbip.installed ? deploy.usbip.version || m('ui.installed') : m('ui.notInstalled') }}</span>
       <Btn v-if="!deploy.usbip.installed" :alt="m('ui.uninstall')" :busy="running === 'usbip-install'" @click="installDriver">{{ m('ui.install') }}</Btn>
-      <Btn v-else :alt="m('ui.install')" :busy="running === 'usbip-remove'" @click="removeDriver">{{ m('ui.uninstall') }}</Btn>
+      <Btn v-else-if="!status?.virtualSerial.url" :alt="m('ui.install')" :busy="running === 'usbip-remove'" @click="removeDriver">{{ m('ui.uninstall') }}</Btn>
     </Field>
     <Field v-if="deploy.autoLogon.supported" :label="m('deploy.autoLogon')">{{ deploy.autoLogon.enabled ? deploy.autoLogon.user || m('ui.enabled') : m('ui.notEnabled') }}</Field>
   </Group>

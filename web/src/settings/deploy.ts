@@ -42,8 +42,14 @@ watch(
   (now, old) => now && old && now !== old && settled(),
 )
 
-/** 安装虚拟串口的驱动；取消或失败时返回 false。 */
+/** 安装虚拟串口的驱动；取消或失败时返回 false。要使用者自行安装时打开下载页，装好后程序自动换过去。 */
 export async function installDriver(): Promise<boolean> {
+  const url = status.value?.virtualSerial.url
+  if (url) {
+    const yes = await confirm(m('virtual.driver'), m('virtual.installSite'), m('virtual.openDownload'), false)
+    if (yes) window.open(url, '_blank', 'noopener')
+    return yes
+  }
   return (await confirm(m('virtual.driver'), m('virtual.installText'), m('ui.install'))) && (await runDeploy('usbip-install'))
 }
 
