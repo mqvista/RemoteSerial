@@ -89,10 +89,12 @@ function inspect(groups) {
       for (const cell of row.cells) {
         const s = getComputedStyle(cell)
         const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT, (n) => (n.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP)).nextNode()
-        if (!text || s.display !== 'table-cell' || /right|end|center/.test(s.textAlign) || cell.querySelector('svg,i,button:not(.more),input,select')) continue
+        if (!text || s.display !== 'table-cell' || /right|end|center/.test(s.textAlign) || cell.querySelector('svg,i,button:not(.more),input')) continue
         const range = document.createRange()
         range.selectNodeContents(text)
-        const x = range.getBoundingClientRect().left
+        // 下拉框里的文字量不到位置，由边框与内边距算出
+        const sel = cell.querySelector('select')
+        const x = sel ? sel.getBoundingClientRect().left + parseFloat(getComputedStyle(sel).borderLeftWidth) + parseFloat(getComputedStyle(sel).paddingLeft) : range.getBoundingClientRect().left
         const first = (cols[cell.cellIndex] ??= { x, cell })
         if (Math.abs(first.x - x) > 1) out.push('not aligned with its column: ' + name(cell) + ' is off by ' + Math.round(x - first.x) + 'px')
       }

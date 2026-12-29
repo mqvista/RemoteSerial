@@ -121,6 +121,11 @@ td.act :deep(.set) {
   justify-content: flex-end;
   gap: 4px;
 }
+/* 下拉框的文字与同列的文字左对齐，边框伸进单元格的内边距 */
+td :deep(.sel) {
+  margin-left: -8px;
+  padding-left: 7px;
+}
 .nm {
   display: flex;
   align-items: center;
@@ -204,6 +209,9 @@ tbody tr:hover td {
   }
   td:empty {
     display: none;
+  }
+  td :deep(.sel) {
+    margin-left: 0;
   }
   td.act {
     flex: 0 0 100%;
