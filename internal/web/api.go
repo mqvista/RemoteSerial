@@ -61,6 +61,7 @@ func (s *Server) routes() {
 	api.HandleFunc("GET /api/serial/ports", s.handleSerialPorts)
 	api.HandleFunc("GET /api/bridges", s.handleBridgesGet)
 	api.HandleFunc("PUT /api/bridges", s.handleBridgesPut)
+	api.HandleFunc("PATCH /api/bridges/{id}", s.handleBridgePatch)
 	api.HandleFunc("POST /api/bridges/{id}/{action}", s.handleBridgeAction)
 
 	api.HandleFunc("POST /api/ui/show", s.handleUIShow)

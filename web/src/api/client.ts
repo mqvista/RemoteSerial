@@ -7,6 +7,7 @@ import type {
   SystemAction,
   SystemJob,
   Peer,
+  BridgeChange,
   BridgeConfig,
   BridgeView,
   SerialPort,
@@ -141,8 +142,10 @@ export const api = {
 
   // remote 为远端的编号，不给时是本机
   serialPorts: (remote?: string) => request<{ ports: SerialPort[] }>(at(remote) + '/serial/ports'),
-  bridges: (remote?: string) => request<{ bridges: BridgeView[] }>(at(remote) + '/bridges'),
+  /** patch：可以逐个修改；旧版本的远端没有。 */
+  bridges: (remote?: string) => request<{ bridges: BridgeView[]; patch?: boolean }>(at(remote) + '/bridges'),
+  updateBridge: (id: string, change: BridgeChange, remote?: string) => request<{ bridges: BridgeView[]; patch?: boolean }>(`${at(remote)}/bridges/${encodeURIComponent(id)}`, json('PATCH', change)),
   saveBridges: (bridges: BridgeConfig[]) => request<{ bridges: BridgeView[] }>('/api/bridges', json('PUT', { bridges })),
-  bridgeAction: (id: string, action: 'start' | 'stop' | 'kick') =>
-    request<{ bridges: BridgeView[]; problem?: MsgPayload }>(`/api/bridges/${encodeURIComponent(id)}/${action}`, { method: 'POST' }),
+  bridgeAction: (id: string, action: 'start' | 'stop' | 'kick', remote?: string) =>
+    request<{ bridges: BridgeView[]; problem?: MsgPayload }>(`${at(remote)}/bridges/${encodeURIComponent(id)}/${action}`, { method: 'POST' }),
 }

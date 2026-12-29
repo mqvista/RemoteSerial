@@ -58,9 +58,13 @@ func (s *Server) viaRemote(path ...string) http.HandlerFunc {
 }
 
 func (s *Server) remoteRoutes(api *http.ServeMux) {
-	// 远端串口的监看与状态（R-016），内容与本机的同名接口相同
+	// 远端串口的监看、状态与常用设置（R-016），内容与本机的同名接口相同
 	api.HandleFunc("GET /ws/remotes/{id}/term/{bridge}", s.viaRemote("ws", "term", ":bridge"))
 	api.HandleFunc("GET /api/remotes/{id}/bridges", s.viaRemote("api", "bridges"))
+	api.HandleFunc("PATCH /api/remotes/{id}/bridges/{bridge}", s.viaRemote("api", "bridges", ":bridge"))
+	for _, action := range []string{"start", "stop", "kick"} {
+		api.HandleFunc("POST /api/remotes/{id}/bridges/{bridge}/"+action, s.viaRemote("api", "bridges", ":bridge", action))
+	}
 	api.HandleFunc("GET /api/remotes/{id}/serial/ports", s.viaRemote("api", "serial", "ports"))
 	api.HandleFunc("GET /api/remotes", s.withRemotes(func(http.ResponseWriter, *http.Request) (any, error) { return nil, nil }))
 	api.HandleFunc("POST /api/remotes", s.withRemotes(func(w http.ResponseWriter, r *http.Request) (any, error) {

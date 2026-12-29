@@ -3,7 +3,7 @@
 import { NConfigProvider, NSelect, type SelectOption } from 'naive-ui'
 import { m } from '@/i18n/msg'
 
-defineProps<{ options: { value: T; label: string }[]; label: string; width?: number; loading?: boolean; placeholder?: string }>()
+defineProps<{ options: { value: T; label: string }[]; label: string; width?: number; loading?: boolean; placeholder?: string; disabled?: boolean }>()
 const emit = defineEmits<{ open: [] }>()
 const value = defineModel<T | null>()
 const theme = {
@@ -20,6 +20,7 @@ const theme = {
       filterable
       tag
       :loading="loading"
+      :disabled="disabled"
       :placeholder="placeholder ?? ''"
       :input-props="{ 'aria-label': label }"
       :consistent-menu-width="false"

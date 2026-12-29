@@ -15,7 +15,7 @@ const shots = readme ? fileURLToPath(new URL('../../docs/images', import.meta.ur
 const only = arg('--only')
 const scale = readme ? 2 : Number(arg('--scale') || 1)
 
-const pages = ['/', '/serial/b1', '/serial/b3', '/serial/b4', '/serial/b1/recordings', '/serial/b1/settings', '/serial/new', '/forwards/f1a2', '/forwards/f3b4', '/forwards/new', '/usb/u1', '/usb/u2', '/usb/new', '/subnets/192.0.2.0_24', '/subnets/new', '/remotes/r1', '/remotes/r1/serial/b1', '/remotes/r2/serial/b1', '/remotes/r2', '/remotes/r1/settings', '/remotes/r2/settings', '/remotes/new', '/tailscale', '/tailscale/peers', '/tailscale/settings', '/tailcat', '/direct', '/access', '/settings', '/logs', '/about']
+const pages = ['/', '/serial/b1', '/serial/b3', '/serial/b4', '/serial/b1/recordings', '/serial/b1/settings', '/serial/new', '/forwards/f1a2', '/forwards/f3b4', '/forwards/new', '/usb/u1', '/usb/u2', '/usb/new', '/subnets/192.0.2.0_24', '/subnets/new', '/remotes/r1', '/remotes/r1/serial/b1', '/remotes/r1/serial/b1/settings', '/remotes/r2/serial/b1', '/remotes/r2', '/remotes/r1/settings', '/remotes/r2/settings', '/remotes/new', '/tailscale', '/tailscale/peers', '/tailscale/settings', '/tailcat', '/direct', '/access', '/settings', '/logs', '/about']
 const freshPages = ['/', '/tailscale', '/tailcat', '/direct', '/access', '/logs']
 const readmeShots = { '/': 'overview', '/serial/b1': 'serial', '/remotes/r1': 'remote' }
 const scenes = readme ? [['demo', Object.keys(readmeShots)]] : [['full', pages], ['fresh', freshPages]]
@@ -230,6 +230,38 @@ if (!readme && !only) {
       bad++
       console.log(what + '\n  the buttons change their look ' + (looks - 1) + ' times')
     }
+  }
+}
+// 改远端串口的设置：有人在用时先问，同意后只提交改过的一项；远端版本旧时不能改
+if (!readme && !only) {
+  mock.setScene('full')
+  await page('Page.navigate', { url: mock.url + '/remotes/r1/serial/b1/settings' })
+  await run("new Promise((ok) => setTimeout(ok, 800))")
+  const found = []
+  const click = (scope, text) => run(`[...document.querySelectorAll('${scope} button')].find((b) => b.textContent.trim() === '${text}').click(); new Promise((ok) => setTimeout(ok, 400))`)
+  mock.writes.length = 0
+  await click('main', '拒絕')
+  await click('main .save', '儲存')
+  const asked = await run("document.querySelector('dialog')?.textContent ?? ''")
+  if (!asked.includes('laptop')) found.push('did not say who is interrupted: ' + asked)
+  if (mock.writes.length) found.push('saved before the answer')
+  await click('dialog', '取消')
+  if (mock.writes.length) found.push('saved after cancelling')
+  await click('main .save', '儲存')
+  await click('dialog', '儲存')
+  const got = JSON.stringify(mock.writes)
+  if (got !== JSON.stringify([['PATCH', '/api/remotes/r1/bridges/b1', '{"clientPolicy":"reject"}']])) found.push('sent ' + got)
+  mock.setScene('old')
+  await page('Page.navigate', { url: mock.url + '/remotes/r1/serial/b1/settings' })
+  await run("new Promise((ok) => setTimeout(ok, 800))")
+  const free = await run("[...document.querySelectorAll('main .view :is(input,select,button)')].filter((e) => !e.matches(':disabled')).length")
+  if (free) found.push(free + ' settings of an old version can be changed')
+  if (shots) await writeFile(join(shots, 'old-version.png'), Buffer.from((await page('Page.captureScreenshot', { format: 'png' })).data, 'base64'))
+  mock.setScene('full')
+  count++
+  if (found.length) {
+    bad++
+    console.log('changing a remote serial port\n  ' + found.join('\n  '))
   }
 }
 // 数据不停地来的时候，监看的滑块也要跟着鼠标走；速率变化时后面的内容不能移动

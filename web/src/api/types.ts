@@ -138,6 +138,9 @@ export interface BridgeConfig {
   enabled: boolean
 }
 
+/** 可以逐个修改的几项（R-016）。 */
+export type BridgeChange = Partial<Pick<BridgeConfig, 'name' | 'baud' | 'dataBits' | 'parity' | 'stopBits' | 'clientPolicy'>>
+
 export interface BridgeView {
   config: BridgeConfig
   status?: BridgeStatus

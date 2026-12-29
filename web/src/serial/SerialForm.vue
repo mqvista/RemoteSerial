@@ -11,7 +11,8 @@ import { portName } from '@/stores/devices'
 import { BAUD_RATES } from './draft'
 import { m } from '@/i18n/msg'
 
-const props = defineProps<{ ports: SerialPort[]; loading: boolean }>()
+// common：远端的串口，只有与使用直接有关的几项（R-016）
+const props = withDefaults(defineProps<{ ports?: SerialPort[]; loading?: boolean; common?: boolean; disabled?: boolean }>(), { ports: () => [] })
 const emit = defineEmits<{ port: [name: string]; byUsb: [on: boolean]; rescan: [] }>()
 const c = defineModel<BridgeConfig>({ required: true })
 
@@ -35,50 +36,59 @@ const byUSB = computed({ get: () => !!c.value.match, set: (v) => emit('byUsb', v
 </script>
 
 <template>
-  <Group :title="m('serial.device')">
-    <Field :label="m('ui.name')"><TextBox v-model="c.name" :placeholder="portName(c.port)" /></Field>
-    <Field :label="m('serial.serialPort')">
-      <Combo :model-value="c.port || null" :options="portOptions" :label="m('serial.serialPort')" :loading="loading" @update:model-value="emit('port', String($event))" @open="emit('rescan')" />
-    </Field>
-    <Field :label="m('serial.identifyBy')">
-      <Seg v-model="byUSB" :options="[{ value: false, label: m('serial.byPort') }, { value: true, label: m('serial.byUsb') }]" />
-    </Field>
-    <Field v-if="c.match" :label="m('serial.usbId')">
-      <TextBox v-model="c.match.vid" label="VID" placeholder="VID" :width="72" mono />
-      <TextBox v-model="c.match.pid" label="PID" placeholder="PID" :width="72" mono />
-      <TextBox v-model="c.match.serial" :label="m('serial.serialNumber')" :placeholder="m('serial.serialNumber')" :width="200" mono />
-    </Field>
-  </Group>
-  <Group :title="m('serial.params')">
-    <Field :label="m('serial.baud')"><Combo v-model="c.baud" :options="bauds" :label="m('serial.baud')" :width="120" /></Field>
-    <Field :label="m('serial.frame')">
-      <SelectBox v-model="c.dataBits" :label="m('serial.frame')" :options="dataBits" :width="100" />
-      <SelectBox v-model="c.parity" :label="m('serial.parity')" :options="parities" :width="112" />
-      <SelectBox v-model="c.stopBits" :label="m('serial.stopBitsLabel')" :options="stopBits" :width="120" />
-    </Field>
-    <Field :label="m('serial.openWhen')">
-      <Seg v-model="c.openOnConnect" :options="[{ value: false, label: m('serial.openAlways') }, { value: true, label: m('serial.openOnUse') }]" />
-    </Field>
-  </Group>
-  <Group :title="m('serial.access')">
-    <Field :label="m('serial.protocol')">
-      <Seg v-model="c.mode" :options="[{ value: 'rfc2217', label: 'RFC2217' }, { value: 'raw', label: m('serial.rawTcp') }]" />
-    </Field>
-    <Field :label="m('serial.networkPort')"><TextBox v-model.number="c.tcpPort" type="number" :width="96" /></Field>
-    <Field :label="m('serial.localPort')">
-      <TextBox :model-value="c.localPort || ''" type="number" :width="96" :placeholder="m('ui.off')" @update:model-value="c.localPort = Number($event) || 0" />
-    </Field>
-  </Group>
-  <Group :title="m('serial.rules')">
-    <Field :label="m('serial.whenInUse')">
-      <Seg v-model="c.clientPolicy" :options="[{ value: 'replace', label: m('serial.replace') }, { value: 'reject', label: m('serial.reject') }]" />
-    </Field>
-    <Field :label="m('serial.whenUnplugged')">
-      <Seg v-model="c.disconnectOnUnplug" :options="[{ value: false, label: m('serial.keepUser') }, { value: true, label: m('serial.dropUser') }]" />
-    </Field>
-    <Field :label="m('serial.idleTimeout')">
-      <TextBox :model-value="c.idleTimeoutSec || ''" type="number" :width="96" :placeholder="m('ui.off')" @update:model-value="c.idleTimeoutSec = Number($event) || 0" />
-      {{ m('serial.secondsUnit') }}
-    </Field>
-  </Group>
+  <fieldset :disabled="disabled">
+    <Group :title="m('serial.device')">
+      <Field :label="m('ui.name')"><TextBox v-model="c.name" :placeholder="portName(c.port)" /></Field>
+      <Field v-if="!common" :label="m('serial.serialPort')">
+        <Combo :model-value="c.port || null" :options="portOptions" :label="m('serial.serialPort')" :loading="loading" @update:model-value="emit('port', String($event))" @open="emit('rescan')" />
+      </Field>
+      <Field v-if="!common" :label="m('serial.identifyBy')">
+        <Seg v-model="byUSB" :options="[{ value: false, label: m('serial.byPort') }, { value: true, label: m('serial.byUsb') }]" />
+      </Field>
+      <Field v-if="!common && c.match" :label="m('serial.usbId')">
+        <TextBox v-model="c.match.vid" label="VID" placeholder="VID" :width="72" mono />
+        <TextBox v-model="c.match.pid" label="PID" placeholder="PID" :width="72" mono />
+        <TextBox v-model="c.match.serial" :label="m('serial.serialNumber')" :placeholder="m('serial.serialNumber')" :width="200" mono />
+      </Field>
+    </Group>
+    <Group :title="m('serial.params')">
+      <Field :label="m('serial.baud')"><Combo v-model="c.baud" :options="bauds" :label="m('serial.baud')" :width="120" :disabled="disabled" /></Field>
+      <Field :label="m('serial.frame')">
+        <SelectBox v-model="c.dataBits" :label="m('serial.frame')" :options="dataBits" :width="100" />
+        <SelectBox v-model="c.parity" :label="m('serial.parity')" :options="parities" :width="112" />
+        <SelectBox v-model="c.stopBits" :label="m('serial.stopBitsLabel')" :options="stopBits" :width="120" />
+      </Field>
+      <Field v-if="!common" :label="m('serial.openWhen')">
+        <Seg v-model="c.openOnConnect" :options="[{ value: false, label: m('serial.openAlways') }, { value: true, label: m('serial.openOnUse') }]" />
+      </Field>
+    </Group>
+    <Group v-if="!common" :title="m('serial.access')">
+      <Field :label="m('serial.protocol')">
+        <Seg v-model="c.mode" :options="[{ value: 'rfc2217', label: 'RFC2217' }, { value: 'raw', label: m('serial.rawTcp') }]" />
+      </Field>
+      <Field :label="m('serial.networkPort')"><TextBox v-model.number="c.tcpPort" type="number" :width="96" /></Field>
+      <Field :label="m('serial.localPort')">
+        <TextBox :model-value="c.localPort || ''" type="number" :width="96" :placeholder="m('ui.off')" @update:model-value="c.localPort = Number($event) || 0" />
+      </Field>
+    </Group>
+    <Group :title="m('serial.rules')">
+      <Field :label="m('serial.whenInUse')">
+        <Seg v-model="c.clientPolicy" :options="[{ value: 'replace', label: m('serial.replace') }, { value: 'reject', label: m('serial.reject') }]" />
+      </Field>
+      <Field v-if="!common" :label="m('serial.whenUnplugged')">
+        <Seg v-model="c.disconnectOnUnplug" :options="[{ value: false, label: m('serial.keepUser') }, { value: true, label: m('serial.dropUser') }]" />
+      </Field>
+      <Field v-if="!common" :label="m('serial.idleTimeout')">
+        <TextBox :model-value="c.idleTimeoutSec || ''" type="number" :width="96" :placeholder="m('ui.off')" @update:model-value="c.idleTimeoutSec = Number($event) || 0" />
+        {{ m('serial.secondsUnit') }}
+      </Field>
+    </Group>
+  </fieldset>
 </template>
+
+<style scoped>
+/* 只用来一起停用，不占版面 */
+fieldset {
+  display: contents;
+}
+</style>

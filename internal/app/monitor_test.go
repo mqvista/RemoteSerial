@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -165,5 +166,67 @@ func TestRemoteAPILimits(t *testing.T) {
 	}
 	if code, _ := do("GET", "/api/remotes/nope/bridges"); code == http.StatusOK {
 		t.Error("an unknown remote was accepted")
+	}
+}
+
+// 在控制端改远端串口的设置：只改提供的字段，别的串口照常使用。
+func TestChangeRemoteSerial(t *testing.T) {
+	other := config.Bridge{ID: "b2", Name: "meter", Port: "COM8", Mode: "rfc2217", Baud: 19200, DataBits: 7, Parity: "E", StopBits: 1, ClientPolicy: "reject", IdleTimeoutSec: 60, TCPPort: 2218}
+	p := newPair(t, other)
+	console := newConsole(t, p)
+	send := func(method, path, body string) (int, string) {
+		t.Helper()
+		req, _ := http.NewRequest(method, console.URL+"/api/remotes/"+p.id+"/bridges"+path, strings.NewReader(body))
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		out, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(out)
+	}
+	before := p.config.Snapshot().Bridges
+	b2, _ := p.bridges.Get("b2")
+	if code, body := send("PATCH", "/b1", `{"baud":115200,"clientPolicy":"reject"}`); code != http.StatusOK {
+		t.Fatalf("%d %s", code, body)
+	}
+	want := before[0]
+	want.Baud, want.ClientPolicy = 115200, "reject"
+	after := p.config.Snapshot().Bridges
+	if !reflect.DeepEqual(after, []config.Bridge{want, before[1]}) {
+		t.Fatalf("saved %+v", after)
+	}
+	if b, _ := p.bridges.Get("b2"); b != b2 {
+		t.Error("another serial port was restarted")
+	}
+	until(t, "the new baud rate on the control side", func() bool { return strings.HasPrefix(p.status().Info.Devices[0].Params, "115200") })
+
+	for body, why := range map[string]string{
+		`{"baud":-1}`:                 "an invalid baud rate",
+		`{"clientPolicy":"whatever"}`: "an unknown rule",
+		`{"port":"COM1"}`:             "a field that cannot be changed here",
+		`{"tcpPort":80,"baud":9600}`:  "a field that cannot be changed here",
+	} {
+		if code, _ := send("PATCH", "/b1", body); code != http.StatusBadRequest {
+			t.Errorf("%s: %d", why, code)
+		}
+	}
+	if code, _ := send("PATCH", "/nope", `{"baud":9600}`); code != http.StatusNotFound {
+		t.Errorf("unknown serial port: %d", code)
+	}
+	if got := p.config.Snapshot().Bridges; !reflect.DeepEqual(got, after) {
+		t.Fatalf("a refused change was saved: %+v", got)
+	}
+
+	if code, body := send("POST", "/b1/stop", ""); code != http.StatusOK {
+		t.Fatalf("%d %s", code, body)
+	}
+	until(t, "the port to stop", func() bool { return p.status().Info.Devices[0].Code == "DEVICE_STOPPED" })
+	if code, body := send("POST", "/b1/start", ""); code != http.StatusOK {
+		t.Fatalf("%d %s", code, body)
+	}
+	until(t, "the port to start", func() bool { return p.status().Info.Devices[0].Code == "" })
+	if code, _ := send("PUT", "", `{"bridges":[]}`); code == http.StatusOK || len(p.config.Snapshot().Bridges) != 2 {
+		t.Errorf("replacing every serial port got through: %d", code)
 	}
 }

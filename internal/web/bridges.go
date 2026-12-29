@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 
 	"rsagent/internal/bridge"
@@ -34,7 +35,8 @@ type bridgeView struct {
 
 // GET /api/bridges
 func (s *Server) handleBridgesGet(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"bridges": s.bridgeViews()})
+	// patch 说明可以逐个修改；控制端据此判断远端的版本够不够新
+	writeJSON(w, http.StatusOK, map[string]any{"bridges": s.bridgeViews(), "patch": true})
 }
 
 func (s *Server) bridgeViews() []bridgeView {
@@ -89,6 +91,56 @@ func (s *Server) handleBridgesPut(w http.ResponseWriter, r *http.Request) {
 	}
 	s.deps.Log.Info("bridge config updated", "count", len(saved.Bridges), "by", requesterLabel(r))
 	writeJSON(w, http.StatusOK, map[string]any{"bridges": s.bridgeViews()})
+}
+
+// PATCH /api/bridges/{id}：只改提供的字段，其他串口与没有提供的字段不动，供控制端使用（R-016）。
+func (s *Server) handleBridgePatch(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name         *string  `json:"name"`
+		Baud         *int     `json:"baud"`
+		DataBits     *int     `json:"dataBits"`
+		Parity       *string  `json:"parity"`
+		StopBits     *float64 `json:"stopBits"`
+		ClientPolicy *string  `json:"clientPolicy"`
+	}
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
+	d.DisallowUnknownFields() // 不认识的字段悄悄略过，会让人以为已经改了
+	if err := d.Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, msg.RequestInvalid().With(err))
+		return
+	}
+	id := r.PathValue("id")
+	saved, err := s.deps.Config.Modify(s.deps.Paths.ConfigFile, func(cfg *config.Config) error {
+		i := slices.IndexFunc(cfg.Bridges, func(b config.Bridge) bool { return b.ID == id })
+		if i < 0 {
+			return httpError{http.StatusNotFound, msg.SerialNotFound()}
+		}
+		b := &cfg.Bridges[i]
+		set(&b.Name, req.Name)
+		set(&b.Baud, req.Baud)
+		set(&b.DataBits, req.DataBits)
+		set(&b.Parity, req.Parity)
+		set(&b.StopBits, req.StopBits)
+		set(&b.ClientPolicy, req.ClientPolicy)
+		normalizeBridge(b)
+		if err := cfg.Validate(); err != nil {
+			return httpError{http.StatusBadRequest, err}
+		}
+		return nil
+	})
+	if err != nil {
+		if he, ok := err.(httpError); ok {
+			writeErr(w, he.code, he.err)
+			return
+		}
+		writeErr(w, http.StatusInternalServerError, msg.ConfigSaveFailed().With(err))
+		return
+	}
+	if s.deps.Bridges != nil {
+		s.deps.Bridges.Apply(saved.Bridges)
+	}
+	s.deps.Log.Info("serial port settings updated", "id", id, "by", requesterLabel(r))
+	writeJSON(w, http.StatusOK, map[string]any{"bridges": s.bridgeViews(), "patch": true})
 }
 
 // POST /api/bridges/{id}/start | stop | kick

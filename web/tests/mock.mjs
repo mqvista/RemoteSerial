@@ -102,7 +102,7 @@ const replies = {
 // 远端的串口，编号与本机的无关
 const far = serial('b1', 'PLC programming port', 'COM1', '19200 8E1', { tcpPort: 2217, state: 'Connected', client: 'laptop', clientKind: 'remote', clientSince: ago(640), fromDevice: 90112, toDevice: 4096, rateFromDevice: 1890, rateToDevice: 64, viewers: 1 })
 Object.assign(replies, {
-  'remotes/r1/bridges': { bridges: [far] },
+  'remotes/r1/bridges': { patch: true, bridges: [far] },
   'remotes/r1/serial/ports': { ports: [{ name: 'COM1', isUSB: true, vid: '0403', pid: '6001', chip: 'FT232R', serialNumber: 'A7003XYZ' }] },
 })
 
@@ -117,7 +117,7 @@ const freshReplies = { 'status': fresh, 'access': fresh.access, 'bridges': { bri
 const demo = structuredClone(status)
 Object.assign(demo, { bridges: demo.bridges.filter((b) => b.id !== 'b4'), update: { available: false }, firewallBlocks: false })
 Object.assign(demo.access, { pending: demo.access.pending.slice(0, 1), sessions: [] })
-const scenes = { full: { status }, fresh: freshReplies, demo: { 'status': demo, 'access': demo.access, 'bridges': { bridges: bridges.filter((b) => b.config.id !== 'b4') } } }
+const scenes = { full: { status }, old: { status, 'remotes/r1/bridges': { bridges: [far] } }, fresh: freshReplies, demo: { 'status': demo, 'access': demo.access, 'bridges': { bridges: bridges.filter((b) => b.config.id !== 'b4') } } }
 
 function frame(op, payload) {
   const head = payload.length < 126 ? Buffer.from([0x80 | op, payload.length]) : Buffer.from([0x80 | op, 126, payload.length >> 8, payload.length & 255])
@@ -150,6 +150,7 @@ export function start(port = 0) {
   let scene = 'full'
   const events = new Set()
   const terms = new Set()
+  const writes = [] // 收到的改动，供检查
   let line = 0
   let flooding
   let restarted = false
@@ -177,7 +178,12 @@ export function start(port = 0) {
       const key = path.slice(5)
       // 改动要一点时间才有答复，与真的程序一样
       const write = req.method !== 'GET'
-      if (write) await new Promise((ok) => setTimeout(ok, 120))
+      if (write) {
+        let sent = ''
+        for await (const part of req) sent += part
+        writes.push([req.method, path, sent])
+        await new Promise((ok) => setTimeout(ok, 120))
+      }
       const body = scenes[scene][key] ?? replies[key] ?? (write ? {} : undefined)
       res.writeHead(body ? 200 : 404, { 'Content-Type': 'application/json' })
       return res.end(JSON.stringify(body ?? { error: 'not mocked: ' + path }))
@@ -205,7 +211,7 @@ export function start(port = 0) {
     if (from) return sock.write(frame(2, Buffer.concat([gap(12480), record(0, Date.now(), Buffer.from('back again\r\n'))])))
     sock.write(frame(2, traffic(req.url.includes('b1'), scene !== 'demo')))
   })
-  return new Promise((ok) => server.listen(port, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${server.address().port}`, setScene: (s) => (scene = s), flood, dropTerms, setRates, close: () => (flood(0), server.closeAllConnections(), server.close()) })))
+  return new Promise((ok) => server.listen(port, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${server.address().port}`, writes, setScene: (s) => (scene = s), flood, dropTerms, setRates, close: () => (flood(0), server.closeAllConnections(), server.close()) })))
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) console.log((await start(7999)).url)
