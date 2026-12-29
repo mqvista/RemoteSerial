@@ -1,17 +1,11 @@
-- 新增「USB 裝置」（Windows 與 Linux）：把遠端的整個 USB 裝置接到自己的電腦上，例如除錯器、加密狗、隨身碟；三個通道都可以用，授權方式與序列埠相同。Windows 分享時需要另外安裝 usbipd-win，程式會自動下載
-- Mac 上可以在「設定」的「系統元件」解除安裝程式：登入後啟動、系統服務與虛擬裝置驅動程式一併移除，並可選擇刪除設定、登入狀態與記錄
 - 遠端的序列埠拔掉後，清單中顯示「未接上」並變灰，不再顯示閒置；使用時才開啟的序列埠也一樣。被控端要更新到這一版
 - 遠端的序列埠有自己的頁面：在自己的電腦上直接監看與收發，不必開啟對方的管理介面；也可以修改鮑率等常用設定、停止共用或中斷使用者（對方要更新到這一版）
 - 監看序列埠時，網路停頓或斷線後會接著顯示，不再清空畫面；補不回來的部分標明缺漏了多少位元組
 - 連接遠端時可以重新搜尋 Tailscale 上的裝置，並可對沒有列出的節點直接嘗試連線；Tailscale 頁顯示要交給對方的位址，節點名稱與 Tailscale IP 也可以直接貼上
 - Tailscale 的歸屬等資訊變更後會自動更新
-- Windows 解除安裝時，會詢問是否一併解除安裝虛擬裝置驅動程式
 
-- New: USB devices (Windows and Linux). Attach a whole USB device of a remote computer to yours, such as a debug probe, a licence dongle or a USB drive; it works over all three channels and is authorized like a serial port. Sharing from Windows needs usbipd-win, which is downloaded for you
-- On a Mac, the program can be uninstalled in Settings under System components, along with its login item, the system service and the virtual device driver; you can also delete the settings, sign-in state and logs
 - When a remote serial port is unplugged, the list now shows it as not connected instead of idle, including ports that are opened only on use. The computer sharing the port has to be updated to this version
 - Every remote serial port has its own page: watch its traffic and send to it from your own computer, without opening the admin page of the other side. The baud rate and other common settings can be changed there too, once the other side is updated to this version
 - Watching a serial port continues where it left off after the network stalls or drops, without clearing the screen; whatever cannot be recovered is marked with the number of missing bytes
 - When connecting to a remote device you can search Tailscale again and try nodes that were not found. The Tailscale page shows the address to give to the other side, and a node name or Tailscale IP can be pasted as is
 - The owner and other details of the Tailscale node update by themselves
-- Uninstalling on Windows now asks whether to uninstall the virtual device drivers too
