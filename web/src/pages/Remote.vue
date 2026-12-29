@@ -22,7 +22,7 @@ import RemoteUpdate from '@/remote/RemoteUpdate.vue'
 import { api } from '@/api'
 import type { RemoteForwardConfig, RemoteState } from '@/api'
 import { refresh, status } from '@/stores/status'
-import { channelNames, pathText, portName, remoteName, remoteStateText, virtualName } from '@/stores/devices'
+import { channelNames, codeOff, codeText, pathText, portName, remoteName, remoteStateText, virtualName } from '@/stores/devices'
 import { sinceText, systemName } from '@/utils/format'
 import { m, payloadText } from '@/i18n/msg'
 
@@ -68,6 +68,7 @@ interface Row {
   forward: RemoteForwardConfig
   listening: boolean
   com: string
+  off?: boolean // 现在用不了
   gone?: boolean // 远端已经没有，本机还留着端口
 }
 const rows = computed<Row[]>(() => {
@@ -77,15 +78,17 @@ const rows = computed<Row[]>(() => {
   const list: Row[] = devices.map((d) => {
     const f = r.forwards.find((x) => x.target === 'serial' && x.device === d.id)
     const problem = f?.problem ?? f?.virtualProblem
-    const code = d.code === 'DEVICE_STOPPED' ? m('serial.stopped') : d.code ? payloadText({ code: `link.${d.code}` }) : ''
+    const code = codeText(d.code)
+    const off = codeOff(d.code) // 拔掉时可能仍连着、等它插回，先说明用不了
     return {
       id: 'serial/' + d.id,
       name: d.name || portName(d.port) || d.id,
       port: portName(d.port),
       params: d.params ?? '',
-      state: r.state !== 'online' ? '' : problem ? (problem.code === 'link.BUSY' ? m('serial.busy') : payloadText(problem)) : f?.clients || f?.virtualOpen ? m('serial.used') : code || (d.user ? m('serial.usedBy', { name: d.user }) : m('serial.idle')),
-      bad: !!problem,
-      why: problem && !(d.user && problem.code === 'link.BUSY') ? payloadText(problem) : d.user ? m('serial.usedBy', { name: d.user }) : '',
+      off,
+      state: r.state !== 'online' ? '' : off ? code : problem ? (problem.code === 'link.BUSY' ? m('serial.busy') : payloadText(problem)) : f?.clients || f?.virtualOpen ? m('serial.used') : code || (d.user ? m('serial.usedBy', { name: d.user }) : m('serial.idle')),
+      bad: !!problem && !off,
+      why: off ? '' : problem && !(d.user && problem.code === 'link.BUSY') ? payloadText(problem) : d.user ? m('serial.usedBy', { name: d.user }) : '',
       forward: f ?? { target: 'serial', device: d.id, name: d.name, port: 0, form: 'control', enabled: false },
       listening: !!f?.listening,
       com: f?.virtualPort ?? '',
@@ -94,7 +97,7 @@ const rows = computed<Row[]>(() => {
   const targets = r.info?.forwards ?? []
   for (const d of targets) {
     const f = r.forwards.find((x) => x.target === 'forward' && x.device === d.id)
-    const code = d.code ? payloadText({ code: `link.${d.code}` }) : ''
+    const code = codeText(d.code)
     const used = f?.clients ? m('forward.connections', { count: f.clients }) : ''
     list.push({
       id: 'forward/' + d.id,
@@ -103,6 +106,7 @@ const rows = computed<Row[]>(() => {
       params: '',
       state: r.state !== 'online' ? '' : f?.problem ? payloadText(f.problem) : used || code || m('serial.idle'),
       bad: !!f?.problem,
+      off: codeOff(d.code),
       forward: f ?? { target: 'forward', device: d.id, name: d.name, port: 0, form: d.protocol, enabled: false },
       listening: !!f?.listening,
       com: '',
@@ -118,8 +122,9 @@ const rows = computed<Row[]>(() => {
       name: d.name,
       port: d.device,
       params: '',
-      state: r.state !== 'online' ? '' : mine ? m('serial.used') : problem ? payloadText(problem) : d.code ? payloadText({ code: `link.${d.code}` }) : m('serial.idle'),
-      bad: !!problem,
+      state: r.state !== 'online' ? '' : mine ? m('serial.used') : codeOff(d.code) ? codeText(d.code) : problem ? payloadText(problem) : codeText(d.code) || m('serial.idle'),
+      bad: !!problem && !codeOff(d.code),
+      off: !mine && codeOff(d.code),
       forward: f ?? { target: 'usb', device: d.id, name: d.name, port: 0, form: 'usbip', enabled: false },
       listening: false,
       com: '',
@@ -128,7 +133,7 @@ const rows = computed<Row[]>(() => {
   // 远端已经没有、但本机还留着端口的
   for (const f of r.forwards) {
     if (f.target === 'web' || { serial: devices, forward: targets, usb }[f.target].some((d) => d.id === f.device)) continue
-    list.push({ gone: true, id: f.target + '/' + f.device, name: f.name || f.device || '', port: '', params: '', state: r.info ? payloadText({ code: 'link.DEVICE_NOT_FOUND' }) : m('remote.offline'), bad: false, forward: f, listening: f.listening, com: f.virtualPort ?? '' })
+    list.push({ gone: true, off: true, id: f.target + '/' + f.device, name: f.name || f.device || '', port: '', params: '', state: r.info ? payloadText({ code: 'link.DEVICE_NOT_FOUND' }) : m('remote.offline'), bad: false, forward: f, listening: f.listening, com: f.virtualPort ?? '' })
   }
   return list
 })
@@ -214,7 +219,7 @@ async function remove() {
       <AlertBar v-if="remote.problem && !online" :kind="remote.state === 'pairing' ? 'warn' : 'err'">{{ payloadText(remote.problem) }}</AlertBar>
       <div class="split">
         <div class="mainc">
-          <DataGrid :label="m('remote.devices')" :columns="columns" :rows="rows" :row-key="(r) => r.id" :off="() => !online" :empty="m('ui.none')">
+          <DataGrid :label="m('remote.devices')" :columns="columns" :rows="rows" :row-key="(r) => r.id" :off="(r) => !online || !!r.off" :empty="m('ui.none')">
             <template #lead="{ row }"><Icon :name="row.forward.target as 'serial' | 'forward' | 'usb'" /></template>
             <template #state="{ row }"><span :class="{ err: row.bad }">{{ row.state }}</span></template>
             <template #form="{ row }">

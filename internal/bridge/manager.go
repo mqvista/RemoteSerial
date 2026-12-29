@@ -164,6 +164,16 @@ func (m *Manager) SetEnabled(id string, enabled bool) error {
 	return nil
 }
 
+// PortsSeen 在每次枚举串口后调用。使用时才打开的串口平时不打开，拔掉了只能从列表看出来。
+func (m *Manager) PortsSeen(ports []PortInfo) {
+	m.mu.Lock()
+	list := m.allLocked()
+	m.mu.Unlock()
+	for _, b := range list {
+		b.portsSeen(ports)
+	}
+}
+
 // Kick 断开指定桥接的客户端。
 func (m *Manager) Kick(id string) error {
 	m.mu.Lock()

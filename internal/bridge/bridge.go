@@ -506,6 +506,42 @@ func (b *Bridge) deviceLoop(ctx context.Context) {
 	}
 }
 
+// portsSeen 更新空闲的 OpenOnConnect 桥接：设备不在时标为等待设备，插回后恢复。新的连接照常接入，由 deviceLoop 尝试打开。
+func (b *Bridge) portsSeen(ports []PortInfo) {
+	if !b.cfg.OpenOnConnect {
+		return
+	}
+	state, problem := StateListening, error(nil)
+	if !plugged(b.cfg, ports) {
+		state, problem = StateWaitingDevice, msg.SerialPortMissing()
+	}
+	b.mu.Lock()
+	idle := b.runCtx != nil && b.client == nil && b.port == nil && (b.state == StateListening || b.state == StateWaitingDevice)
+	changed := idle && b.state != state
+	if changed {
+		b.lastErr = problem
+		b.state = state
+	}
+	b.mu.Unlock()
+	if changed {
+		b.notify()
+	}
+}
+
+// Unavailable 返回串口现在用不了的原因：没有插着，或打不开。与 Ready 不同，设备不在时仍可能接受连接，等它插回。
+func (b *Bridge) Unavailable() error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.runCtx == nil || b.state != StateWaitingDevice || b.lastErr == nil {
+		return nil // 刚启动、还没有试过时不下结论
+	}
+	switch msg.ProblemOf(b.lastErr).Code {
+	case msg.SerialPortMissing().Code, msg.SerialDisconnected().Code, msg.SerialUsbNotFound().Code:
+		return ErrUnplugged
+	}
+	return b.lastErr
+}
+
 // sleep 等待重试间隔；ctx 结束时返回 false。
 func (b *Bridge) sleep(ctx context.Context) bool {
 	select {

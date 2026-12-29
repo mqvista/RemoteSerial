@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { api } from '@/api'
 import type { BridgeStatus, Channel, ChannelState, ForwardStatus, RemoteStatus, RouteStatus, TailscaleSnapshot, UsbStatus } from '@/api'
 import { status } from './status'
-import { m } from '@/i18n/msg'
+import { m, payloadText } from '@/i18n/msg'
 
 /** 显示用的串口名，去掉 /dev/ 前缀。 */
 export const portName = (port?: string) => (port ?? '').replace(/^\/dev\//, '')
@@ -102,6 +102,19 @@ export function tailscaleStateText(t?: TailscaleSnapshot): string {
 
 /** 作为通道的状态：没有允许连入时，节点在线也算未开启。 */
 export const tailscaleChannelText = (t?: TailscaleSnapshot) => (tsAllowed() ? tailscaleStateText(t) : m('channel.off'))
+
+/** 远端的一个设备为什么用不了，由远端给出；能用或不知道时为空。 */
+export function remoteCode(r: RemoteStatus, f: { target: string; device?: string }): string {
+  const list = f.target === 'serial' ? r.info?.devices : f.target === 'forward' ? r.info?.forwards : f.target === 'usb' ? r.info?.usb : undefined
+  return list?.find((d) => d.id === f.device)?.code ?? ''
+}
+/** 没有共享、没有接上或打不开：整行变灰。被别人占用的不算。 */
+export const codeOff = (code?: string) => ['DEVICE_STOPPED', 'DEVICE_ABSENT', 'DEVICE_FAILED'].includes(code ?? '')
+export function codeText(code?: string): string {
+  if (code === 'DEVICE_STOPPED') return m('serial.stopped')
+  if (code === 'DEVICE_ABSENT') return m('serial.absent')
+  return code ? payloadText({ code: `link.${code}` }) : ''
+}
 
 export const remoteName = (r: RemoteStatus) => r.name || r.address
 export function remoteStateText(r: RemoteStatus): string {

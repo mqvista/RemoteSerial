@@ -196,7 +196,7 @@ func Run(ctx context.Context, o Options) error {
 		srv.SetRemotes(remotes)
 	}
 	go statusFileLoop(ctx, cfg, node, bridges, lg.Logger.Warn)
-	go devWatchLoop(ctx, lg.Logger.With("mod", "devwatch"))
+	go devWatchLoop(ctx, lg.Logger.With("mod", "devwatch"), bridges.PortsSeen)
 
 	if node.HasState() {
 		lg.Info("found saved node state, bringing the node online")

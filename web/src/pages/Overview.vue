@@ -13,7 +13,7 @@ import type { IconName } from '@/ui/icons'
 import { api } from '@/api'
 import type { BridgeStatus, ForwardStatus, UsbStatus } from '@/api'
 import { connected, error, status } from '@/stores/status'
-import { bridgeName, bridgePort, channelLight, channelNames, channelStateText, channelUsers, clientVia, forwardName, forwardText, forwardUsers, pathText, remoteName, serialUse, subnets, subnetSlug, tailscaleLight, tailscaleChannelText, usbUse, useText, virtualName } from '@/stores/devices'
+import { bridgeName, bridgePort, channelLight, channelNames, channelStateText, channelUsers, clientVia, codeOff, codeText, forwardName, forwardText, forwardUsers, pathText, remoteCode, remoteName, serialUse, subnets, subnetSlug, tailscaleLight, tailscaleChannelText, usbUse, useText, virtualName } from '@/stores/devices'
 import { formatRate, sinceText } from '@/utils/format'
 import { m } from '@/i18n/msg'
 
@@ -90,6 +90,7 @@ const remote = computed<Row[]>(() =>
       .map((f) => {
         const d = r.info?.devices.find((x) => x.id === f.device)
         const on = r.state === 'online'
+        const code = remoteCode(r, f)
         return {
           id: r.id + '/' + f.device,
           icon: f.target as 'serial' | 'forward' | 'usb',
@@ -98,11 +99,11 @@ const remote = computed<Row[]>(() =>
           params: f.target === 'usb' ? (r.info?.usb?.find((x) => x.id === f.device)?.device ?? '') : f.target === 'forward' ? (f.form ?? '').toUpperCase() : (d?.params ?? ''),
           who: f.target === 'usb' ? '' : [f.virtual ? virtualName(f.virtualPort) : '', f.enabled ? `127.0.0.1:${f.port}` : ''].filter(Boolean).join(', '),
           channel: on ? channelNames[r.channel]() : m('remote.offline'),
-          since: f.clients || f.virtualOpen ? m('serial.used') : '',
+          since: on && codeOff(code) ? codeText(code) : f.clients || f.virtualOpen ? m('serial.used') : '',
           rx: '',
           tx: '',
-          off: !on,
-          idle: false,
+          off: !on || codeOff(code),
+          idle: !on,
           to: { name: 'remote', params: { id: r.id } },
         }
       }),
@@ -187,7 +188,7 @@ const channelColumns = computed<Column<ChannelRow>[]>(() => [
     <SectionHead :title="m('nav.remoteDevices')" :count="remote.length" />
     <DataGrid :label="m('nav.remoteDevices')" :columns="remoteColumns" :rows="remote" :row-key="(r) => r.id" :off="(r) => r.off" :to="(r) => r.to" :empty="status ? m('ui.none') : ''">
       <template #lead="{ row }"><Icon :name="row.icon" /></template>
-      <template #channel="{ row }"><ChannelMark v-if="row.channel" :name="row.channel" :state="row.off ? 'off' : 'on'" /></template>
+      <template #channel="{ row }"><ChannelMark v-if="row.channel" :name="row.channel" :state="row.idle ? 'off' : 'on'" /></template>
     </DataGrid>
 
     <SectionHead :title="m('channel.channels')" />

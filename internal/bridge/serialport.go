@@ -3,6 +3,8 @@ package bridge
 import (
 	"errors"
 	"fmt"
+	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -117,6 +119,27 @@ func resolvePort(cfg config.Bridge, held func(string) bool) (string, error) {
 	if err != nil {
 		return "", msg.SerialListFailed().With(err)
 	}
+	return matchPort(cfg, ports, held)
+}
+
+// plugged 按枚举到的串口判断配置的串口在不在，不打开它。
+func plugged(cfg config.Bridge, ports []PortInfo) bool {
+	name := cfg.Port
+	if cfg.Match != nil {
+		var err error
+		if name, err = matchPort(cfg, ports, nil); err != nil {
+			return false
+		}
+	}
+	if strings.HasPrefix(name, "/") { // 可能是 by-id 之类的链接，不在列表里
+		_, err := os.Stat(name)
+		return err == nil
+	}
+	return name == "" || slices.ContainsFunc(ports, func(p PortInfo) bool { return strings.EqualFold(p.Name, name) })
+}
+
+// matchPort 按 USB 标识从 ports 中选出串口。
+func matchPort(cfg config.Bridge, ports []PortInfo, held func(string) bool) (string, error) {
 	wantVID := strings.ToUpper(strings.TrimSpace(cfg.Match.VID))
 	wantPID := strings.ToUpper(strings.TrimSpace(cfg.Match.PID))
 	wantSN := strings.TrimSpace(cfg.Match.Serial)

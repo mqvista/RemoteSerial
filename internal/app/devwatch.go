@@ -1,10 +1,12 @@
 package app
 
-// 串口设备插拔：每 2 秒比较一次串口列表，插上或拔掉时写日志，方便排查串口问题。
+// 串口设备插拔：每 2 秒比较一次串口列表，插上或拔掉时写日志，方便排查串口问题；并告诉桥接哪些串口还在。
 
 import (
 	"context"
 	"log/slog"
+	"maps"
+	"slices"
 	"time"
 
 	"rsagent/internal/bridge"
@@ -42,7 +44,8 @@ func listPorts() (map[string]bridge.PortInfo, error) {
 	return m, nil
 }
 
-func devWatchLoop(ctx context.Context, log *slog.Logger) {
+// devWatchLoop 每次枚举后把结果交给 seen。
+func devWatchLoop(ctx context.Context, log *slog.Logger, seen func([]bridge.PortInfo)) {
 	prev, _ := listPorts() // 启动时只记录现状，不提示
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()
@@ -64,5 +67,6 @@ func devWatchLoop(ctx context.Context, log *slog.Logger) {
 			}
 		}
 		prev = cur
+		seen(slices.Collect(maps.Values(cur)))
 	}
 }

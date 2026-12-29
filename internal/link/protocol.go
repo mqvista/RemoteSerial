@@ -73,8 +73,8 @@ const (
 	CodeUnsupported     Code = "UNSUPPORTED" // 被控端不认识这种设备或使用方式
 	CodeBusy            Code = "BUSY"
 	CodeUnreachable     Code = "TARGET_UNREACHABLE" // 端口转发：被控端连不上目标
-	CodeDeviceAbsent    Code = "DEVICE_ABSENT"      // USB 设备没有插着
-	CodeDeviceFailed    Code = "DEVICE_FAILED"      // 被控端没能接管 USB 设备
+	CodeDeviceAbsent    Code = "DEVICE_ABSENT"      // 设备没有插着
+	CodeDeviceFailed    Code = "DEVICE_FAILED"      // 被控端打不开或没能接管设备
 )
 
 // Codes 是全部原因，每个都要有界面文字（locales 的 link 组）。

@@ -101,6 +101,7 @@ func echoed(t *testing.T, c net.Conn, data []byte) {
 func TestUseRemoteSerialOnLocalPort(t *testing.T) {
 	var portMu sync.Mutex
 	var port *loopPort
+	var absent bool
 	device := func() *loopPort {
 		portMu.Lock()
 		defer portMu.Unlock()
@@ -110,6 +111,9 @@ func TestUseRemoteSerialOnLocalPort(t *testing.T) {
 	bridge.OpenSerial = func(string, *serial.Mode) (serial.Port, error) {
 		portMu.Lock()
 		defer portMu.Unlock()
+		if absent {
+			return nil, bridge.ErrDeviceNotFound
+		}
 		port = newLoopPort()
 		return port, nil
 	}
@@ -175,6 +179,17 @@ func TestUseRemoteSerialOnLocalPort(t *testing.T) {
 	until(t, "the user to be shown", func() bool { return status().Info.Devices[0].User == "laptop" && status().Forwards[0].Clients == 1 })
 	_ = c.Close()
 	until(t, "the client to leave", func() bool { return status().Forwards[0].Clients == 0 })
+
+	// 被控端拔掉设备：默认仍接受连接、等它插回，但控制端要看得出它不在，插回后恢复
+	portMu.Lock()
+	absent = true
+	portMu.Unlock()
+	_ = device().Close()
+	until(t, "the unplugged device to be shown", func() bool { return status().Info.Devices[0].Code == link.CodeDeviceAbsent })
+	portMu.Lock()
+	absent = false
+	portMu.Unlock()
+	until(t, "the device to come back", func() bool { return status().Info.Devices[0].Code == "" })
 
 	// RFC2217：本机改波特率与 DTR，远端串口跟着变
 	if _, err := ctl.SetForward(id, remote.Forward{Target: link.TargetSerial, Device: "b1", Port: local, Form: link.FormControl, Enabled: true}); err != nil {

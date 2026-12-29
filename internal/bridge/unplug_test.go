@@ -185,6 +185,39 @@ func TestOpenOnConnect(t *testing.T) {
 	}
 }
 
+// 平时不打开的串口拔掉后也要看得出来，插回后恢复。
+func TestOpenOnConnectNoticesUnplug(t *testing.T) {
+	dev := &fakeDevice{present: true}
+	m := testManager(t, dev, func(c *config.Bridge) { c.OpenOnConnect, c.Port, c.LocalPort = true, "COM9", 0 })
+	m.SetHosted(true)
+	b, _ := m.Get("b1")
+	waitFor(t, "listening", func() bool { return b.Status().State == StateListening })
+	here := []PortInfo{{Name: "com9"}, {Name: "COM1"}}
+	m.PortsSeen(here)
+	if b.Unavailable() != nil {
+		t.Fatal("reported missing while plugged in")
+	}
+	m.PortsSeen(here[1:])
+	if s := b.Status(); s.State != StateWaitingDevice || !errors.Is(b.Unavailable(), ErrUnplugged) {
+		t.Fatalf("state %s, unavailable %v", s.State, b.Unavailable())
+	}
+	m.PortsSeen(here)
+	if s := b.Status(); s.State != StateListening || s.Problem != nil || b.Unavailable() != nil {
+		t.Fatalf("not restored: %+v", s)
+	}
+	// 用着的时候以实际打开的结果为准
+	near, far := net.Pipe()
+	defer far.Close()
+	if err := b.ServeConn(near, "peer", false); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "port open", dev.isOpen)
+	m.PortsSeen(nil)
+	if b.Unavailable() != nil {
+		t.Fatal("an open port was reported missing")
+	}
+}
+
 func TestOpenOnConnectWithDisconnect(t *testing.T) {
 	dev := &fakeDevice{present: false}
 	_, addr := startTestBridge(t, config.Bridge{OpenOnConnect: true, DisconnectOnUnplug: true}, dev)

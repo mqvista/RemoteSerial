@@ -707,12 +707,12 @@ func LinkBusy() Msg {
 	return Msg{Code: "link.BUSY"}
 }
 
-// LinkDeviceAbsent: The USB device is not connected
+// LinkDeviceAbsent: The device is not connected
 func LinkDeviceAbsent() Msg {
 	return Msg{Code: "link.DEVICE_ABSENT"}
 }
 
-// LinkDeviceFailed: The remote could not take over the USB device
+// LinkDeviceFailed: The remote could not open the device
 func LinkDeviceFailed() Msg {
 	return Msg{Code: "link.DEVICE_FAILED"}
 }

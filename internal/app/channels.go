@@ -74,10 +74,21 @@ func hostInfo(bridges *bridge.Manager) link.Info {
 		}
 		info.Devices = append(info.Devices, link.Device{
 			Kind: link.TargetSerial, ID: st.ID, Name: cmp.Or(st.Name, st.ID), Port: cmp.Or(st.ResolvedPort, st.Port),
-			Params: st.Active, User: st.Client, Code: serialDevice{b}.Check(),
+			Params: st.Active, User: st.Client, Code: deviceCode(b),
 		})
 	}
 	return info
+}
+
+// deviceCode 是显示给控制端的原因。设备拔掉后桥接默认仍接受连接、等它插回，只看能不能接入会显示成空闲。
+func deviceCode(b *bridge.Bridge) link.Code {
+	switch err := b.Unavailable(); {
+	case errors.Is(err, bridge.ErrUnplugged):
+		return link.CodeDeviceAbsent
+	case err != nil:
+		return link.CodeDeviceFailed
+	}
+	return serialDevice{b}.Check()
 }
 
 // admitTailnet 认证直接连到串口端口或转发端口的 tailnet 连接，target 是两者之一（link.TargetSerial 等）。
@@ -183,6 +194,8 @@ func (d serialDevice) Check() link.Code {
 		return ""
 	case errors.Is(err, bridge.ErrBusy):
 		return link.CodeBusy
+	case errors.Is(err, bridge.ErrUnplugged):
+		return link.CodeDeviceAbsent
 	default:
 		return link.CodeDeviceStopped
 	}
