@@ -18,8 +18,9 @@ import { toast } from '@/ui/feedback'
 import { api } from '@/api'
 import type { BridgeStatus, SerialPort } from '@/api'
 import { status } from '@/stores/status'
-import { formatBytes } from '@/utils/format'
-import { DIR_RX, MonitorRenderer, parseFrame, parseHex, prefixWidth, readRows, type TrafficRecord } from '@/utils/monitor'
+import { formatBytes, listText } from '@/utils/format'
+import { DIR_GAP, DIR_RX, MonitorRenderer, parseFrame, parseHex, prefixWidth, readRows, type TrafficRecord } from '@/utils/monitor'
+import { locale } from '@/i18n'
 import { m } from '@/i18n/msg'
 
 const props = defineProps<{ bridge: BridgeStatus }>()
@@ -77,7 +78,8 @@ let retry: number | undefined
 const RECORD_LIMIT = 4 << 20
 let records: TrafficRecord[] = []
 let recordBytes = 0
-const newRenderer = () => new MonitorRenderer({ ...prefs, cols: term?.cols ?? 0 })
+const gapText = (missed?: number) => (missed === undefined ? m('traffic.interrupted') : m('traffic.missedBytes', { count: missed.toLocaleString(locale.value) }))
+const newRenderer = () => new MonitorRenderer({ ...prefs, gapText, cols: term?.cols ?? 0 })
 let renderer = newRenderer()
 
 function renderRecord(r: TrafficRecord): string | Uint8Array {
@@ -85,8 +87,17 @@ function renderRecord(r: TrafficRecord): string | Uint8Array {
   return renderer.render(r)
 }
 
+// ---- 缺失：跟不上，或断线太久（R-016） ----
+let at: { log: string; pos: number } | null = null // 读到哪里，重连时从这里接着读
+const missed = ref(0)
+const breaks = ref(0) // 对方重新启动过，缺多少数不出来
+const uncounted = ref(false) // 对方版本较旧，缺了也不说
+const missedText = computed(() => (uncounted.value ? m('traffic.missedUnknown') : listText((missed.value > 0 || !breaks.value) && formatBytes(missed.value), breaks.value > 0 && m('traffic.breaks', { count: breaks.value }))))
+
 function addRecords(list: TrafficRecord[]) {
   for (const r of list) {
+    if (at) at.pos += r.missed ?? r.data.length
+    missed.value += r.missed ?? 0
     // 帧里的数据是整块缓冲区的视图，复制出来以便单独保留
     const rec = { ...r, data: r.data.slice() }
     records.push(rec)
@@ -141,9 +152,9 @@ watch(() => prefs.view, (v) => v === 'terminal' && term?.focus())
 
 function connect() {
   close()
-  clear() // 服务端会先补发最近的历史
   const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-  const sock = new WebSocket(`${proto}://${location.host}/ws/term/${encodeURIComponent(props.bridge.id)}?mode=${writable.value ? 'rw' : 'ro'}`)
+  const sock = new WebSocket(`${proto}://${location.host}/ws/term/${encodeURIComponent(props.bridge.id)}?mode=${writable.value ? 'rw' : 'ro'}&from=${at ? `${at.log}:${at.pos}` : ''}`)
+  let started = false
   sock.binaryType = 'arraybuffer'
   sock.onopen = () => {
     if (ws !== sock) return
@@ -155,7 +166,24 @@ function connect() {
     if (ev.data instanceof ArrayBuffer) return addRecords(parseFrame(ev.data))
     try {
       const msg = JSON.parse(ev.data)
-      if (msg.type === 'status') live.value = msg
+      if (msg.type === 'start') {
+        started = true
+        uncounted.value = false
+        if (at && !msg.resumed) {
+          breaks.value++
+          addRecords([{ dir: DIR_GAP, time: msg.time, data: new Uint8Array() }])
+        }
+        at = { log: msg.log, pos: msg.pos }
+      } else if (msg.type === 'status') {
+        if (!started) {
+          // 旧版本总是从最近的历史重新发起
+          started = true
+          uncounted.value = true
+          at = null
+          clear()
+        }
+        live.value = msg
+      }
     } catch {
       // 忽略坏消息
     }
@@ -292,7 +320,7 @@ onMounted(() => {
     fontSize: 13,
     fontFamily: '"Cascadia Mono", Consolas, Menlo, monospace',
     scrollback: 20000,
-    theme: { background: '#101418', foreground: '#d7dde4', green: '#4fd28f', yellow: '#e8b339', scrollbarSliderBackground: '#4a525c', scrollbarSliderHoverBackground: '#6b7480', scrollbarSliderActiveBackground: '#8a939f' },
+    theme: { background: '#101418', foreground: '#d7dde4', green: '#4fd28f', yellow: '#e8b339', red: '#f47a80', scrollbarSliderBackground: '#4a525c', scrollbarSliderHoverBackground: '#6b7480', scrollbarSliderActiveBackground: '#8a939f' },
   })
   fit = new FitAddon()
   term.loadAddon(fit)
@@ -399,6 +427,7 @@ const monitor = computed(() => prefs.view === 'monitor')
       <Facts :title="m('serial.totals')">
         <Fact :label="m('serial.rx')" :value="formatBytes(bridge.fromDevice)" />
         <Fact :label="m('serial.tx')" :value="formatBytes(bridge.toDevice)" />
+        <Fact :label="m('traffic.missed')" :value="missedText" />
         <Fact :label="m('serial.viewers')" :value="bridge.viewers" />
       </Facts>
       <Facts :title="m('serial.adapter')">

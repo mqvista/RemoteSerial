@@ -118,10 +118,11 @@ func (m *Manager) Apply(cfgs []config.Bridge) {
 		if ok && reflect.DeepEqual(old.cfg, c) {
 			continue
 		}
+		nb := newBridge(c, m.log, m.admit, m.onChange)
 		if ok {
 			toStop = append(toStop, old)
+			nb.tap = old.tap // 改了设置，正在监看的不中断，历史也接着用
 		}
-		nb := newBridge(c, m.log, m.admit, m.onChange)
 		nb.holder = m.holderOf
 		m.bridges[c.ID] = nb
 		toSync = append(toSync, nb)

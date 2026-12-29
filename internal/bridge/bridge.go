@@ -2,8 +2,8 @@
 //
 // 运行模型：串口在桥接运行期间始终保持打开（设备拔出时等待重插），同一时刻只允许一个客户端。
 // 客户端有三个来源：tailnet 侧的监听（随 Tailscale 节点上线、离线增减，见 setTailnet）、本机端口
-// 的监听，以及 Tailcat 与直连通道交来的连接（ServeConn）。双向流量带时间戳记入最近历史并分发给
-// 订阅者（网页终端），供回显与监看。
+// 的监听，以及 Tailcat 与直连通道交来的连接（ServeConn）。双向流量带时间戳记入最近的历史，供
+// 网页终端监看，见 tap.go。
 package bridge
 
 import (
@@ -86,7 +86,6 @@ const (
 	deviceRetryInterval = 3 * time.Second
 	listenRetryInterval = 5 * time.Second
 	keepAlivePeriod     = 10 * time.Second
-	subscriberBuffer    = 256
 )
 
 // OpenSerial 打开串口；测试时替换。
@@ -230,15 +229,12 @@ func (b *Bridge) Status() Status {
 	}
 }
 
-// Subscribe 订阅双向流量，用于网页终端：返回最近的历史与之后的实时数据。
-// 慢消费者会丢数据而不是阻塞串口读写。
-func (b *Bridge) Subscribe() ([]Chunk, <-chan Chunk, func()) {
-	hist, ch := b.tap.subscribe()
+// Follow 开始监看双向流量，用于网页终端。from 为空时从最近的历史开始，否则接着上次的位置，见 Reader。
+func (b *Bridge) Follow(from string) *Reader {
+	r := b.tap.follow(from)
+	r.closed = b.notify
 	b.notify()
-	return hist, ch, func() {
-		b.tap.unsubscribe(ch)
-		b.notify()
-	}
+	return r
 }
 
 // writePort 串行写入串口，避免 TCP 客户端与网页终端并发写同一个 serial.Port。

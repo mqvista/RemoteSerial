@@ -2347,6 +2347,11 @@ func TrafficBadHex() Msg {
 	return Msg{Code: "traffic.badHex"}
 }
 
+// TrafficBreaks: {count} interrupted
+func TrafficBreaks(count any) Msg {
+	return Msg{Code: "traffic.breaks", Args: map[string]any{"count": count}}
+}
+
 // TrafficClear: Clear
 func TrafficClear() Msg {
 	return Msg{Code: "traffic.clear"}
@@ -2375,6 +2380,26 @@ func TrafficEnding() Msg {
 // TrafficFormat: Format
 func TrafficFormat() Msg {
 	return Msg{Code: "traffic.format"}
+}
+
+// TrafficInterrupted: Recording interrupted
+func TrafficInterrupted() Msg {
+	return Msg{Code: "traffic.interrupted"}
+}
+
+// TrafficMissed: Missing
+func TrafficMissed() Msg {
+	return Msg{Code: "traffic.missed"}
+}
+
+// TrafficMissedBytes: Missing {count} bytes
+func TrafficMissedBytes(count any) Msg {
+	return Msg{Code: "traffic.missedBytes", Args: map[string]any{"count": count}}
+}
+
+// TrafficMissedUnknown: Unknown
+func TrafficMissedUnknown() Msg {
+	return Msg{Code: "traffic.missedUnknown"}
 }
 
 // TrafficMode: Mode

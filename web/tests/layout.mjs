@@ -272,6 +272,22 @@ if (!readme && !only) {
     await run("new Promise((ok) => setTimeout(ok, 600))") // 免得下一次按下算作双击
   }
   check('a wrapped line', found0)
+  // 断线重连：画面不清空，缺了多少写在那个位置
+  const lost = []
+  const shown = () => run("[...document.querySelectorAll('.xterm-rows > div')].map((e) => e.textContent.replace(/\\xa0/g, ' ').trimEnd()).filter(Boolean).join('\\n')")
+  const total = () => run("[...document.querySelectorAll('.info .kv')].map((e) => e.textContent).join(' | ')")
+  for (const [again, text, sum] of [
+    [false, /uptime[^]*\n\[[\d:.]+\] -- 缺漏 12,480 位元組\n\[[\d:.]+\] RX back again$/, /缺漏12\.2 KB/],
+    [true, /back again\n\[[\d:.]+\] -- 記錄中斷\n/, /缺漏24\.4 KB，中斷 1 次/],
+  ]) {
+    mock.dropTerms(again)
+    await run("new Promise((ok) => setTimeout(ok, 2600))")
+    const [screen, info] = [await shown(), await total()]
+    if (!text.test(screen)) lost.push('the screen shows ' + JSON.stringify(screen.split('\n').slice(-4)))
+    if (!sum.test(info)) lost.push('the total is not right: ' + info)
+    if (shots) await writeFile(join(shots, again ? 'interrupted.png' : 'missing.png'), Buffer.from((await page('Page.captureScreenshot', { format: 'png' })).data, 'base64'))
+  }
+  check('missing traffic', lost)
   const places = []
   for (const [rx, tx] of [[0, 0], [6144, 1048064], [1048064, 6144]]) {
     mock.setRates(rx, tx)

@@ -469,12 +469,17 @@ export interface MessageParams {
   'time.minutes': { count: string | number }
   'time.seconds': { count: string | number }
   'traffic.badHex': undefined
+  'traffic.breaks': { count: string | number }
   'traffic.clear': undefined
   'traffic.copyPrefix': undefined
   'traffic.direction': undefined
   'traffic.disconnected': undefined
   'traffic.ending': undefined
   'traffic.format': undefined
+  'traffic.interrupted': undefined
+  'traffic.missed': undefined
+  'traffic.missedBytes': { count: string | number }
+  'traffic.missedUnknown': undefined
   'traffic.mode': undefined
   'traffic.monitor': undefined
   'traffic.monitorOnly': undefined

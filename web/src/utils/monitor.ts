@@ -1,6 +1,7 @@
 // 网页终端的流量记录与“监看”视图渲染。
 //
 // 服务端二进制帧由若干记录拼成：方向(1) + Unix 微秒(8，大端) + 长度(4，大端) + 数据。
+// 方向为 DIR_GAP 的不是数据，说明这里缺了一段，内容是缺失的字节数（8 字节，大端）。
 // 监看视图把记录排成带时间戳与 RX/TX 标记的行，输出 xterm 能直接写入的 ANSI 文本。
 
 export const DIR_RX = 0
@@ -8,10 +9,13 @@ export const DIR_TX = 1 // TCP 客户端写入
 export const DIR_TX_WEB = 2 // 网页终端写入
 export const DIR_RX_WEB = 3 // 网页终端发给 TCP 客户端
 
+export const DIR_GAP = 4 // 监看缺了一段
+
 export interface TrafficRecord {
   dir: number
   time: number // 毫秒，含小数
   data: Uint8Array
+  missed?: number // DIR_GAP：缺失的字节数，数不出来时没有
 }
 
 export function parseFrame(buf: ArrayBuffer): TrafficRecord[] {
@@ -24,7 +28,9 @@ export function parseFrame(buf: ArrayBuffer): TrafficRecord[] {
     const len = view.getUint32(off + 9)
     off += 13
     if (off + len > buf.byteLength) break
-    out.push({ dir, time: Number(us) / 1000, data: new Uint8Array(buf, off, len) })
+    const time = Number(us) / 1000
+    if (dir === DIR_GAP) out.push({ dir, time, data: new Uint8Array(), missed: Number(view.getBigUint64(off)) })
+    else out.push({ dir, time, data: new Uint8Array(buf, off, len) })
     off += len
   }
   return out
@@ -36,6 +42,7 @@ export interface MonitorOptions {
   timestamp: boolean
   hex: boolean
   gapMs: number // 同方向闲置超过这么久另起一行，0 表示不按闲置断行
+  gapText: (missed?: number) => string // 缺失处显示的文字
   cols: number // 画面宽度，放不下的行折到正文之下；0 表示不折
 }
 
@@ -129,7 +136,18 @@ export class MonitorRenderer {
     return d
   }
 
+  /** 缺失单独占一行，不论正在看哪个方向。行首不留空白：空白开头的行是上一行折下来的。 */
+  private gap(r: TrafficRecord): string {
+    const out = this.endLine()
+    this.dir = -1
+    this.skipLF = false
+    this.decoders.clear() // 缺口前没收完的字符不能与后面的拼起来
+    const time = this.o.timestamp ? `${DIM}[${formatClock(r.time)}]${UNDIM} ` : ''
+    return `${out}${time}${ESC}31m-- ${this.o.gapText(r.missed)}${RESET}\r\n`
+  }
+
   render(r: TrafficRecord): string {
+    if (r.dir === DIR_GAP) return this.gap(r)
     if (!this.visible(r.dir) || r.data.length === 0) return ''
     let out = ''
     // 方向变化（同为 TX 但来源不同也算）或闲置超时就另起一行

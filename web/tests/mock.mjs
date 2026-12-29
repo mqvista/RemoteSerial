@@ -123,6 +123,11 @@ function record(dir, ms, data) {
   head.writeUInt32BE(data.length, 9)
   return Buffer.concat([head, data])
 }
+function gap(bytes) {
+  const data = Buffer.alloc(8)
+  data.writeBigUInt64BE(BigInt(bytes))
+  return record(4, Date.now(), data)
+}
 function traffic(text, long) {
   const hex = (line) => Buffer.from(line + '\r\n').toString('hex')
   const boot = [[0, hex('U-Boot 2024.01 (board rev C)')], [0, hex('DRAM:  512 MiB')], [0, hex('Loading kernel from eMMC ... done')], [0, hex('Starting application 3.2.1')], [0, hex('temp=41.8C  vin=24.1V  state=READY')], [1, hex('version')], [0, hex('app 3.2.1  build 1184  uptime 00:02:07')], [1, hex('get speed')], [0, hex('speed=1450 rpm')], [0, hex('temp=42.0C  vin=24.1V  state=RUN')]]
@@ -140,6 +145,12 @@ export function start(port = 0) {
   const terms = new Set()
   let line = 0
   let flooding
+  let restarted = false
+  // 断开正在监看的页面；again 为真时，重连后像是程序重启过
+  const dropTerms = (again) => {
+    restarted = again
+    terms.forEach((s) => s.destroy())
+  }
   const lines = (n) => frame(2, Buffer.concat(Array.from({ length: n }, () => record(0, Date.now(), Buffer.from(`line ${String(line++).padStart(7, '0')}\r\n`)))))
   // 一开始就有 count 行，之后不停地来新的；count 为 0 时停止
   const flood = (count) => {
@@ -180,10 +191,14 @@ export function start(port = 0) {
     set.add(sock)
     sock.on('close', () => set.delete(sock))
     if (set === events) return sock.write(frame(1, Buffer.from(JSON.stringify({ type: 'status', status: scenes[scene].status }))))
+    // 第一次从头发起；之后断线重连，能接上就只补一处缺失
+    const from = new URL(req.url, 'http://x').searchParams.get('from')
+    sock.write(frame(1, Buffer.from(JSON.stringify({ type: 'start', log: 'm', pos: 0, resumed: !!from && !restarted, time: Date.now() }))))
     sock.write(frame(1, Buffer.from(JSON.stringify({ type: 'status', deviceOpen: true, dtr: true, rts: true, client: 'service-laptop', viewers: 1 }))))
+    if (from) return sock.write(frame(2, Buffer.concat([gap(12480), record(0, Date.now(), Buffer.from('back again\r\n'))])))
     sock.write(frame(2, traffic(req.url.includes('b1'), scene !== 'demo')))
   })
-  return new Promise((ok) => server.listen(port, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${server.address().port}`, setScene: (s) => (scene = s), flood, setRates, close: () => (flood(0), server.closeAllConnections(), server.close()) })))
+  return new Promise((ok) => server.listen(port, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${server.address().port}`, setScene: (s) => (scene = s), flood, dropTerms, setRates, close: () => (flood(0), server.closeAllConnections(), server.close()) })))
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) console.log((await start(7999)).url)

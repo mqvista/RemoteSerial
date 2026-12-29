@@ -47,9 +47,9 @@ func TestWriteClient(t *testing.T) {
 	}
 	c := &bufClient{}
 	b.client = c
-	hist, _, unsub := b.Subscribe()
-	unsub()
-	if len(hist) != 0 {
+	r := b.Follow("")
+	defer r.Close()
+	if len(r.Next(1)) != 0 {
 		t.Fatal("unexpected history")
 	}
 	if err := b.WriteClient([]byte("hello\r\n")); err != nil {
@@ -58,8 +58,7 @@ func TestWriteClient(t *testing.T) {
 	if c.String() != "hello\r\n" {
 		t.Fatalf("client got %q", c.String())
 	}
-	hist, _, unsub = b.Subscribe()
-	unsub()
+	hist := r.Next(1 << 10)
 	if len(hist) != 1 || hist[0].Dir != DirRXWeb || string(hist[0].Data) != "hello\r\n" {
 		t.Fatalf("history %+v", hist)
 	}
