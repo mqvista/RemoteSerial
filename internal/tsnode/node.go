@@ -16,6 +16,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -119,6 +120,7 @@ type Node struct {
 	log   *slog.Logger
 	hooks Hooks
 
+	applyMu       sync.Mutex // 状态变化与定时重读逐个处理，先于 mu 取得
 	mu            sync.Mutex
 	srv           *tsnet.Server
 	lc            *local.Client
@@ -583,6 +585,7 @@ func (n *Node) watchBus(ctx context.Context, lc *local.Client) error {
 		return err
 	}
 	defer w.Close()
+	defer n.followSelf(ctx, lc)()
 	for {
 		nt, err := w.Next()
 		if err != nil {
@@ -615,7 +618,48 @@ func (n *Node) watchBus(ctx context.Context, lc *local.Client) error {
 	}
 }
 
+// selfInterval 是重读自身信息的间隔；测试时缩短。
+var selfInterval = 10 * time.Second
+
+// followSelf 定时重读自身信息。归属、tag、名称、密钥有效期在管理后台改了之后，节点的状态并不变化。
+// 返回的函数停止它，并等它结束。
+func (n *Node) followSelf(ctx context.Context, lc *local.Client) (stop func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		t := time.NewTicker(selfInterval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+			if n.recheckSelf(ctx, lc) {
+				n.emit()
+			}
+		}
+	}()
+	return func() { cancel(); <-done }
+}
+
+// recheckSelf 重读一次自身信息，返回有没有变化。
+func (n *Node) recheckSelf(ctx context.Context, lc *local.Client) bool {
+	n.applyMu.Lock()
+	defer n.applyMu.Unlock()
+	if !n.Running() || !n.refreshSelf(ctx, lc) {
+		return false
+	}
+	if n.System() {
+		n.sysAttach() // 地址变了时换到新地址上监听
+	}
+	return true
+}
+
 func (n *Node) applyState(ctx context.Context, lc *local.Client, st ipn.State) {
+	n.applyMu.Lock()
+	defer n.applyMu.Unlock()
 	var s State
 	var problem error
 	switch st {
@@ -730,16 +774,23 @@ func (n *Node) up(ctx context.Context, srv *tsnet.Server, lc *local.Client) {
 	}
 }
 
-func (n *Node) refreshSelf(ctx context.Context, lc *local.Client) {
+// refreshSelf 从后端读取自身信息，返回有没有变化。
+func (n *Node) refreshSelf(ctx context.Context, lc *local.Client) bool {
 	sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	st, err := lc.StatusWithoutPeers(sctx)
 	if err != nil {
-		n.log.Warn("failed to read node status", "err", err)
-		return
+		if ctx.Err() == nil {
+			n.log.Warn("failed to read node status", "err", err)
+		}
+		return false
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	if ctx.Err() != nil { // 已停止或退出登录，不能再写回旧的信息
+		return false
+	}
+	old := n.snap
 	n.snap.IP, n.snap.IPv6 = "", ""
 	for _, ip := range st.TailscaleIPs {
 		if ip.Is4() && n.snap.IP == "" {
@@ -768,7 +819,7 @@ func (n *Node) refreshSelf(ctx context.Context, lc *local.Client) {
 	if st.CurrentTailnet != nil {
 		n.snap.Tailnet = st.CurrentTailnet.Name
 	}
-	n.problem = nil
+	return !reflect.DeepEqual(old, n.snap)
 }
 
 func applyRoutes(ctx context.Context, lc *local.Client, routes []string) error {
