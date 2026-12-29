@@ -23,7 +23,9 @@ import { DIR_GAP, DIR_RX, MonitorRenderer, parseFrame, parseHex, prefixWidth, re
 import { locale } from '@/i18n'
 import { m } from '@/i18n/msg'
 
-const props = defineProps<{ bridge: BridgeStatus }>()
+// remote 为串口所在的远端，不给时是本机的串口；access 插槽换掉「存取」一组
+const props = defineProps<{ bridge: BridgeStatus; remote?: string }>()
+defineSlots<{ access?(): unknown }>()
 
 // ---- 偏好（每个浏览器各自记住） ----
 const PREF_KEY = 'rsagent.term'
@@ -153,7 +155,7 @@ watch(() => prefs.view, (v) => v === 'terminal' && term?.focus())
 function connect() {
   close()
   const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-  const sock = new WebSocket(`${proto}://${location.host}/ws/term/${encodeURIComponent(props.bridge.id)}?mode=${writable.value ? 'rw' : 'ro'}&from=${at ? `${at.log}:${at.pos}` : ''}`)
+  const sock = new WebSocket(`${proto}://${location.host}/ws${props.remote ? `/remotes/${encodeURIComponent(props.remote)}` : ''}/term/${encodeURIComponent(props.bridge.id)}?mode=${writable.value ? 'rw' : 'ro'}&from=${at ? `${at.log}:${at.pos}` : ''}`)
   let started = false
   sock.binaryType = 'arraybuffer'
   sock.onopen = () => {
@@ -354,7 +356,7 @@ const adapter = ref<SerialPort>()
 async function loadAdapter() {
   try {
     const name = props.bridge.resolvedPort || props.bridge.port
-    adapter.value = (await api.serialPorts()).ports.find((p) => p.name === name)
+    adapter.value = (await api.serialPorts(props.remote)).ports.find((p) => p.name === name)
   } catch {
     // 只是补充信息，读不到就留空
   }
@@ -410,15 +412,17 @@ const monitor = computed(() => prefs.view === 'monitor')
       </div>
     </div>
     <aside class="info">
-      <Facts :title="m('serial.access')">
-        <Fact :label="m('serial.networkPort')" :value="networkHost ? `${networkHost}:${bridge.tcpPort}` : bridge.tcpPort">
-          <template #action><CopyButton :text="`${networkHost}:${bridge.tcpPort}`" :disabled="!networkHost" :why="m('tailscale.offline')" /></template>
-        </Fact>
-        <Fact :label="m('serial.localPort')" :value="bridge.localPort ? `127.0.0.1:${bridge.localPort}` : m('ui.off')">
-          <template #action><CopyButton :text="`127.0.0.1:${bridge.localPort}`" :disabled="!bridge.localPort" :why="m('ui.off')" /></template>
-        </Fact>
-        <Fact :label="m('serial.protocol')" :value="bridge.mode === 'rfc2217' ? 'RFC2217' : m('serial.rawTcp')" />
-      </Facts>
+      <slot name="access">
+        <Facts :title="m('serial.access')">
+          <Fact :label="m('serial.networkPort')" :value="networkHost ? `${networkHost}:${bridge.tcpPort}` : bridge.tcpPort">
+            <template #action><CopyButton :text="`${networkHost}:${bridge.tcpPort}`" :disabled="!networkHost" :why="m('tailscale.offline')" /></template>
+          </Fact>
+          <Fact :label="m('serial.localPort')" :value="bridge.localPort ? `127.0.0.1:${bridge.localPort}` : m('ui.off')">
+            <template #action><CopyButton :text="`127.0.0.1:${bridge.localPort}`" :disabled="!bridge.localPort" :why="m('ui.off')" /></template>
+          </Fact>
+          <Fact :label="m('serial.protocol')" :value="bridge.mode === 'rfc2217' ? 'RFC2217' : m('serial.rawTcp')" />
+        </Facts>
+      </slot>
       <Facts :title="m('serial.lines')">
         <Fact label="DTR"><SwitchBox v-model="dtr" :disabled="!canWrite" :why="whyNot" /></Fact>
         <Fact label="RTS"><SwitchBox v-model="rts" :disabled="!canWrite" :why="whyNot" /></Fact>

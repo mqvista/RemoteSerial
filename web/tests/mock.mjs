@@ -99,6 +99,13 @@ const replies = {
   'deploy/status': { os: 'windows', platform: 'windows', elevated: false, exePath: 'C:\\Program Files\\RemoteSerial\\rsagent.exe', dataDir: status.dataDir, mode: 'service', hasShell: true, task: { supported: true, installed: true, runLevel: 'Highest' }, service: { supported: true, installed: true, running: true }, firewall: { supported: true, installed: false, udpPort: 41641 }, webview2: { supported: true, installed: true, version: '142.0.3595.80' }, usbip: { supported: true, installed: true, version: '0.9.8.1' }, usbShare: { supported: true, installed: true, version: '5.3.0' }, autoLogon: { supported: true, enabled: false }, app: { supported: true, bundle: '/Applications/RemoteSerial Agent.app' } },
 }
 
+// 远端的串口，编号与本机的无关
+const far = serial('b1', 'PLC programming port', 'COM1', '19200 8E1', { tcpPort: 2217, state: 'Connected', client: 'laptop', clientKind: 'remote', clientSince: ago(640), fromDevice: 90112, toDevice: 4096, rateFromDevice: 1890, rateToDevice: 64, viewers: 1 })
+Object.assign(replies, {
+  'remotes/r1/bridges': { bridges: [far] },
+  'remotes/r1/serial/ports': { ports: [{ name: 'COM1', isUSB: true, vid: '0403', pid: '6001', chip: 'FT232R', serialNumber: 'A7003XYZ' }] },
+})
+
 /** 登录前的样子：检查登录、二维码与空表格。 */
 const fresh = structuredClone(status)
 Object.assign(fresh, { bridges: [], forwards: [], usb: [], remotes: [], update: { available: false }, firewallBlocks: false })

@@ -134,7 +134,7 @@ provide(menuKey, { narrow, open, show })
             v-for="f in r.forwards.filter((x) => x.target !== 'web' && (x.enabled || x.virtual))"
             :key="r.id + f.device"
             kid
-            :to="{ name: 'remote', params: { id: r.id } }"
+            :to="f.target === 'serial' && f.device ? { name: 'remote-serial', params: { id: r.id, device: f.device } } : { name: 'remote', params: { id: r.id } }"
             :icon="f.target === 'web' ? 'pc' : f.target"
             :label="f.name || f.device || ''"
             :meta="(r.state === 'online' && codeOff(remoteCode(r, f)) && codeText(remoteCode(r, f))) || virtualName(f.virtualPort) || (f.enabled ? ':' + f.port : '')"

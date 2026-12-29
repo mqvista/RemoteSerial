@@ -219,7 +219,7 @@ async function remove() {
       <AlertBar v-if="remote.problem && !online" :kind="remote.state === 'pairing' ? 'warn' : 'err'">{{ payloadText(remote.problem) }}</AlertBar>
       <div class="split">
         <div class="mainc">
-          <DataGrid :label="m('remote.devices')" :columns="columns" :rows="rows" :row-key="(r) => r.id" :off="(r) => !online || !!r.off" :empty="m('ui.none')">
+          <DataGrid :label="m('remote.devices')" :columns="columns" :rows="rows" :row-key="(r) => r.id" :off="(r) => !online || !!r.off" :to="(r) => (r.forward.target === 'serial' && r.forward.device && !r.gone ? { name: 'remote-serial', params: { id, device: r.forward.device } } : undefined)" :empty="m('ui.none')">
             <template #lead="{ row }"><Icon :name="row.forward.target as 'serial' | 'forward' | 'usb'" /></template>
             <template #state="{ row }"><span :class="{ err: row.bad }">{{ row.state }}</span></template>
             <template #form="{ row }">

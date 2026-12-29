@@ -58,6 +58,8 @@ function json(method: string, body: unknown): RequestInit {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
 }
 
+const at = (remote?: string) => (remote ? `/api/remotes/${encodeURIComponent(remote)}` : '/api')
+
 export const api = {
   session: () => request<SessionInfo>('/api/session'),
   login: (password: string) => request<{ authenticated: boolean }>('/api/session/login', json('POST', { password })),
@@ -137,8 +139,9 @@ export const api = {
   updateUsb: (id: string, u: { name?: string; enabled?: boolean }) => request<{ id: string }>(`/api/usb/${encodeURIComponent(id)}`, json('PATCH', u)),
   removeUsb: (id: string) => request<{ id: string }>(`/api/usb/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
-  serialPorts: () => request<{ ports: SerialPort[] }>('/api/serial/ports'),
-  bridges: () => request<{ bridges: BridgeView[] }>('/api/bridges'),
+  // remote 为远端的编号，不给时是本机
+  serialPorts: (remote?: string) => request<{ ports: SerialPort[] }>(at(remote) + '/serial/ports'),
+  bridges: (remote?: string) => request<{ bridges: BridgeView[] }>(at(remote) + '/bridges'),
   saveBridges: (bridges: BridgeConfig[]) => request<{ bridges: BridgeView[] }>('/api/bridges', json('PUT', { bridges })),
   bridgeAction: (id: string, action: 'start' | 'stop' | 'kick') =>
     request<{ bridges: BridgeView[]; problem?: MsgPayload }>(`/api/bridges/${encodeURIComponent(id)}/${action}`, { method: 'POST' }),

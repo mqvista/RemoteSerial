@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, type RouteLocationRaw } from 'vue-router'
 import Page from '@/ui/Page.vue'
 import SectionHead from '@/ui/SectionHead.vue'
 import DataGrid, { type Column } from '@/ui/DataGrid.vue'
@@ -39,7 +39,7 @@ interface Row {
   tx: string
   off: boolean
   idle: boolean
-  to: { name: string; params: Record<string, string> }
+  to: RouteLocationRaw
 }
 
 function serialRow(b: BridgeStatus): Row {
@@ -104,7 +104,7 @@ const remote = computed<Row[]>(() =>
           tx: '',
           off: !on || codeOff(code),
           idle: !on,
-          to: { name: 'remote', params: { id: r.id } },
+          to: f.target === 'serial' && f.device ? { name: 'remote-serial', params: { id: r.id, device: f.device } } : { name: 'remote', params: { id: r.id } },
         }
       }),
   ),

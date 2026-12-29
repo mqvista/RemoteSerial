@@ -11,7 +11,8 @@ const router = useRouter()
 const current = computed(() => {
   if (props.kid) return false
   const target = router.resolve(props.to)
-  return target.name === route.name && (target.params.id ?? target.params.slug) === (route.params.id ?? route.params.slug)
+  const same = target.name === route.name || (target.name === 'remote' && route.name === 'remote-serial')
+  return same && (target.params.id ?? target.params.slug) === (route.params.id ?? route.params.slug)
 })
 </script>
 

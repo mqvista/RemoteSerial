@@ -217,12 +217,17 @@ func (l *peerLink) checkUpdate(version string) (done bool, err error) {
 
 // api 返回访问远端管理接口的客户端。
 func (l *peerLink) api() *http.Client {
-	return &http.Client{Transport: &http.Transport{
+	return &http.Client{Transport: l.transport()}
+}
+
+// transport 的每条连接都通到远端的管理接口，不看请求里的主机名。
+func (l *peerLink) transport() *http.Transport {
+	return &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return l.openTarget(ctx, link.Hello{Target: link.TargetWeb})
 		},
 		DisableCompression: true,
-	}}
+	}
 }
 
 // payloadError 把远端发来的错误还原成本机的错误，由本机的界面选择语言。

@@ -97,65 +97,92 @@ func echoed(t *testing.T, c net.Conn, data []byte) {
 	}
 }
 
-// 两个实例在本机互连：被控端共享串口，控制端在本机端口上使用它。
-func TestUseRemoteSerialOnLocalPort(t *testing.T) {
-	var portMu sync.Mutex
-	var port *loopPort
-	var absent bool
-	device := func() *loopPort {
-		portMu.Lock()
-		defer portMu.Unlock()
-		return port
-	}
+// pair 是在本机互连的两个实例：被控端共享一个假串口 b1，控制端经直连使用它。
+type pair struct {
+	host    *access.Host
+	bridges *bridge.Manager
+	config  *config.Config // 被控端的
+	direct  config.Channels
+	grant   string
+
+	ctl *remote.Manager
+	dir string
+	id  string // 控制端给这台远端的编号
+
+	mu     sync.Mutex
+	port   *loopPort
+	absent bool
+}
+
+func (p *pair) device() *loopPort {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.port
+}
+
+func (p *pair) unplugged(on bool) {
+	p.mu.Lock()
+	p.absent = on
+	p.mu.Unlock()
+}
+
+func (p *pair) status() remote.Status { return p.ctl.Status()[0] }
+
+func newPair(t *testing.T, serials ...config.Bridge) *pair {
+	t.Helper()
+	p := &pair{config: config.Default(), dir: t.TempDir()}
 	old := bridge.OpenSerial
 	bridge.OpenSerial = func(string, *serial.Mode) (serial.Port, error) {
-		portMu.Lock()
-		defer portMu.Unlock()
-		if absent {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if p.absent {
 			return nil, bridge.ErrDeviceNotFound
 		}
-		port = newLoopPort()
-		return port, nil
+		p.port = newLoopPort()
+		return p.port, nil
 	}
 	t.Cleanup(func() { bridge.OpenSerial = old })
 
-	// 被控端
 	paths := config.ResolvePaths(t.TempDir())
 	log := slog.New(slog.DiscardHandler)
-	bridges := bridge.NewManager(log, nil, nil)
-	defer bridges.StopAll()
-	bridges.Apply([]config.Bridge{{ID: "b1", Name: "plc", Port: "COM9", Mode: "raw", Baud: 9600, DataBits: 8, Parity: "N", StopBits: 1, ClientPolicy: "replace", TCPPort: 1, Enabled: true}})
-	srv := web.New(web.Deps{Log: log, Config: config.Default(), Paths: paths, Bridges: bridges})
-	host, err := newAccess(paths, log, srv, bridges, forward.NewManager(forward.Options{}), usb.NewManager(usb.Options{}), "", nil, nil)
+	p.bridges = bridge.NewManager(log, nil, nil)
+	t.Cleanup(p.bridges.StopAll)
+	p.config.Bridges = append([]config.Bridge{{ID: "b1", Name: "plc", Port: "COM9", Mode: "raw", Baud: 9600, DataBits: 8, Parity: "N", StopBits: 1, ClientPolicy: "replace", TCPPort: 2217, LocalPort: freeTCPPort(t), Enabled: true}}, serials...) // 设了本机端口，通道断开时串口仍开着
+	p.bridges.Apply(p.config.Bridges)
+	srv := web.New(web.Deps{Log: log, Config: p.config, Paths: paths, Bridges: p.bridges})
+	var err error
+	if p.host, err = newAccess(paths, log, srv, p.bridges, forward.NewManager(forward.Options{}), usb.NewManager(usb.Options{}), "", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(p.host.Close)
+	p.direct = config.Channels{Direct: config.DirectChannel{Enabled: true, Bind: "127.0.0.1", Port: freeTCPPort(t)}}
+	p.host.Apply(p.direct)
+	until(t, "direct channel", func() bool { return p.host.Status().Direct.State == access.StateOnline })
+	grant, token, err := p.host.NewToken("laptop")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer host.Close()
-	direct := config.Channels{Direct: config.DirectChannel{Enabled: true, Bind: "127.0.0.1", Port: freeTCPPort(t)}}
-	host.Apply(direct)
-	until(t, "direct channel", func() bool { return host.Status().Direct.State == access.StateOnline })
-	grant, token, err := host.NewToken("laptop")
-	if err != nil {
-		t.Fatal(err)
-	}
+	p.grant = grant
 
-	// 控制端
-	dir := t.TempDir()
-	ctl, err := remote.New(remote.Options{Dir: dir, Name: "laptop"})
-	if err != nil {
+	if p.ctl, err = remote.New(remote.Options{Dir: p.dir, Name: "laptop"}); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { ctl.Close() }()
-	ds := host.Status().Direct
-	id, err := ctl.Add("", "direct://"+ds.Listen+"?fp="+ds.Fingerprint+"&token="+token, "")
-	if err != nil {
+	t.Cleanup(func() { p.ctl.Close() })
+	ds := p.host.Status().Direct
+	if p.id, err = p.ctl.Add("", "direct://"+ds.Listen+"?fp="+ds.Fingerprint+"&token="+token, ""); err != nil {
 		t.Fatal(err)
 	}
-	status := func() remote.Status { return ctl.Status()[0] }
 	until(t, "the remote and its serial port", func() bool {
-		s := status()
-		return s.State == remote.StateOnline && len(s.Info.Devices) == 1 && s.Info.Devices[0].Code == ""
+		s := p.status()
+		return s.State == remote.StateOnline && len(s.Info.Devices) == 1+len(serials) && s.Info.Devices[0].Code == ""
 	})
+	return p
+}
+
+// 控制端在本机端口上使用被控端的串口。
+func TestUseRemoteSerialOnLocalPort(t *testing.T) {
+	p := newPair(t)
+	host, ctl, id, status, device := p.host, p.ctl, p.id, p.status, p.device
 	if d := status().Info.Devices[0]; d.ID != "b1" || d.Name != "plc" || d.Kind != link.TargetSerial {
 		t.Fatalf("device %+v", d)
 	}
@@ -181,14 +208,10 @@ func TestUseRemoteSerialOnLocalPort(t *testing.T) {
 	until(t, "the client to leave", func() bool { return status().Forwards[0].Clients == 0 })
 
 	// 被控端拔掉设备：默认仍接受连接、等它插回，但控制端要看得出它不在，插回后恢复
-	portMu.Lock()
-	absent = true
-	portMu.Unlock()
+	p.unplugged(true)
 	_ = device().Close()
 	until(t, "the unplugged device to be shown", func() bool { return status().Info.Devices[0].Code == link.CodeDeviceAbsent })
-	portMu.Lock()
-	absent = false
-	portMu.Unlock()
+	p.unplugged(false)
 	until(t, "the device to come back", func() bool { return status().Info.Devices[0].Code == "" })
 
 	// RFC2217：本机改波特率与 DTR，远端串口跟着变
@@ -214,18 +237,19 @@ func TestUseRemoteSerialOnLocalPort(t *testing.T) {
 		}
 	}
 	until(t, "the offline state", func() bool { return status().State == remote.StateOffline && status().Problem != nil })
-	host.Apply(direct)
+	host.Apply(p.direct)
 	until(t, "the reconnection", func() bool { return status().State == remote.StateOnline })
 
 	// 控制端重启后按保存的内容恢复；地址与令牌不以明文落盘
 	ctl.Close()
-	files, _ := filepath.Glob(filepath.Join(dir, "*"))
+	files, _ := filepath.Glob(filepath.Join(p.dir, "*"))
 	if len(files) != 3 { // 远端列表、Tailcat 身份、直连证书
 		t.Fatalf("files %v", files)
 	}
-	if ctl, err = remote.New(remote.Options{Dir: dir, Name: "laptop"}); err != nil {
+	if ctl, err = remote.New(remote.Options{Dir: p.dir, Name: "laptop"}); err != nil {
 		t.Fatal(err)
 	}
+	p.ctl = ctl
 	until(t, "the saved remote", func() bool { return status().State == remote.StateOnline && status().Forwards[0].Listening })
 	if status().Forwards[0].Port != local {
 		t.Error("local port changed after a restart")
@@ -258,7 +282,7 @@ func TestUseRemoteSerialOnLocalPort(t *testing.T) {
 	}
 
 	// 吊销后停止重连并说明原因；重试仍被拒绝
-	if err := host.Revoke(grant); err != nil {
+	if err := host.Revoke(p.grant); err != nil {
 		t.Fatal(err)
 	}
 	refused := func() bool {

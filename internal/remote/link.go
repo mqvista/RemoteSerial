@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/http"
 	"sync"
 	"time"
 
@@ -29,6 +30,7 @@ type peerLink struct {
 	cancel context.CancelFunc
 	done   chan struct{}
 	retry  chan struct{}
+	web    *http.Transport // 供 Proxy 使用，连接在请求之间保留
 
 	mu       sync.Mutex
 	state    string
@@ -50,6 +52,8 @@ func (m *Manager) startLink(r Remote) *peerLink {
 		conns: map[*conn]struct{}{}, forwards: map[string]*forwarder{}, virtuals: map[string]*virtual{},
 	}
 	l.ctx, l.cancel = context.WithCancel(m.ctx)
+	l.web = l.transport()
+	l.web.IdleConnTimeout = 30 * time.Second
 	go func() {
 		defer close(l.done)
 		l.run()
