@@ -6,7 +6,6 @@ import CopyButton from '@/ui/CopyButton.vue'
 import Fact from '@/ui/Fact.vue'
 import Facts from '@/ui/Facts.vue'
 import SaveBar from '@/ui/SaveBar.vue'
-import Seg from '@/ui/Seg.vue'
 import Tag from '@/ui/Tag.vue'
 import Field from '@/ui/Field.vue'
 import Group from '@/ui/Group.vue'
@@ -15,10 +14,10 @@ import { channelForm } from '@/channel/form'
 import Diagnosis from '@/tailscale/Diagnosis.vue'
 import NodeSettings from '@/tailscale/NodeSettings.vue'
 import Peers from '@/tailscale/Peers.vue'
-import { showAll } from '@/tailscale/peers'
+import PeerTools from '@/tailscale/PeerTools.vue'
 import SystemSetup from '@/tailscale/SystemSetup.vue'
 import { status } from '@/stores/status'
-import { tailscaleChannelText, tailscaleLight, tailscaleStateText } from '@/stores/devices'
+import { tailnetAddress, tailscaleChannelText, tailscaleLight, tailscaleStateText } from '@/stores/devices'
 import { formatWhen } from '@/utils/format'
 import { m, payloadText } from '@/i18n/msg'
 
@@ -40,6 +39,8 @@ const needsLogin = computed(() => {
   const s = snap.value?.state
   return system.value ? s === 'NeedsLogin' : s === 'NotConfigured' || s === 'NeedsLogin' || s === 'Error'
 })
+// 交给对方填在「以地址连接」里的地址
+const address = computed(() => (running.value ? tailnetAddress(status.value) : ''))
 const light = computed(() => tailscaleLight(snap.value))
 
 // 状态与下方的步骤已经说明的，不再重复
@@ -53,7 +54,7 @@ const problem = computed(() => {
 <template>
   <Page title="Tailscale" :tabs="tabs">
     <template #tag><Tag v-if="snap" :kind="light === 'on' ? 'ok' : light === 'bad' ? 'err' : ''">{{ tailscaleChannelText(snap) }}</Tag></template>
-    <template #actions><Seg v-if="tab === 'peers'" v-model="showAll" :label="m('tailscale.peers')" :options="[{ value: false, label: m('tailscale.connectable') }, { value: true, label: m('ui.all') }]" /></template>
+    <template #actions><PeerTools v-if="tab === 'peers'" /></template>
     <template v-if="snap">
       <Peers v-if="tab === 'peers'" />
       <NodeSettings v-else-if="tab === 'settings'" :snap="snap" />
@@ -63,6 +64,9 @@ const problem = computed(() => {
           <Group v-if="access" :title="m('channel.incoming')">
             <Field :label="m('channel.allow')"><SwitchBox v-model="form.enabled" /></Field>
           </Group>
+          <Group :title="m('channel.localAddress')">
+            <Field :label="m('ui.address')"><span class="mono">{{ address || '–' }}</span><CopyButton :text="address" :disabled="!address" :why="tailscaleStateText(snap)" /></Field>
+          </Group>
           <SystemSetup v-if="system" :snap="snap" />
           <LoginPanel v-if="needsLogin && access?.channels.tailscale.enabled !== false" :snap="snap" />
           <Diagnosis v-else :disabled="!running || system" :why="system ? m('tailscale.netcheckElsewhere') : tailscaleStateText(snap)" />
@@ -70,7 +74,7 @@ const problem = computed(() => {
         <aside class="info">
           <Facts :title="m('tailscale.node')">
             <Fact :label="m('tailscale.source')" :value="system ? m('tailscale.localFound') : m('tailscale.embedded')" />
-            <Fact :label="m('ui.name')" :value="snap.dnsName || snap.hostname">
+            <Fact :label="m('ui.name')" :value="snap.dnsName?.split('.')[0] || snap.hostname">
               <template #action><CopyButton :text="snap.dnsName" :disabled="!snap.dnsName" :why="tailscaleStateText(snap)" /></template>
             </Fact>
             <Fact label="IPv4" :value="snap.ip">

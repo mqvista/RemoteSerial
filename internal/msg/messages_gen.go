@@ -1077,7 +1077,7 @@ func RemoteFingerprintMismatch() Msg {
 	return Msg{Code: "remote.fingerprintMismatch"}
 }
 
-// RemoteFound: Found on Tailscale
+// RemoteFound: Devices on Tailscale
 func RemoteFound() Msg {
 	return Msg{Code: "remote.found"}
 }
@@ -2147,11 +2147,6 @@ func TailscaleNodeName() Msg {
 	return Msg{Code: "tailscale.nodeName"}
 }
 
-// TailscaleNotAgent: rsagent was not found on this device
-func TailscaleNotAgent() Msg {
-	return Msg{Code: "tailscale.notAgent"}
-}
-
 // TailscaleNotConfigured: Not logged in
 func TailscaleNotConfigured() Msg {
 	return Msg{Code: "tailscale.notConfigured"}
@@ -2715,6 +2710,11 @@ func UiPort() Msg {
 // UiPorts: Ports
 func UiPorts() Msg {
 	return Msg{Code: "ui.ports"}
+}
+
+// UiRefresh: Refresh
+func UiRefresh() Msg {
+	return Msg{Code: "ui.refresh"}
 }
 
 // UiRemove: Remove

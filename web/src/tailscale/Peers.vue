@@ -8,11 +8,11 @@ import { api } from '@/api'
 import type { Peer, PingResult } from '@/api'
 import { status } from '@/stores/status'
 import { tailscaleStateText } from '@/stores/devices'
-import { peerName, showAll, usePeers } from './peers'
+import { peerName, searching, showAll, usePeers } from './peers'
 import { formatBytes, listText, systemName } from '@/utils/format'
 import { m } from '@/i18n/msg'
 
-const { peers, searching, connecting, connect } = usePeers()
+const { peers, connecting, connect } = usePeers()
 const rows = computed(() => (peers.value ?? []).filter((p) => showAll.value || p.address))
 const empty = computed(() => {
   const s = status.value
@@ -64,7 +64,7 @@ const columns = computed<Column<Peer>[]>(() => [
     <template #lead><Icon name="pc" /></template>
     <template #act="{ row }">
       <span class="set">
-        <Btn :busy="connecting === row.ip" :disabled="!row.address" :why="row.online ? m('tailscale.notAgent') : m('ui.offline')" @click="connect(row)">{{ row.remote ? m('ui.view') : m('remote.connect') }}</Btn>
+        <Btn :busy="connecting === row.ip" :disabled="!row.online && !row.remote" :why="m('ui.offline')" @click="connect(row)">{{ row.remote ? m('ui.view') : m('remote.connect') }}</Btn>
         <Btn :busy="testing === row.ip" :disabled="!row.online" :why="m('ui.offline')" @click="ping(row)">{{ m('ui.test') }}</Btn>
       </span>
     </template>

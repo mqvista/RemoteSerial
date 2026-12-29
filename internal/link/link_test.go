@@ -11,10 +11,14 @@ import (
 func TestParseAddress(t *testing.T) {
 	fp := strings.Repeat("ab", 32)
 	for in, want := range map[string]Address{
-		"ts://plant-3":                                              {Channel: ChannelTailscale, Host: "plant-3", Port: 80},
-		"ts://plant-3:7890/":                                        {Channel: ChannelTailscale, Host: "plant-3", Port: 7890},
-		"direct://192.0.2.5?fp=" + fp:                               {Channel: ChannelDirect, Host: "192.0.2.5", Port: DefaultPort, Fingerprint: fp},
-		"direct://[2001:db8::1]:9000?fp=" + fp:                      {Channel: ChannelDirect, Host: "2001:db8::1", Port: 9000, Fingerprint: fp},
+		"ts://plant-3":                         {Channel: ChannelTailscale, Host: "plant-3", Port: 80},
+		"ts://plant-3:7890/":                   {Channel: ChannelTailscale, Host: "plant-3", Port: 7890},
+		"plant-3.example.ts.net":               {Channel: ChannelTailscale, Host: "plant-3.example.ts.net", Port: 80},
+		"100.64.0.21":                          {Channel: ChannelTailscale, Host: "100.64.0.21", Port: 80},
+		"fd7a:115c:a1e0::12":                   {Channel: ChannelTailscale, Host: "fd7a:115c:a1e0::12", Port: 80},
+		"http://plant-3:7890/":                 {Channel: ChannelTailscale, Host: "plant-3", Port: 7890},
+		"direct://192.0.2.5?fp=" + fp:          {Channel: ChannelDirect, Host: "192.0.2.5", Port: DefaultPort, Fingerprint: fp},
+		"direct://[2001:db8::1]:9000?fp=" + fp: {Channel: ChannelDirect, Host: "2001:db8::1", Port: 9000, Fingerprint: fp},
 		" direct://h:1?fp=" + strings.ToUpper(fp) + "&token=rst_x ": {Channel: ChannelDirect, Host: "h", Port: 1, Fingerprint: fp, Token: "rst_x"},
 	} {
 		got, err := ParseAddress(in)
@@ -29,7 +33,7 @@ func TestParseAddress(t *testing.T) {
 		}
 	}
 	// 没有完整指纹的直连地址不能接受：那会在未确认对端时发出令牌
-	for _, in := range []string{"", "direct://h:1", "direct://h:1?fp=abcd1234", "direct://h:99999?fp=" + fp, "tcnonsense", "192.0.2.5:7891", "ts://"} {
+	for _, in := range []string{"", "direct://h:1", "direct://h:1?fp=abcd1234", "direct://h:99999?fp=" + fp, "tcnonsense", "192.0.2.5:7891", "192.168.1.5", "https://plant-3/", "plant 3", "usb://x", "ts://"} {
 		if got, err := ParseAddress(in); err == nil {
 			t.Errorf("%q accepted: %+v", in, got)
 		}

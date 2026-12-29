@@ -139,7 +139,8 @@ type peerView struct {
 	Remote  string `json:"remote,omitempty"`  // 已经保存为远端时的编号
 }
 
-// GET /api/tailscale/peers。searching 表示还在询问哪些设备运行着 rsagent，稍后再读会更全。
+// GET /api/tailscale/peers。searching 表示还在询问哪些设备运行着 rsagent，稍后再读会更全。带 refresh=1 时
+// 立即重新询问，不用一分钟内的旧结果。
 func (s *Server) handleTailscalePeers(w http.ResponseWriter, r *http.Request) {
 	peers, err := s.deps.Node.Peers(r.Context())
 	if err != nil {
@@ -154,7 +155,7 @@ func (s *Server) handleTailscalePeers(w http.ResponseWriter, r *http.Request) {
 				ips = append(ips, p.IP)
 			}
 		}
-		found, searching = s.remotes.Discover(ips)
+		found, searching = s.remotes.Discover(ips, r.URL.Query().Get("refresh") == "1")
 	}
 	out := make([]peerView, 0, len(peers))
 	for _, p := range peers {

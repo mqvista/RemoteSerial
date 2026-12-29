@@ -13,7 +13,7 @@ import type { IconName } from '@/ui/icons'
 import { api } from '@/api'
 import type { BridgeStatus, ForwardStatus, UsbStatus } from '@/api'
 import { connected, error, status } from '@/stores/status'
-import { bridgeName, bridgePort, channelLight, channelNames, channelStateText, channelUsers, clientVia, codeOff, codeText, forwardName, forwardText, forwardUsers, pathText, remoteCode, remoteName, serialUse, subnets, subnetSlug, tailscaleLight, tailscaleChannelText, usbUse, useText, virtualName } from '@/stores/devices'
+import { bridgeName, bridgePort, channelLight, channelNames, channelStateText, channelUsers, clientVia, codeOff, codeText, forwardName, forwardText, forwardUsers, pathText, remoteCode, remoteName, serialUse, subnets, subnetSlug, tailnetAddress, tailscaleLight, tailscaleChannelText, usbUse, useText, virtualName } from '@/stores/devices'
 import { formatRate, sinceText } from '@/utils/format'
 import { m } from '@/i18n/msg'
 
@@ -142,7 +142,7 @@ const channels = computed<ChannelRow[]>(() => {
   const ts = status.value?.tailscale
   const a = access.value
   return [
-    { id: 'tailscale', name: 'Tailscale', light: tailscaleLight(ts), state: tailscaleChannelText(ts), path: ts?.homeRelay ? pathText('', ts.homeRelay) : '', address: ts?.ip ?? '', users: channelUsers('tailscale'), copy: ts?.ip ? async () => ts.ip! : undefined },
+    { id: 'tailscale', name: 'Tailscale', light: tailscaleLight(ts), state: tailscaleChannelText(ts), path: ts?.homeRelay ? pathText('', ts.homeRelay) : '', address: ts?.ip ?? '', users: channelUsers('tailscale'), copy: tailscaleLight(ts) === 'on' ? async () => tailnetAddress(status.value) : undefined },
     { id: 'tailcat', name: 'Tailcat', light: channelLight(a?.tailcat.state ?? 'off'), state: channelStateText(a?.tailcat.state ?? 'off'), path: a?.tailcat.region ? pathText('', a.tailcat.region) : '', address: a?.tailcat.key ?? '', users: channelUsers('tailcat'), copy: a?.tailcat.state === 'online' ? firstAddress('tailcat') : undefined },
     { id: 'direct', name: channelNames.direct(), light: channelLight(a?.direct.state ?? 'off'), state: channelStateText(a?.direct.state ?? 'off'), path: '', address: a?.direct.listen ?? '', users: channelUsers('direct'), copy: a?.direct.state === 'online' ? firstAddress('direct') : undefined },
   ]

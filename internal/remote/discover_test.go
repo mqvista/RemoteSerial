@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -26,9 +27,12 @@ func TestDiscover(t *testing.T) {
 	defer agent.Close()
 	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "hello") }))
 	defer other.Close()
+	var mu sync.Mutex
 	servers := map[string]string{"100.64.0.1:7890": agent.Listener.Addr().String(), "100.64.0.2:80": other.Listener.Addr().String()}
 	m, err := New(Options{Dir: t.TempDir(), DialTailnet: func(ctx context.Context, network, addr string) (net.Conn, error) {
+		mu.Lock()
 		to, ok := servers[addr]
+		mu.Unlock()
 		if !ok {
 			return nil, io.ErrUnexpectedEOF
 		}
@@ -39,15 +43,31 @@ func TestDiscover(t *testing.T) {
 	}
 	defer m.Close()
 	ips := []string{"100.64.0.1", "100.64.0.2", "100.64.0.3"}
-	found, searching := m.Discover(ips)
+	found, searching := m.Discover(ips, false)
 	if len(found) != 0 || !searching {
 		t.Fatalf("before the answers: %v %v", found, searching)
 	}
 	for end := time.Now().Add(5 * time.Second); searching && time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
-		found, searching = m.Discover(ips)
+		found, searching = m.Discover(ips, false)
 	}
 	if searching || len(found) != 1 || found["100.64.0.1"] != 7890 {
 		t.Fatalf("found %v, searching %v", found, searching)
+	}
+	// 之后才启动的，重新搜索就能看到，不必等旧结果过期
+	mu.Lock()
+	servers["100.64.0.3:80"] = agent.Listener.Addr().String()
+	mu.Unlock()
+	if found, searching = m.Discover(ips, false); searching || len(found) != 1 {
+		t.Fatalf("asked again too early: %v %v", found, searching)
+	}
+	if found, searching = m.Discover(ips, true); !searching || len(found) != 1 {
+		t.Fatalf("searching again: %v %v", found, searching)
+	}
+	for end := time.Now().Add(5 * time.Second); searching && time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		found, searching = m.Discover(ips, false)
+	}
+	if searching || len(found) != 2 {
+		t.Fatalf("after searching again: %v %v", found, searching)
 	}
 	if p := h.Status().Pending; len(p) != 0 {
 		t.Fatalf("asking left a request: %+v", p)

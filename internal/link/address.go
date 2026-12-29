@@ -3,11 +3,13 @@ package link
 import (
 	"encoding/hex"
 	"net"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
 
 	"github.com/tailscale/tailcat"
+	"tailscale.com/net/tsaddr"
 
 	"rsagent/internal/msg"
 )
@@ -24,6 +26,8 @@ const (
 //	tc…                                      Tailcat 地址（含预共享密钥，整串都是秘密）
 //	direct://主机:端口?fp=<SHA-256>&token=…   直连，fp 是证书指纹，缺一不可
 //	ts://节点名[:端口]                        tailnet 中的另一台 rsagent，端口是它的管理界面端口
+//
+// 从 Tailscale 或浏览器里复制来的节点名、tailnet 地址与 http:// 网址也当作第三种。
 type Address struct {
 	Channel     string
 	Host        string // Tailcat 为空
@@ -53,7 +57,25 @@ func ParseAddress(s string) (Address, error) {
 		}
 		return Address{Channel: ChannelTailcat, Tailcat: s}, nil
 	}
-	return Address{}, msg.AddressUnknown()
+	return parseNode(strings.TrimSuffix(strings.TrimPrefix(s, "http://"), "/"))
+}
+
+// parseNode 解析没有写通道的节点名或地址。不在 tailnet 里的 IP 不接受：那是局域网地址，要用带指纹的直连地址。
+func parseNode(s string) (Address, error) {
+	host, port, err := splitHostPort(s, 80)
+	if err != nil {
+		return Address{}, msg.AddressUnknown()
+	}
+	if ip, err := netip.ParseAddr(host); err == nil {
+		if !tsaddr.IsTailscaleIP(ip) {
+			return Address{}, msg.AddressUnknown()
+		}
+	} else if strings.ContainsFunc(host, func(r rune) bool {
+		return !(r == '-' || r == '.' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z')
+	}) {
+		return Address{}, msg.AddressUnknown()
+	}
+	return Address{Channel: ChannelTailscale, Host: host, Port: port}, nil
 }
 
 func parseDirect(s string) (Address, error) {

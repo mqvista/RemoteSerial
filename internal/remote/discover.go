@@ -27,11 +27,12 @@ type probe struct {
 	port   int // 0 为没有答复
 	at     time.Time
 	asking bool
+	wanted bool // 使用者要求重新搜索，正在等这一次的结果
 }
 
 // Discover 返回这些 tailnet 地址中运行着 rsagent 的，以及它们的管理端口。没有问过的在后台去问，
-// searching 表示还有第一次的结果没有回来。
-func (m *Manager) Discover(ips []string) (found map[string]int, searching bool) {
+// searching 表示还有第一次的结果没有回来。again 为真时不等旧结果过期，全部再问一次，这时 searching 指这一次。
+func (m *Manager) Discover(ips []string, again bool) (found map[string]int, searching bool) {
 	found = map[string]int{}
 	if m.o.DialTailnet == nil {
 		return found, false
@@ -44,14 +45,15 @@ func (m *Manager) Discover(ips []string) (found map[string]int, searching bool) 
 			p = &probe{}
 			m.probes[ip] = p
 		}
-		if !p.asking && time.Since(p.at) > probeAgain && m.ctx.Err() == nil {
+		p.wanted = p.wanted || again
+		if !p.asking && (again || time.Since(p.at) > probeAgain) && m.ctx.Err() == nil {
 			p.asking = true
 			m.background.Go(func() { m.probe(ip) })
 		}
 		if p.port != 0 {
 			found[ip] = p.port
 		}
-		searching = searching || p.at.IsZero()
+		searching = searching || p.at.IsZero() || p.wanted
 	}
 	return found, searching
 }

@@ -429,7 +429,6 @@ export interface MessageParams {
   'tailscale.noSpace': { path: string | number; free: string | number; need: string | number }
   'tailscale.node': undefined
   'tailscale.nodeName': undefined
-  'tailscale.notAgent': undefined
   'tailscale.notConfigured': undefined
   'tailscale.notInstalled': undefined
   'tailscale.notReady': undefined
@@ -543,6 +542,7 @@ export interface MessageParams {
   'ui.optional': undefined
   'ui.port': undefined
   'ui.ports': undefined
+  'ui.refresh': undefined
   'ui.remove': undefined
   'ui.result': undefined
   'ui.revert': undefined

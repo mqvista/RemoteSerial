@@ -1,7 +1,7 @@
 // 由状态得出界面上要说的话：一个串口现在怎样、谁在用、经哪个通道；一台远端、一个通道现在怎样。
 import { ref } from 'vue'
 import { api } from '@/api'
-import type { BridgeStatus, Channel, ChannelState, ForwardStatus, RemoteStatus, RouteStatus, TailscaleSnapshot, UsbStatus } from '@/api'
+import type { BridgeStatus, Channel, ChannelState, ForwardStatus, RemoteStatus, RouteStatus, Status, TailscaleSnapshot, UsbStatus } from '@/api'
 import { status } from './status'
 import { m, payloadText } from '@/i18n/msg'
 
@@ -102,6 +102,12 @@ export function tailscaleStateText(t?: TailscaleSnapshot): string {
 
 /** 作为通道的状态：没有允许连入时，节点在线也算未开启。 */
 export const tailscaleChannelText = (t?: TailscaleSnapshot) => (tsAllowed() ? tailscaleStateText(t) : m('channel.off'))
+
+/** 本机在 tailnet 中的地址，对方填它就能连来。没有地址时为空。 */
+export function tailnetAddress(s: Status | null): string {
+  const host = s?.tailscale.dnsName || s?.tailscale.ip
+  return s && host ? `ts://${host}:${s.webPort}` : ''
+}
 
 /** 远端的一个设备为什么用不了，由远端给出；能用或不知道时为空。 */
 export function remoteCode(r: RemoteStatus, f: { target: string; device?: string }): string {

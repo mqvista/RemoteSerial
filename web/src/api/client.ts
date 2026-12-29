@@ -89,7 +89,7 @@ export const api = {
   tailscaleStart: () => request<TailscaleSnapshot>('/api/tailscale/start', { method: 'POST' }),
   tailscaleStop: () => request<TailscaleSnapshot>('/api/tailscale/stop', { method: 'POST' }),
   tailscaleLogout: () => request<TailscaleSnapshot>('/api/tailscale/logout', { method: 'POST' }),
-  tailscalePeers: () => request<{ peers: Peer[]; searching: boolean }>('/api/tailscale/peers'),
+  tailscalePeers: (again = false) => request<{ peers: Peer[]; searching: boolean }>('/api/tailscale/peers' + (again ? '?refresh=1' : '')),
   ping: (ip: string) => request<{ results: PingResult[] }>('/api/tailscale/ping', json('POST', { ip })),
   netcheck: () => request<NetcheckReport>('/api/tailscale/netcheck'),
   tailscaleLoginInteractive: () => request<TailscaleSnapshot>('/api/tailscale/login-interactive', { method: 'POST' }),

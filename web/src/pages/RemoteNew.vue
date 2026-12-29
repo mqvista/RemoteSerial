@@ -14,15 +14,16 @@ import { toast } from '@/ui/feedback'
 import { api, type Peer } from '@/api'
 import { refresh, status } from '@/stores/status'
 import { tailscaleStateText } from '@/stores/devices'
-import { peerName, usePeers } from '@/tailscale/peers'
+import PeerTools from '@/tailscale/PeerTools.vue'
+import { peerName, searching, showAll, usePeers } from '@/tailscale/peers'
 import { systemName } from '@/utils/format'
 import { m } from '@/i18n/msg'
 
 const router = useRouter()
 
 // ---- tailnet 中运行着 rsagent 的设备 ----
-const { peers, searching, connecting, connect } = usePeers()
-const found = computed(() => (peers.value ?? []).filter((p) => p.address))
+const { peers, connecting, connect } = usePeers()
+const found = computed(() => (peers.value ?? []).filter((p) => showAll.value || p.address))
 const empty = computed(() => {
   const s = status.value
   if (s && s.tailscale.state !== 'Running') return tailscaleStateText(s.tailscale)
@@ -54,11 +55,11 @@ async function add() {
 
 <template>
   <Page :title="m('remote.addTitle')">
-    <SectionHead :title="m('remote.found')" :count="found.length" />
-    <DataGrid :label="m('remote.found')" :columns="columns" :rows="found" :row-key="(p) => p.ip" :empty="empty">
+    <SectionHead :title="m('remote.found')" :count="found.length"><PeerTools /></SectionHead>
+    <DataGrid :label="m('remote.found')" :columns="columns" :rows="found" :row-key="(p) => p.ip" :off="(p) => !p.online" :empty="empty">
       <template #lead><Icon name="pc" /></template>
       <template #act="{ row }">
-        <span class="set"><Btn :busy="connecting === row.ip" @click="connect(row)">{{ row.remote ? m('ui.view') : m('remote.connect') }}</Btn></span>
+        <span class="set"><Btn :busy="connecting === row.ip" :disabled="!row.online && !row.remote" :why="m('ui.offline')" @click="connect(row)">{{ row.remote ? m('ui.view') : m('remote.connect') }}</Btn></span>
       </template>
     </DataGrid>
     <Group :title="m('remote.byAddress')">
