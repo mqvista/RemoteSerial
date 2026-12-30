@@ -1,11 +1,3 @@
-- 遠端的序列埠拔掉後，清單中顯示「未接上」並變灰，不再顯示閒置；使用時才開啟的序列埠也一樣。被控端要更新到這一版
-- 遠端的序列埠有自己的頁面：在自己的電腦上直接監看與收發，不必開啟對方的管理介面；也可以修改鮑率等常用設定、停止共用或中斷使用者（對方要更新到這一版）
-- 監看序列埠時，網路停頓或斷線後會接著顯示，不再清空畫面；補不回來的部分標明缺漏了多少位元組
-- 連接遠端時可以重新搜尋 Tailscale 上的裝置，並可對沒有列出的節點直接嘗試連線；Tailscale 頁顯示要交給對方的位址，節點名稱與 Tailscale IP 也可以直接貼上
-- Tailscale 的歸屬等資訊變更後會自動更新
+- 工作列上的圖示有時會變成灰色的通用圖示，已修正
 
-- When a remote serial port is unplugged, the list now shows it as not connected instead of idle, including ports that are opened only on use. The computer sharing the port has to be updated to this version
-- Every remote serial port has its own page: watch its traffic and send to it from your own computer, without opening the admin page of the other side. The baud rate and other common settings can be changed there too, once the other side is updated to this version
-- Watching a serial port continues where it left off after the network stalls or drops, without clearing the screen; whatever cannot be recovered is marked with the number of missing bytes
-- When connecting to a remote device you can search Tailscale again and try nodes that were not found. The Tailscale page shows the address to give to the other side, and a node name or Tailscale IP can be pasted as is
-- The owner and other details of the Tailscale node update by themselves
+- Fixed the taskbar icon sometimes turning into the gray generic one

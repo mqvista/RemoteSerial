@@ -130,10 +130,15 @@ var (
 		_ = windows.GetModuleHandleEx(0, nil, &inst)
 		const idcArrow = 32512
 		cursor, _, _ := procLoadCursorW.Call(0, idcArrow)
+		big, small := loadIcon(iconSize(0, iconBig)), loadIcon(iconSize(0, iconSmall))
 		for name, proc := range map[string]uintptr{windowClass: windows.NewCallback(windowProc), webHostClass: procDefWindowProcW.Addr()} {
 			n, _ := windows.UTF16PtrFromString(name)
 			wc := wndClassEx{wndProc: proc, instance: uintptr(inst), cursor: cursor, className: n}
 			wc.size = uint32(unsafe.Sizeof(wc))
+			if name == windowClass {
+				// 任务栏向窗口要图标而窗口没有及时回应时（如刚从睡眠中恢复）改用这里的；没有的话显示成系统的灰色通用图标
+				wc.icon, wc.iconSm = big, small
+			}
 			_, _, _ = procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc)))
 		}
 	})
@@ -337,6 +342,7 @@ func windowProc(hwnd, msg, wp, lp uintptr) uintptr {
 		wmEraseBkgnd    = 0x0014
 		wmNCLButtonDown = 0x00A1
 		wmTimer         = 0x0113
+		wmDPIChanged    = 0x02E0
 		wmMoving        = 0x0216
 	)
 	w := current
@@ -391,6 +397,8 @@ func windowProc(hwnd, msg, wp, lp uintptr) uintptr {
 	case wmSize:
 		w.layout()
 		return 0
+	case wmDPIChanged:
+		setWindowIcon(hwnd)
 	case wmMove, wmMoving:
 		if w.embedded {
 			_ = w.chromium.NotifyParentWindowPositionChanged()

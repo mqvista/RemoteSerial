@@ -296,22 +296,29 @@ func bringToFront(hwnd uintptr) {
 	_, _, _ = procSetForegroundWindow.Call(hwnd)
 }
 
-// setWindowIcon 按窗口所在显示器的缩放比例，从嵌入的 ICO 里取大小合适的图设为窗口图标。
+// WM_SETICON 的两种图标。
+const (
+	iconSmall = 0
+	iconBig   = 1
+)
+
+// iconSize 返回窗口所在显示器缩放比例下的图标边长；hwnd 为 0 时按主显示器。
+func iconSize(hwnd, which uintptr) int {
+	const smCXIcon, smCXSmall = 11, 49
+	if which == iconBig {
+		return metricForWindow(hwnd, smCXIcon, 32)
+	}
+	return metricForWindow(hwnd, smCXSmall, 16)
+}
+
+// setWindowIcon 按窗口所在显示器的缩放比例，从嵌入的 ICO 里取大小合适的图设为窗口图标，换下的释放。
 func setWindowIcon(hwnd uintptr) {
-	const (
-		wmSetIcon = 0x0080
-		iconSmall = 0
-		iconBig   = 1
-		smCXIcon  = 11
-		smCXSmall = 49
-	)
-	for _, e := range []struct {
-		metric uintptr
-		base   int // 100% 缩放时的边长
-		which  uintptr
-	}{{smCXIcon, 32, iconBig}, {smCXSmall, 16, iconSmall}} {
-		if h := loadIcon(metricForWindow(hwnd, e.metric, e.base)); h != 0 {
-			_, _, _ = procSendMessageW.Call(hwnd, wmSetIcon, e.which, h)
+	const wmSetIcon = 0x0080
+	for _, which := range []uintptr{iconBig, iconSmall} {
+		if h := loadIcon(iconSize(hwnd, which)); h != 0 {
+			if old, _, _ := procSendMessageW.Call(hwnd, wmSetIcon, which, h); old != 0 {
+				_, _, _ = procDestroyIcon.Call(old)
+			}
 		}
 	}
 }
