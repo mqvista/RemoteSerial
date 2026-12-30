@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -14,7 +16,9 @@ import (
 	"rsagent/internal/config"
 	"rsagent/internal/forward"
 	"rsagent/internal/link"
+	"rsagent/internal/msg"
 	"rsagent/internal/remote"
+	"rsagent/internal/tsnode"
 	"rsagent/internal/usb"
 	"rsagent/internal/web"
 )
@@ -207,6 +211,44 @@ func TestUseRemoteForwardOnLocalPort(t *testing.T) {
 	}
 	ends("the client of a revoked grant", c)
 	ends("the target of a revoked grant", target)
+}
+
+// 网络串口不能连到本程序自己：原始 TCP 没有协商，连到管理端口就等于以本机使用者的身份操作。
+func TestNetworkSerialRefusesOwnPorts(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	other, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	port := func(l net.Listener) int { return l.Addr().(*net.TCPAddr).Port }
+	cfg := config.Default()
+	dial := dialSerial(tsnode.New(tsnode.Config{StateDir: t.TempDir()}, slog.New(slog.DiscardHandler), tsnode.Hooks{}), cfg)
+	try := func(host string, l net.Listener) error {
+		c, err := dial(context.Background(), "tcp", net.JoinHostPort(host, strconv.Itoa(port(l))))
+		if err == nil {
+			_ = c.Close()
+		}
+		return err
+	}
+	cfg.Listen = ln.Addr().String()
+	for _, host := range []string{"127.0.0.1", "localhost"} {
+		if err := try(host, ln); !errors.Is(err, msg.SerialOwnPort()) {
+			t.Errorf("the admin port as %s: %v", host, err)
+		}
+	}
+	cfg.Listen = "127.0.0.1:7890"
+	cfg.Bridges = []config.Bridge{{ID: "b1", LocalPort: port(ln), TCPPort: port(other)}}
+	if err := try("127.0.0.1", ln); !errors.Is(err, msg.SerialOwnPort()) {
+		t.Errorf("a local port: %v", err)
+	}
+	if err := try("127.0.0.1", other); err != nil { // 网络端口只监听在 tailnet 地址上
+		t.Errorf("another program: %v", err)
+	}
 }
 
 func TestOwnAdmin(t *testing.T) {

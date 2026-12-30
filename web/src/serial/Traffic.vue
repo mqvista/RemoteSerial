@@ -18,6 +18,7 @@ import { toast } from '@/ui/feedback'
 import { api } from '@/api'
 import type { BridgeStatus, SerialPort } from '@/api'
 import { status } from '@/stores/status'
+import { isRaw } from '@/stores/devices'
 import { formatBytes, listText } from '@/utils/format'
 import { DIR_GAP, DIR_RX, MonitorRenderer, parseFrame, parseHex, prefixWidth, readRows, type TrafficRecord } from '@/utils/monitor'
 import { locale } from '@/i18n'
@@ -375,6 +376,7 @@ const endings = computed(() => [
   { value: '' as const, label: m('traffic.noEnding') },
 ])
 const monitor = computed(() => prefs.view === 'monitor')
+const noLines = computed(() => isRaw(props.bridge.port))
 </script>
 
 <template>
@@ -424,9 +426,9 @@ const monitor = computed(() => prefs.view === 'monitor')
         </Facts>
       </slot>
       <Facts :title="m('serial.lines')">
-        <Fact label="DTR"><SwitchBox v-model="dtr" :disabled="!canWrite" :why="whyNot" /></Fact>
-        <Fact label="RTS"><SwitchBox v-model="rts" :disabled="!canWrite" :why="whyNot" /></Fact>
-        <Fact label="Break"><Btn :disabled="!canWrite" :why="whyNot" @click="command({ type: 'break' })">{{ m('traffic.send') }}</Btn></Fact>
+        <Fact label="DTR"><SwitchBox v-model="dtr" :disabled="!canWrite || noLines" :why="noLines ? m('serial.rawOnly') : whyNot" /></Fact>
+        <Fact label="RTS"><SwitchBox v-model="rts" :disabled="!canWrite || noLines" :why="noLines ? m('serial.rawOnly') : whyNot" /></Fact>
+        <Fact label="Break"><Btn :disabled="!canWrite || noLines" :why="noLines ? m('serial.rawOnly') : whyNot" @click="command({ type: 'break' })">{{ m('traffic.send') }}</Btn></Fact>
       </Facts>
       <Facts :title="m('serial.totals')">
         <Fact :label="m('serial.rx')" :value="formatBytes(bridge.fromDevice)" />

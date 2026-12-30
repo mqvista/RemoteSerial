@@ -3,7 +3,10 @@ package tsnode
 import (
 	"context"
 	"net"
+	"net/netip"
 	"strings"
+
+	"tailscale.com/net/tsaddr"
 
 	"rsagent/internal/msg"
 )
@@ -34,6 +37,24 @@ func (n *Node) Dial(ctx context.Context, network, addr string) (net.Conn, error)
 		}
 	}
 	return (&net.Dialer{}).DialContext(ctx, network, net.JoinHostPort(host, port))
+}
+
+// DialAny 连接任意主机：tailnet 中的其他节点经节点连，其余用 d 经系统的网络。内置节点的地址与节点名，系统自己连不上。
+func (n *Node) DialAny(ctx context.Context, d *net.Dialer, network, addr string) (net.Conn, error) {
+	if host, _, err := net.SplitHostPort(addr); err == nil && n.Running() && n.inTailnet(ctx, host) {
+		return n.Dial(ctx, network, addr)
+	}
+	return d.DialContext(ctx, network, addr)
+}
+
+// inTailnet 报告 host 是不是 tailnet 中的另一个节点。
+func (n *Node) inTailnet(ctx context.Context, host string) bool {
+	if ip, err := netip.ParseAddr(host); err == nil {
+		s := n.Snapshot()
+		return tsaddr.IsTailscaleIP(ip) && ip.String() != s.IP && ip.String() != s.IPv6
+	}
+	peers, err := n.Peers(ctx)
+	return err == nil && peerIP(peers, host) != ""
 }
 
 // peerIP 按完整域名或它的第一段查找节点。

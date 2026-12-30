@@ -94,7 +94,7 @@ export interface BridgeStatus {
   localPort?: number
   mode: string
   baud: number
-  active: string
+  active: string // 不知道时为空
   paramsBy: string
   dtr: boolean
   rts: boolean
@@ -122,7 +122,7 @@ export interface PortMatch {
 export interface BridgeConfig {
   id: string
   name: string
-  port: string
+  port: string // 网络串口为 rfc2217:// 或 socket:// 加主机:端口
   match?: PortMatch | null
   baud: number
   dataBits: number

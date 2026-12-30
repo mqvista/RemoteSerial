@@ -200,6 +200,11 @@ func normalizeBridge(b *config.Bridge) {
 	b.ID = strings.TrimSpace(b.ID)
 	b.Name = strings.TrimSpace(b.Name)
 	b.Port = strings.TrimSpace(b.Port)
+	for _, scheme := range []string{config.NetScheme, config.RawScheme} {
+		if n := len(scheme); len(b.Port) >= n && strings.EqualFold(b.Port[:n], scheme) {
+			b.Port, b.Match = scheme+strings.ToLower(strings.TrimSpace(strings.TrimSuffix(b.Port[n:], "/"))), nil
+		}
+	}
 	b.Parity = strings.ToUpper(strings.TrimSpace(b.Parity))
 	if b.Parity == "" {
 		b.Parity = "N"

@@ -297,10 +297,12 @@ export interface MessageParams {
   'serial.noPort': { name: string | number }
   'serial.notFound': undefined
   'serial.notOpen': undefined
+  'serial.notRfc2217': { address: string | number }
   'serial.openAlways': undefined
   'serial.openOnUse': undefined
   'serial.openWhen': undefined
   'serial.openedOnUse': undefined
+  'serial.ownPort': undefined
   'serial.params': undefined
   'serial.parity': undefined
   'serial.parityEven': undefined
@@ -309,6 +311,7 @@ export interface MessageParams {
   'serial.portConflict': { name: string | number; other: string | number; port: string | number }
   'serial.portMissing': undefined
   'serial.protocol': undefined
+  'serial.rawOnly': undefined
   'serial.rawTcp': undefined
   'serial.recordings': undefined
   'serial.reject': undefined
@@ -319,6 +322,7 @@ export interface MessageParams {
   'serial.secondsUnit': undefined
   'serial.serialNumber': undefined
   'serial.serialPort': undefined
+  'serial.source': undefined
   'serial.startSharing': undefined
   'serial.startsLater': undefined
   'serial.stopBits': { count: string | number }
@@ -330,6 +334,7 @@ export interface MessageParams {
   'serial.traffic': undefined
   'serial.tx': undefined
   'serial.unavailable': undefined
+  'serial.unreachable': { address: string | number }
   'serial.usbId': undefined
   'serial.usbNotFound': undefined
   'serial.used': undefined
@@ -337,6 +342,7 @@ export interface MessageParams {
   'serial.user': undefined
   'serial.viewers': undefined
   'serial.whenInUse': undefined
+  'serial.whenLost': undefined
   'serial.whenUnplugged': undefined
   'session.login': undefined
   'session.logout': undefined

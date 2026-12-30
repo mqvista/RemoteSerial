@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"sync"
+	"syscall"
 	"time"
 
 	"tailscale.com/net/tsaddr"
@@ -21,6 +22,7 @@ import (
 	"rsagent/internal/config"
 	"rsagent/internal/forward"
 	"rsagent/internal/link"
+	"rsagent/internal/msg"
 	"rsagent/internal/tsnode"
 	"rsagent/internal/usb"
 	"rsagent/internal/web"
@@ -138,19 +140,48 @@ func admitTailnet(node *tsnode.Node, host func() *access.Host, cfg *config.Confi
 // ownAdmin 判断一个地址是不是本程序的管理端口，端口转发不能通到那里（R-014）。
 func ownAdmin(cfg *config.Config) func(netip.AddrPort) bool {
 	return func(a netip.AddrPort) bool {
-		c, ip := cfg.Snapshot(), a.Addr().Unmap().WithZone("")
-		// tailnet 侧的端口只监听在 tailnet 地址上，本机其他地址的同一端口是别的程序
-		if port := int(a.Port()); port != c.ConsolePort() && (port != c.Tailscale.WebPort || !tsaddr.IsTailscaleIP(ip)) {
-			return false
+		c := cfg.Snapshot()
+		return ownPort(a, []int{c.ConsolePort()}, []int{c.Tailscale.WebPort})
+	}
+}
+
+// ownPort 判断 a 是不是本机的地址，并且端口在 local 或 tailnet 中。tailnet 是只监听在 tailnet 地址上的，
+// 本机其他地址的同一端口是别的程序。
+func ownPort(a netip.AddrPort, local, tailnet []int) bool {
+	ip := a.Addr().Unmap().WithZone("")
+	if port := int(a.Port()); !slices.Contains(local, port) && (!slices.Contains(tailnet, port) || !tsaddr.IsTailscaleIP(ip)) {
+		return false
+	}
+	if ip.IsLoopback() || ip.IsUnspecified() {
+		return true
+	}
+	addrs, _ := net.InterfaceAddrs()
+	return slices.ContainsFunc(addrs, func(x net.Addr) bool {
+		p, err := netip.ParsePrefix(x.String())
+		return err == nil && p.Addr().Unmap().WithZone("") == ip
+	})
+}
+
+// dialSerial 连接网络串口（R-017），在解析出地址之后拦下通往本程序自己的：管理端口把从本机来的请求都当作
+// 本机使用者；连到自己给出的串口，数据会无休止地循环。
+func dialSerial(node *tsnode.Node, cfg *config.Config) bridge.DialFunc {
+	check := func(_, address string, _ syscall.RawConn) error {
+		a, err := netip.ParseAddrPort(address)
+		if err != nil {
+			return err
 		}
-		if ip.IsLoopback() || ip.IsUnspecified() {
-			return true
+		c := cfg.Snapshot()
+		local, tailnet := []int{c.ConsolePort()}, []int{c.Tailscale.WebPort}
+		for _, b := range c.Bridges {
+			local, tailnet = append(local, b.LocalPort), append(tailnet, b.TCPPort)
 		}
-		addrs, _ := net.InterfaceAddrs()
-		return slices.ContainsFunc(addrs, func(x net.Addr) bool {
-			p, err := netip.ParsePrefix(x.String())
-			return err == nil && p.Addr().Unmap().WithZone("") == ip
-		})
+		if ownPort(a, local, tailnet) {
+			return msg.SerialOwnPort()
+		}
+		return nil
+	}
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		return node.DialAny(ctx, &net.Dialer{Control: check}, network, addr)
 	}
 }
 

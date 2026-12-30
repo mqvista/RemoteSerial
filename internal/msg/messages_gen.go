@@ -1487,6 +1487,11 @@ func SerialNotOpen() Msg {
 	return Msg{Code: "serial.notOpen"}
 }
 
+// SerialNotRfc2217: {address} does not support RFC2217
+func SerialNotRfc2217(address any) Msg {
+	return Msg{Code: "serial.notRfc2217", Args: map[string]any{"address": address}}
+}
+
 // SerialOpenAlways: Always
 func SerialOpenAlways() Msg {
 	return Msg{Code: "serial.openAlways"}
@@ -1505,6 +1510,11 @@ func SerialOpenWhen() Msg {
 // SerialOpenedOnUse: The serial port opens only while in use
 func SerialOpenedOnUse() Msg {
 	return Msg{Code: "serial.openedOnUse"}
+}
+
+// SerialOwnPort: A network serial port cannot connect to this program itself
+func SerialOwnPort() Msg {
+	return Msg{Code: "serial.ownPort"}
 }
 
 // SerialParams: Parameters
@@ -1545,6 +1555,11 @@ func SerialPortMissing() Msg {
 // SerialProtocol: Protocol
 func SerialProtocol() Msg {
 	return Msg{Code: "serial.protocol"}
+}
+
+// SerialRawOnly: Raw TCP has no parameters or control lines
+func SerialRawOnly() Msg {
+	return Msg{Code: "serial.rawOnly"}
 }
 
 // SerialRawTcp: Raw TCP
@@ -1595,6 +1610,11 @@ func SerialSerialNumber() Msg {
 // SerialSerialPort: Serial port
 func SerialSerialPort() Msg {
 	return Msg{Code: "serial.serialPort"}
+}
+
+// SerialSource: Source
+func SerialSource() Msg {
+	return Msg{Code: "serial.source"}
 }
 
 // SerialStartSharing: Start sharing
@@ -1652,6 +1672,11 @@ func SerialUnavailable() Msg {
 	return Msg{Code: "serial.unavailable"}
 }
 
+// SerialUnreachable: Cannot connect to {address}
+func SerialUnreachable(address any) Msg {
+	return Msg{Code: "serial.unreachable", Args: map[string]any{"address": address}}
+}
+
 // SerialUsbId: USB ID
 func SerialUsbId() Msg {
 	return Msg{Code: "serial.usbId"}
@@ -1685,6 +1710,11 @@ func SerialViewers() Msg {
 // SerialWhenInUse: When already in use
 func SerialWhenInUse() Msg {
 	return Msg{Code: "serial.whenInUse"}
+}
+
+// SerialWhenLost: When the connection is lost
+func SerialWhenLost() Msg {
+	return Msg{Code: "serial.whenLost"}
 }
 
 // SerialWhenUnplugged: When unplugged

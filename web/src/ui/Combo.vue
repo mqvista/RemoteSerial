@@ -3,7 +3,7 @@
 import { NConfigProvider, NSelect, type SelectOption } from 'naive-ui'
 import { m } from '@/i18n/msg'
 
-defineProps<{ options: { value: T; label: string }[]; label: string; width?: number; loading?: boolean; placeholder?: string; disabled?: boolean }>()
+defineProps<{ options: { value: T; label: string }[]; label: string; width?: number; loading?: boolean; placeholder?: string; disabled?: boolean; why?: string }>()
 const emit = defineEmits<{ open: [] }>()
 const value = defineModel<T | null>()
 const theme = {
@@ -13,7 +13,7 @@ const theme = {
 </script>
 
 <template>
-  <NConfigProvider :theme-overrides="theme" class="combo" :style="{ '--w': (width ?? 280) + 'px' }">
+  <NConfigProvider :theme-overrides="theme" class="combo" :style="{ '--w': (width ?? 280) + 'px' }" :title="disabled ? why : undefined">
     <NSelect
       :value="value"
       :options="options as unknown as SelectOption[]"

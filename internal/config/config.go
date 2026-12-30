@@ -198,7 +198,7 @@ func (c *Config) ConsoleBind() string {
 type Bridge struct {
 	ID             string     `json:"id"`
 	Name           string     `json:"name"`
-	Port           string     `json:"port"`            // 串口名，如 COM3 或 /dev/ttyUSB0
+	Port           string     `json:"port"`            // 串口名，如 COM3 或 /dev/ttyUSB0；网络串口见 NetScheme
 	Match          *PortMatch `json:"match,omitempty"` // 可选，按 USB 标识匹配，COM 号漂移时兜底
 	Baud           int        `json:"baud"`
 	DataBits       int        `json:"dataBits"`
@@ -214,6 +214,28 @@ type Bridge struct {
 	DisconnectOnUnplug bool `json:"disconnectOnUnplug,omitempty"`
 	// OpenOnConnect：有客户端连上才打开串口，客户端断开即关闭，平时让给其他程序使用
 	OpenOnConnect bool `json:"openOnConnect,omitempty"`
+}
+
+// 网络串口的 Port 的开头，其后是主机:端口，写法与 pyserial 相同（R-017）。
+const (
+	NetScheme = "rfc2217://"
+	RawScheme = "socket://" // 只传原始数据，没有参数与控制线
+)
+
+// NetAddress 返回网络串口的主机:端口，raw 表示只传原始数据；本机的串口返回空。
+func (b Bridge) NetAddress() (addr string, raw bool) {
+	if addr, ok := strings.CutPrefix(b.Port, NetScheme); ok {
+		return addr, false
+	}
+	if addr, ok := strings.CutPrefix(b.Port, RawScheme); ok {
+		return addr, true
+	}
+	return "", false
+}
+
+// Network 报告是不是网络串口。
+func (b Bridge) Network() bool {
+	return strings.HasPrefix(b.Port, NetScheme) || strings.HasPrefix(b.Port, RawScheme)
 }
 
 // Forward 是一条端口转发：把一个端口转发到这台电脑能访问的地址（R-014）。
@@ -539,6 +561,11 @@ func (c *Config) Validate() error {
 		if b.Port == "" && b.Match == nil {
 			return msg.SerialNoPort(b.ID)
 		}
+		if b.Network() {
+			if err := b.validateNetwork(); err != nil {
+				return err
+			}
+		}
 		if b.Baud <= 0 {
 			return msg.SerialBadValue(b.ID, "baud", b.Baud)
 		}
@@ -589,6 +616,21 @@ func (c *Config) Validate() error {
 		return err
 	}
 	return c.validateForwards()
+}
+
+func (b Bridge) validateNetwork() error {
+	addr, _ := b.NetAddress()
+	host, p, err := net.SplitHostPort(addr)
+	if err != nil || host == "" || len(host) > 253 || strings.ContainsAny(host, "/@?# ") {
+		return msg.NetworkBadAddress()
+	}
+	if port, err := strconv.Atoi(p); err != nil || port < 1 || port > 65535 {
+		return msg.ConfigBadPort(p)
+	}
+	if b.Match != nil {
+		return msg.SerialBadValue(b.ID, "match", b.Match.VID+":"+b.Match.PID)
+	}
+	return nil
 }
 
 var usbID = regexp.MustCompile(`^[0-9a-f]{4}$`)

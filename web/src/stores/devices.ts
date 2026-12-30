@@ -7,6 +7,14 @@ import { m, payloadText } from '@/i18n/msg'
 
 /** 显示用的串口名，去掉 /dev/ 前缀。 */
 export const portName = (port?: string) => (port ?? '').replace(/^\/dev\//, '')
+// 网络串口（R-017）写成 rfc2217://主机:端口；socket:// 只传原始数据，没有参数与控制线
+const netSchemes = ['rfc2217://', 'socket://'] as const
+export type SerialSource = '' | (typeof netSchemes)[number]
+/** 串口的来源：网络串口为地址的开头，本机的为空。 */
+export const serialSource = (port?: string): SerialSource => netSchemes.find((s) => port?.startsWith(s)) ?? ''
+/** 网络串口的主机:端口。 */
+export const netAddress = (port?: string) => (port ?? '').slice(serialSource(port).length)
+export const isRaw = (port?: string) => serialSource(port) === 'socket://'
 // 虚拟串口在 macOS 上是完整路径，界面只显示最后一段，全文在悬停提示与复制中
 export const virtualName = (port?: string) => (port ?? '').replace(/^.*\//, '')
 

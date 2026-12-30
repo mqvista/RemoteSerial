@@ -19,7 +19,10 @@ const bridges = [
   serial('b2', 'Inverter', 'COM7', '9600 8E1', { tcpPort: 2219 }),
   serial('b3', 'Barcode scanner', 'COM9', '9600 8N1', { tcpPort: 2220, state: 'WaitingDevice', deviceOpen: false, problem: { code: 'serial.portMissing' } }),
   serial('b4', 'A very long device name that has to be cut off somewhere', '/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0', '1500000 8N1', { tcpPort: 2221, state: 'Connected', client: 'engineering-workstation-with-a-long-name', clientKind: 'remote', clientSince: ago(95), fromDevice: 1 << 20, toDevice: 2048, rateFromDevice: 130000, rateToDevice: 90 }),
+  serial('b5', 'Energy meter', 'rfc2217://meter-gateway.plant-network.example:2217', '9600 8E1', { tcpPort: 2224 }),
+  serial('b6', 'Scale', 'socket://192.168.10.10:4001', '9600 8N1', { tcpPort: 2225, active: '', state: 'WaitingDevice', deviceOpen: false, problem: { code: 'serial.unreachable', args: { address: '192.168.10.10:4001' }, detail: 'connection refused' } }),
 ]
+const demoSerials = ['b1', 'b2', 'b3']
 const device = (id, name, port, params, more) => ({ kind: 'serial', id, name, port, params, ...more })
 const forward = (deviceId, name, port, more) => ({ target: 'serial', device: deviceId, name, port, form: 'control', enabled: true, listening: true, clients: 0, ...more })
 
@@ -115,9 +118,9 @@ const freshReplies = { 'status': fresh, 'access': fresh.access, 'bridges': { bri
 
 /** README 配图用：去掉专为检查布局而设的极端内容。 */
 const demo = structuredClone(status)
-Object.assign(demo, { bridges: demo.bridges.filter((b) => b.id !== 'b4'), update: { available: false }, firewallBlocks: false })
+Object.assign(demo, { bridges: demo.bridges.filter((b) => demoSerials.includes(b.id)), update: { available: false }, firewallBlocks: false })
 Object.assign(demo.access, { pending: demo.access.pending.slice(0, 1), sessions: [] })
-const scenes = { full: { status }, old: { status, 'remotes/r1/bridges': { bridges: [far] } }, fresh: freshReplies, demo: { 'status': demo, 'access': demo.access, 'bridges': { bridges: bridges.filter((b) => b.config.id !== 'b4') } } }
+const scenes = { full: { status }, old: { status, 'remotes/r1/bridges': { bridges: [far] } }, fresh: freshReplies, demo: { 'status': demo, 'access': demo.access, 'bridges': { bridges: bridges.filter((b) => demoSerials.includes(b.config.id)) } } }
 
 function frame(op, payload) {
   const head = payload.length < 126 ? Buffer.from([0x80 | op, payload.length]) : Buffer.from([0x80 | op, 126, payload.length >> 8, payload.length & 255])

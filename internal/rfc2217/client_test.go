@@ -93,6 +93,92 @@ func TestClientDrivesServer(t *testing.T) {
 	}
 }
 
+// 对方支持才往下走；只传原始数据的、已被占用的都要说得出原因，协商期间到的数据不能丢。
+func TestNegotiate(t *testing.T) {
+	try := func(peer func(net.Conn)) (*Client, error) {
+		t.Helper()
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer ln.Close()
+		go func() {
+			if c, err := ln.Accept(); err == nil {
+				peer(c)
+			}
+		}()
+		conn, err := net.Dial("tcp", ln.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = conn.Close() })
+		c, err := NewClient(conn, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c, c.Negotiate(500 * time.Millisecond)
+	}
+	// 只以 DO 同意的（如 ser2net）
+	c, err := try(func(c net.Conn) { _, _ = c.Write([]byte{'h', 'i', iac, do, optComPort, '!'}) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]byte, 3)
+	if _, err := io.ReadFull(c, got); err != nil || string(got) != "hi!" {
+		t.Errorf("data sent while negotiating: %q, %v", got, err)
+	}
+	// rsagent 自己的服务端
+	if _, err := try(func(c net.Conn) {
+		s := NewServer(c, &fakePort{}, slog.New(slog.DiscardHandler))
+		_ = s.Start()
+		_, _ = io.Copy(io.Discard, struct{ io.Reader }{s})
+	}); err != nil {
+		t.Error("our own server:", err)
+	}
+	if _, err := try(func(c net.Conn) { _, _ = c.Write([]byte("login: ")) }); err != ErrUnsupported {
+		t.Errorf("a raw port: %v", err)
+	}
+	if _, err := try(func(c net.Conn) { _, _ = io.Copy(struct{ io.Writer }{c}, struct{ io.Reader }{c}) }); err != ErrUnsupported {
+		t.Errorf("a raw port that echoes: %v", err)
+	}
+	if _, err := try(func(c net.Conn) {
+		_, _ = io.ReadFull(c, make([]byte, 15)) // 读完对方送来的再断开，否则会变成重置
+		_, _ = c.Write([]byte("rsagent: port busy\r\n"))
+		_ = c.Close()
+	}); err == nil || err.Error() != "rsagent: port busy" {
+		t.Errorf("a busy port: %v", err)
+	}
+}
+
+// 远端采用了别的参数时要知道；连着改时，对旧要求的回应不算。
+func TestRejectedParameter(t *testing.T) {
+	near, far := net.Pipe()
+	defer near.Close()
+	defer far.Close()
+	go func() { _, _ = io.Copy(io.Discard, far) }()
+	var told []uint32
+	c := &Client{conn: near, OnRejected: func(_ string, want, got uint32) { told = append(told, want, got) }}
+	answer := func(baud byte) {
+		if err := c.handleSub([]byte{optComPort, cmdSetBaudrate + respOffset, 0, 0, 0, baud}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := Mode{Baud: 100, DataBits: 8, Parity: 'N', StopBits: 1}
+	_ = c.SetMode(m)
+	m.Baud = 200
+	_ = c.SetMode(m)
+	answer(100)
+	answer(200)
+	if len(told) != 0 {
+		t.Fatalf("accepted parameters reported as rejected: %v", told)
+	}
+	_ = c.SetMode(m)
+	answer(96)
+	if len(told) != 2 || told[0] != 200 || told[1] != 96 {
+		t.Fatalf("got %v, want [200 96]", told)
+	}
+}
+
 // 两根线只能先后改变，中间经过的状态不能让开发板误会：只开 RTS 是复位，只开 DTR 是要进下载模式，都关是取消。
 func TestSetLinesOrder(t *testing.T) {
 	near, far := net.Pipe()

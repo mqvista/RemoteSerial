@@ -1,4 +1,5 @@
-// Package bridge 把串口桥接到 TCP。每个桥接独占一个串口和一个 TCP 端口。
+// Package bridge 把串口桥接到 TCP。每个桥接独占一个串口和一个 TCP 端口。串口可以在本机，也可以在网络上
+// （见 netport.go）。
 //
 // 运行模型：串口在桥接运行期间始终保持打开（设备拔出时等待重插），同一时刻只允许一个客户端。
 // 客户端有三个来源：tailnet 侧的监听（随 Tailscale 节点上线、离线增减，见 setTailnet）、本机端口
@@ -48,7 +49,7 @@ type Status struct {
 	LocalPort    int       `json:"localPort,omitempty"`
 	Mode         string    `json:"mode"`
 	Baud         int       `json:"baud"`
-	Active       string    `json:"active"`   // 实际生效的参数，如 115200 8N1
+	Active       string    `json:"active"`   // 实际生效的参数，如 115200 8N1；不知道时为空
 	ParamsBy     string    `json:"paramsBy"` // config | client
 	DTR          bool      `json:"dtr"`
 	RTS          bool      `json:"rts"`
@@ -119,6 +120,7 @@ type Bridge struct {
 	wg           sync.WaitGroup
 	cap          *capture
 	holder       func(port, self string) string // 返回已打开该串口的其他桥接名称，由 Manager 设置
+	dial         DialFunc                       // 连接网络串口，由 Manager 设置
 	wake         chan struct{}                  // 有客户端连上时通知 deviceLoop（OpenOnConnect）
 	idleClosed   bool                           // 串口是因为客户端断开而关闭的，不是被拔出（OpenOnConnect）
 
@@ -177,6 +179,7 @@ func newBridge(cfg config.Bridge, log *slog.Logger, admit AdmitFunc, onChange fu
 		paramsBy: "config",
 		dtr:      true,
 		rts:      true,
+		dial:     (&net.Dialer{}).DialContext,
 	}
 	if cfg.Enabled {
 		b.state = StateWaitingNetwork
@@ -199,6 +202,10 @@ func (b *Bridge) Status() Status {
 	rateFrom, rateTo := b.rates()
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	active := b.active.String()
+	if _, raw := b.cfg.NetAddress(); raw {
+		active = "" // 由对方决定，这里不知道
+	}
 	return Status{
 		Capture:        capSt,
 		ID:             b.cfg.ID,
@@ -209,7 +216,7 @@ func (b *Bridge) Status() Status {
 		LocalPort:      b.cfg.LocalPort,
 		Mode:           b.cfg.Mode,
 		Baud:           b.cfg.Baud,
-		Active:         b.active.String(),
+		Active:         active,
 		ParamsBy:       b.paramsBy,
 		DTR:            b.dtr,
 		RTS:            b.rts,
@@ -435,7 +442,10 @@ func (b *Bridge) deviceLoop(ctx context.Context) {
 			}
 			continue
 		}
-		if err := b.openPort(); err != nil {
+		if err := b.openPort(ctx); err != nil {
+			if ctx.Err() != nil {
+				return
+			}
 			problem := err
 			if isNotFound(err) {
 				problem = msg.SerialPortMissing()
@@ -464,6 +474,11 @@ func (b *Bridge) deviceLoop(ctx context.Context) {
 			continue
 		}
 
+		if b.cfg.OpenOnConnect && !b.hasClient() {
+			// 打开期间客户端已经离开（网络串口要等几秒）；之后才离开的由 dropClientConn 关闭
+			b.closePort()
+			continue
+		}
 		b.mu.Lock()
 		b.lastErr = nil
 		if b.client != nil {
@@ -504,7 +519,7 @@ func (b *Bridge) deviceLoop(ctx context.Context) {
 
 // portsSeen 更新空闲的 OpenOnConnect 桥接：设备不在时标为等待设备，插回后恢复。新的连接照常接入，由 deviceLoop 尝试打开。
 func (b *Bridge) portsSeen(ports []PortInfo) {
-	if !b.cfg.OpenOnConnect {
+	if !b.cfg.OpenOnConnect || b.cfg.Network() {
 		return
 	}
 	state, problem := StateListening, error(nil)
@@ -532,7 +547,7 @@ func (b *Bridge) Unavailable() error {
 		return nil // 刚启动、还没有试过时不下结论
 	}
 	switch msg.ProblemOf(b.lastErr).Code {
-	case msg.SerialPortMissing().Code, msg.SerialDisconnected().Code, msg.SerialUsbNotFound().Code:
+	case msg.SerialPortMissing().Code, msg.SerialDisconnected().Code, msg.SerialUsbNotFound().Code, msg.SerialUnreachable("").Code:
 		return ErrUnplugged
 	}
 	return b.lastErr
@@ -554,7 +569,10 @@ func (b *Bridge) hasClient() bool {
 	return b.client != nil
 }
 
-func (b *Bridge) openPort() error {
+func (b *Bridge) openPort(ctx context.Context) error {
+	if b.cfg.Network() {
+		return b.openNetPort(ctx)
+	}
 	var held func(string) bool
 	if b.holder != nil {
 		held = func(port string) bool { return b.holder(port, b.cfg.ID) != "" }
@@ -582,6 +600,39 @@ func (b *Bridge) openPort() error {
 	b.resolved = name
 	b.idleClosed = false
 	b.mu.Unlock()
+	return nil
+}
+
+// openNetPort 连接网络串口。等待期间客户端可能改了参数或控制线，接上后补送。
+func (b *Bridge) openNetPort(ctx context.Context) error {
+	name := b.cfg.Port
+	if b.holder != nil {
+		if other := b.holder(name, b.cfg.ID); other != "" {
+			return msg.SerialBusyShared(name, other)
+		}
+	}
+	b.mu.Lock()
+	b.resolved = name
+	mode, dtr, rts := b.active, b.dtr, b.rts
+	b.mu.Unlock()
+	addr, raw := b.cfg.NetAddress()
+	p, err := openNet(ctx, b.dial, addr, raw, mode, dtr, rts, b.log)
+	if err != nil {
+		return err
+	}
+	b.mu.Lock()
+	b.port = p
+	b.idleClosed = false
+	now, nowDTR, nowRTS := b.active, b.dtr, b.rts
+	b.mu.Unlock()
+	if now != mode {
+		if sm, err := serialMode(now); err == nil {
+			_ = p.SetMode(sm)
+		}
+	}
+	if np, ok := p.(*netPort); ok && (nowDTR != dtr || nowRTS != rts) {
+		_ = np.SetLines(nowDTR, nowRTS)
+	}
 	return nil
 }
 

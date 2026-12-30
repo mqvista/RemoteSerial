@@ -11,11 +11,13 @@ import (
 )
 
 // Manager 维护全部桥接实例，并根据网络状态启停它们：启用的桥接在 Tailscale 节点在线、
-// 有其他通道（Tailcat、直连）开启接入，或自己设有本机端口时运行，否则标为等待网络。
+// 有其他通道（Tailcat、直连）开启接入，或自己设有本机端口时运行，否则标为等待网络。网络串口一直运行：
+// 使用的人往往就在这台电脑上（R-017）。
 type Manager struct {
 	log      *slog.Logger
 	admit    AdmitFunc
 	onChange func()
+	dial     DialFunc // 连接网络串口，空为经系统的网络
 
 	opMu sync.Mutex // 串行化会启停桥接的操作；持有它时可以再取 mu，反过来不行
 
@@ -37,6 +39,9 @@ func NewManager(log *slog.Logger, admit AdmitFunc, onChange func()) *Manager {
 	go m.rateLoop()
 	return m
 }
+
+// SetDialer 指定怎样连接网络串口，在 Apply 之前调用。
+func (m *Manager) SetDialer(f DialFunc) { m.dial = f }
 
 // rateLoop 每秒为各桥接取样一次速率；有变化（包括降回 0）时通知界面，速率才会实时更新。
 // Manager 与进程同生命周期，所以不需要停止。
@@ -86,14 +91,14 @@ func (m *Manager) sync(b *Bridge) {
 	listen, hosted := m.listen, m.hosted
 	m.mu.Unlock()
 	b.mu.Lock()
-	enabled, running, state := b.cfg.Enabled, b.cancel != nil, b.state
+	enabled, running, state, alone := b.cfg.Enabled, b.cancel != nil, b.state, b.cfg.LocalPort > 0 || b.cfg.Network()
 	b.mu.Unlock()
 	switch {
 	case !enabled:
 		if running || state != StateDisabled {
 			b.stop(StateDisabled)
 		}
-	case listen != nil || hosted || b.cfg.LocalPort > 0:
+	case listen != nil || hosted || alone:
 		b.start(listen)
 		b.setTailnet(listen)
 	default:
@@ -124,6 +129,9 @@ func (m *Manager) Apply(cfgs []config.Bridge) {
 			nb.tap = old.tap // 改了设置，正在监看的不中断，历史也接着用
 		}
 		nb.holder = m.holderOf
+		if m.dial != nil {
+			nb.dial = m.dial
+		}
 		m.bridges[c.ID] = nb
 		toSync = append(toSync, nb)
 	}

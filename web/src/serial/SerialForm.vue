@@ -7,7 +7,7 @@ import SelectBox from '@/ui/SelectBox.vue'
 import Combo from '@/ui/Combo.vue'
 import Seg from '@/ui/Seg.vue'
 import type { BridgeConfig, SerialPort } from '@/api'
-import { portName } from '@/stores/devices'
+import { isRaw, netAddress, portName, serialSource, type SerialSource } from '@/stores/devices'
 import { BAUD_RATES } from './draft'
 import { m } from '@/i18n/msg'
 
@@ -32,17 +32,39 @@ const parities = computed(() => [
   { value: 'S', label: 'Space' },
 ])
 const stopBits = computed(() => [1, 1.5, 2].map((n) => ({ value: n, label: m('serial.stopBits', { count: n }) })))
+
+// 换到网络再换回来时，恢复原来选的串口
+let local = { port: '', match: null as BridgeConfig['match'] }
+const source = computed({
+  get: () => serialSource(c.value.port),
+  set: (to: SerialSource) => {
+    const from = source.value
+    if (to === from) return
+    if (!from) local = { port: c.value.port, match: c.value.match }
+    Object.assign(c.value, to ? { port: to + (from ? netAddress(c.value.port) : ''), match: null } : local)
+  },
+})
+const address = computed({
+  get: () => netAddress(c.value.port),
+  // 粘贴完整的地址时，形式跟着它
+  set: (v: string) => (c.value.port = serialSource(v.trim()) ? v.trim() : source.value + v.trim()),
+})
+const fixed = computed(() => isRaw(c.value.port))
 const byUSB = computed({ get: () => !!c.value.match, set: (v) => emit('byUsb', v) })
 </script>
 
 <template>
   <fieldset :disabled="disabled">
     <Group :title="m('serial.device')">
-      <Field :label="m('ui.name')"><TextBox v-model="c.name" :placeholder="portName(c.port)" /></Field>
-      <Field v-if="!common" :label="m('serial.serialPort')">
+      <Field :label="m('ui.name')"><TextBox v-model="c.name" :placeholder="source ? address : portName(c.port)" /></Field>
+      <Field v-if="!common" :label="m('serial.source')">
+        <Seg v-model="source" :options="[{ value: '', label: m('serial.thisComputer') }, { value: 'rfc2217://', label: 'RFC2217' }, { value: 'socket://', label: m('serial.rawTcp') }]" />
+      </Field>
+      <Field v-if="!common && source" :label="m('remote.address')"><TextBox v-model="address" placeholder="192.168.10.10:2217" /></Field>
+      <Field v-if="!common && !source" :label="m('serial.serialPort')">
         <Combo :model-value="c.port || null" :options="portOptions" :label="m('serial.serialPort')" :loading="loading" @update:model-value="emit('port', String($event))" @open="emit('rescan')" />
       </Field>
-      <Field v-if="!common" :label="m('serial.identifyBy')">
+      <Field v-if="!common && !source" :label="m('serial.identifyBy')">
         <Seg v-model="byUSB" :options="[{ value: false, label: m('serial.byPort') }, { value: true, label: m('serial.byUsb') }]" />
       </Field>
       <Field v-if="!common && c.match" :label="m('serial.usbId')">
@@ -52,11 +74,11 @@ const byUSB = computed({ get: () => !!c.value.match, set: (v) => emit('byUsb', v
       </Field>
     </Group>
     <Group :title="m('serial.params')">
-      <Field :label="m('serial.baud')"><Combo v-model="c.baud" :options="bauds" :label="m('serial.baud')" :width="120" :disabled="disabled" /></Field>
+      <Field :label="m('serial.baud')"><Combo v-model="c.baud" :options="bauds" :label="m('serial.baud')" :width="120" :disabled="disabled || fixed" :why="m('serial.rawOnly')" /></Field>
       <Field :label="m('serial.frame')">
-        <SelectBox v-model="c.dataBits" :label="m('serial.frame')" :options="dataBits" :width="100" />
-        <SelectBox v-model="c.parity" :label="m('serial.parity')" :options="parities" :width="112" />
-        <SelectBox v-model="c.stopBits" :label="m('serial.stopBitsLabel')" :options="stopBits" :width="120" />
+        <SelectBox v-model="c.dataBits" :label="m('serial.frame')" :options="dataBits" :width="100" :disabled="fixed" :why="m('serial.rawOnly')" />
+        <SelectBox v-model="c.parity" :label="m('serial.parity')" :options="parities" :width="112" :disabled="fixed" :why="m('serial.rawOnly')" />
+        <SelectBox v-model="c.stopBits" :label="m('serial.stopBitsLabel')" :options="stopBits" :width="120" :disabled="fixed" :why="m('serial.rawOnly')" />
       </Field>
       <Field v-if="!common" :label="m('serial.openWhen')">
         <Seg v-model="c.openOnConnect" :options="[{ value: false, label: m('serial.openAlways') }, { value: true, label: m('serial.openOnUse') }]" />
@@ -75,7 +97,7 @@ const byUSB = computed({ get: () => !!c.value.match, set: (v) => emit('byUsb', v
       <Field :label="m('serial.whenInUse')">
         <Seg v-model="c.clientPolicy" :options="[{ value: 'replace', label: m('serial.replace') }, { value: 'reject', label: m('serial.reject') }]" />
       </Field>
-      <Field v-if="!common" :label="m('serial.whenUnplugged')">
+      <Field v-if="!common" :label="source ? m('serial.whenLost') : m('serial.whenUnplugged')">
         <Seg v-model="c.disconnectOnUnplug" :options="[{ value: false, label: m('serial.keepUser') }, { value: true, label: m('serial.dropUser') }]" />
       </Field>
       <Field v-if="!common" :label="m('serial.idleTimeout')">

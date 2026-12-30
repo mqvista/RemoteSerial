@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { api } from '@/api'
 import type { BridgeConfig, SerialPort } from '@/api'
-import { portName } from '@/stores/devices'
+import { netAddress, portName, serialSource } from '@/stores/devices'
 import { refresh, status } from '@/stores/status'
 import { errorText, toast } from '@/ui/feedback'
 import { m } from '@/i18n/msg'
@@ -99,6 +99,11 @@ export function useSerialDraft() {
       toast.warn(m('serial.choosePort'))
       return false
     }
+    const network = !!serialSource(d.port)
+    if (network && !netAddress(d.port)) {
+      toast.warn(m('address.empty'))
+      return false
+    }
     const up = (s?: string) => (s ?? '').trim().toUpperCase()
     const same = configs.value.find(
       (c) => c.id !== d.id && c.match?.serial && d.match?.serial && up(c.match.vid) === up(d.match.vid) && up(c.match.pid) === up(d.match.pid) && c.match.serial.trim() === d.match.serial.trim(),
@@ -108,7 +113,7 @@ export function useSerialDraft() {
       return false
     }
     // 数字框清空时是空字符串，按 0 交给后端检查
-    const clean: BridgeConfig = { ...d, name: d.name.trim() || portName(d.port) || d.id, baud: Number(d.baud), tcpPort: Number(d.tcpPort) || 0, localPort: Number(d.localPort) || 0, idleTimeoutSec: Number(d.idleTimeoutSec) || 0 }
+    const clean: BridgeConfig = { ...d, name: d.name.trim() || (network ? netAddress(d.port) : portName(d.port)) || d.id, baud: Number(d.baud), tcpPort: Number(d.tcpPort) || 0, localPort: Number(d.localPort) || 0, idleTimeoutSec: Number(d.idleTimeoutSec) || 0 }
     return write([...configs.value.filter((c) => c.id !== d.id), clean], clean)
   }
 

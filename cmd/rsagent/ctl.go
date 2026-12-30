@@ -74,7 +74,7 @@ func (c *cli) ctlCmd() *cobra.Command {
 	var add bridgeAdd
 	bridgeAddCmd := op("bridge-add", "Add a bridge", cobra.NoArgs, func(a *apiClient, _ []string) (any, error) { return ctlBridgeAdd(a, add) })
 	f := bridgeAddCmd.Flags()
-	f.StringVar(&add.device, "device", "", "serial port, e.g. /dev/ttyUSB0")
+	f.StringVar(&add.device, "device", "", "serial port, e.g. /dev/ttyUSB0, rfc2217://host:port or socket://host:port")
 	f.StringVar(&add.name, "name", "", "name; empty uses the device name")
 	f.IntVar(&add.baud, "baud", 115200, "baud rate")
 	f.StringVar(&add.mode, "mode", "rfc2217", "rfc2217 | raw")

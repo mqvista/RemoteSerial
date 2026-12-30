@@ -108,6 +108,7 @@ func Run(ctx context.Context, o Options) error {
 		OnChange:  func(tsnode.Snapshot) { hub.Notify() },
 	})
 	bridges := bridge.NewManager(lg.Logger.With("mod", "bridge"), admitTailnet(node, host.Load, cfg, lg.Logger.With("mod", "bridge"), link.TargetSerial), hub.Notify)
+	bridges.SetDialer(dialSerial(node, cfg))
 	fwdLog := lg.Logger.With("mod", "forward")
 	forwards := forward.NewManager(forward.Options{
 		Log: fwdLog, Admit: admitTailnet(node, host.Load, cfg, fwdLog, link.TargetForward), Own: ownAdmin(cfg), OnChange: hub.Notify,
