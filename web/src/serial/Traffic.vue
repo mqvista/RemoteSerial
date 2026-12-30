@@ -18,7 +18,7 @@ import { toast } from '@/ui/feedback'
 import { api } from '@/api'
 import type { BridgeStatus, SerialPort } from '@/api'
 import { status } from '@/stores/status'
-import { isRaw } from '@/stores/devices'
+import { isRaw, serialSource, virtualName } from '@/stores/devices'
 import { formatBytes, listText } from '@/utils/format'
 import { DIR_GAP, DIR_RX, MonitorRenderer, parseFrame, parseHex, prefixWidth, readRows, type TrafficRecord } from '@/utils/monitor'
 import { locale } from '@/i18n'
@@ -421,6 +421,9 @@ const noLines = computed(() => isRaw(props.bridge.port))
           </Fact>
           <Fact :label="m('serial.localPort')" :value="bridge.localPort ? `127.0.0.1:${bridge.localPort}` : m('ui.off')">
             <template #action><CopyButton :text="`127.0.0.1:${bridge.localPort}`" :disabled="!bridge.localPort" :why="m('ui.off')" /></template>
+          </Fact>
+          <Fact v-if="serialSource(bridge.port)" :label="m('virtual.serial')" :value="virtualName(bridge.virtualPort) || (bridge.virtual && !bridge.virtualProblem ? m('virtual.creating') : m('ui.off'))">
+            <template #action><CopyButton :text="bridge.virtualPort ?? ''" :disabled="!bridge.virtualPort" :why="m('ui.off')" /></template>
           </Fact>
           <Fact :label="m('serial.protocol')" :value="bridge.mode === 'rfc2217' ? 'RFC2217' : m('serial.rawTcp')" />
         </Facts>

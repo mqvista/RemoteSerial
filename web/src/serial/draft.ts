@@ -21,7 +21,7 @@ export function useSerialDraft() {
 
   function reset(c: BridgeConfig | null) {
     // 后端不输出为假的字段，补齐后开关才有选中的一项
-    draft.value = c && { disconnectOnUnplug: false, openOnConnect: false, localPort: 0, ...JSON.parse(JSON.stringify(c)) }
+    draft.value = c && { disconnectOnUnplug: false, openOnConnect: false, virtual: false, localPort: 0, ...JSON.parse(JSON.stringify(c)) }
     saved.value = JSON.stringify(draft.value)
   }
 
@@ -73,6 +73,7 @@ export function useSerialDraft() {
       idleTimeoutSec: 0,
       disconnectOnUnplug: false,
       openOnConnect: false,
+      virtual: false,
       enabled: true,
     })
   }

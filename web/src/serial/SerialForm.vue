@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import Group from '@/ui/Group.vue'
 import Field from '@/ui/Field.vue'
 import TextBox from '@/ui/TextBox.vue'
 import SelectBox from '@/ui/SelectBox.vue'
 import Combo from '@/ui/Combo.vue'
 import Seg from '@/ui/Seg.vue'
+import SwitchBox from '@/ui/SwitchBox.vue'
+import { installDriver } from '@/settings/deploy'
+import { status } from '@/stores/status'
 import type { BridgeConfig, SerialPort } from '@/api'
 import { isRaw, netAddress, portName, serialSource, type SerialSource } from '@/stores/devices'
 import { BAUD_RATES } from './draft'
@@ -41,7 +44,7 @@ const source = computed({
     const from = source.value
     if (to === from) return
     if (!from) local = { port: c.value.port, match: c.value.match }
-    Object.assign(c.value, to ? { port: to + (from ? netAddress(c.value.port) : ''), match: null } : local)
+    Object.assign(c.value, to ? { port: to + (from ? netAddress(c.value.port) : ''), match: null } : { ...local, virtual: false })
   },
 })
 const address = computed({
@@ -50,6 +53,12 @@ const address = computed({
   set: (v: string) => (c.value.port = serialSource(v.trim()) ? v.trim() : source.value + v.trim()),
 })
 const fixed = computed(() => isRaw(c.value.port))
+const undo = ref(0) // 没有改成时加一，让开关回到原来的样子
+// 没有驱动时先问要不要装
+async function setVirtual(on: boolean) {
+  if (on && !status.value?.virtualSerial.installed && !(await installDriver('usbip-install'))) undo.value++
+  else c.value.virtual = on
+}
 const byUSB = computed({ get: () => !!c.value.match, set: (v) => emit('byUsb', v) })
 </script>
 
@@ -91,6 +100,9 @@ const byUSB = computed({ get: () => !!c.value.match, set: (v) => emit('byUsb', v
       <Field :label="m('serial.networkPort')"><TextBox v-model.number="c.tcpPort" type="number" :width="96" /></Field>
       <Field :label="m('serial.localPort')">
         <TextBox :model-value="c.localPort || ''" type="number" :width="96" :placeholder="m('ui.off')" @update:model-value="c.localPort = Number($event) || 0" />
+      </Field>
+      <Field v-if="source" :label="m('virtual.serial')">
+        <SwitchBox :key="undo" :model-value="!!c.virtual" :disabled="!c.virtual && !status?.virtualSerial.supported" :why="m('virtual.unsupported')" @update:model-value="setVirtual(!!$event)" />
       </Field>
     </Group>
     <Group :title="m('serial.rules')">

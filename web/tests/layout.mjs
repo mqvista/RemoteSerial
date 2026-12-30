@@ -264,6 +264,34 @@ if (!readme && !only) {
     console.log('changing a remote serial port\n  ' + found.join('\n  '))
   }
 }
+// 新增网络串口：粘贴完整的地址时形式跟着它，参数停用；没有填地址时不提交；换回本机时恢复原来选的串口
+if (!readme && !only) {
+  mock.setScene('full')
+  await page('Page.navigate', { url: mock.url + '/serial/new' })
+  await run("new Promise((ok) => setTimeout(ok, 800))")
+  const found = []
+  const click = (scope, text) => run(`[...document.querySelectorAll('${scope} button')].find((b) => b.textContent.trim() === '${text}').click(); new Promise((ok) => setTimeout(ok, 400))`)
+  const picked = "document.querySelector('main .combo').textContent.trim()"
+  const before = await run(picked)
+  mock.writes.length = 0
+  await click('main', 'RFC2217')
+  await click('main .save', '新增')
+  if (mock.writes.length) found.push('saved without an address')
+  await click('main', '本機')
+  if ((await run(picked)) !== before) found.push('forgot the serial port that was chosen')
+  await click('main', 'RFC2217')
+  await run("(() => { const e = document.querySelector('input[placeholder^=\"192.168.10.10\"]'); e.value = 'socket://192.0.2.9:4001'; e.dispatchEvent(new Event('input')) })(); new Promise((ok) => setTimeout(ok, 400))")
+  const open = await run("[...document.querySelectorAll('main .view select')].filter((e) => !e.disabled).length")
+  if (open) found.push(open + ' parameters of a raw port can be changed')
+  await click('main .save', '新增')
+  const sent = mock.writes.length === 1 ? JSON.parse(mock.writes[0][2]).bridges.find((b) => b.port.includes('192.0.2.9')) : undefined
+  if (sent?.port !== 'socket://192.0.2.9:4001' || sent.match !== null || sent.name !== '192.0.2.9:4001') found.push('sent ' + JSON.stringify(mock.writes))
+  count++
+  if (found.length) {
+    bad++
+    console.log('adding a network serial port\n  ' + found.join('\n  '))
+  }
+}
 // 数据不停地来的时候，监看的滑块也要跟着鼠标走；速率变化时后面的内容不能移动
 if (!readme && !only) {
   mock.setScene('full')

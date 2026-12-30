@@ -33,6 +33,7 @@ const line = computed(() => {
   if (!b) return null
   const use = serialUse(b)
   const via = clientVia(b)
+  const problem = b.problem ?? b.virtualProblem
   return {
     left: bridgePort(b) || m('serial.byUsb'),
     leftSub: b.active,
@@ -41,7 +42,7 @@ const line = computed(() => {
     rates: use === 'used' ? [{ label: m('serial.rx'), value: formatRate(b.rateFromDevice) }, { label: m('serial.tx'), value: formatRate(b.rateToDevice) }] : [],
     right: useText(b),
     rightSub: sinceText(b.clientSince),
-    problem: b.enabled && b.problem ? payloadText(b.problem) : '',
+    problem: b.enabled && problem ? payloadText(problem) : '',
   }
 })
 

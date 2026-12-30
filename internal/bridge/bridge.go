@@ -2,8 +2,8 @@
 // （见 netport.go）。
 //
 // 运行模型：串口在桥接运行期间始终保持打开（设备拔出时等待重插），同一时刻只允许一个客户端。
-// 客户端有三个来源：tailnet 侧的监听（随 Tailscale 节点上线、离线增减，见 setTailnet）、本机端口
-// 的监听，以及 Tailcat 与直连通道交来的连接（ServeConn）。双向流量带时间戳记入最近的历史，供
+// 客户端的来源：tailnet 侧的监听（随 Tailscale 节点上线、离线增减，见 setTailnet）、本机端口的监听、
+// 网络串口的虚拟串口（virtual.go），以及 Tailcat 与直连通道交来的连接（ServeConn）。双向流量带时间戳记入最近的历史，供
 // 网页终端监看，见 tap.go。
 package bridge
 
@@ -68,6 +68,12 @@ type Status struct {
 	Capture        CaptureStatus `json:"capture"`
 	Problem        *msg.Payload  `json:"problem,omitempty"`
 	LastError      string        `json:"lastError,omitempty"` // 与 Problem 相同，现成的文字，供 LuCI 使用
+
+	// 网络串口在本机的虚拟串口，由 Manager 填写
+	Virtual        bool         `json:"virtual,omitempty"`
+	VirtualPort    string       `json:"virtualPort,omitempty"` // 系统分配的串口名；macOS 上为路径
+	VirtualOpen    bool         `json:"virtualOpen,omitempty"`
+	VirtualProblem *msg.Payload `json:"virtualProblem,omitempty"`
 }
 
 // ListenFunc 创建 TCP 监听，由 tsnet 节点提供。
@@ -233,6 +239,7 @@ func (b *Bridge) Status() Status {
 		Viewers:        viewers,
 		LastError:      i18n.Say(b.lastErr),
 		Problem:        msg.ProblemOf(b.lastErr),
+		Virtual:        b.cfg.Virtual,
 	}
 }
 
@@ -370,6 +377,10 @@ func (b *Bridge) Ready() error {
 // 与控制线（RFC2217），与桥接对外的协议设置无关（R-010）。
 // 立即返回；连接由桥接持有，断开时关闭 c。桥接没有在运行时返回错误，c 由调用方关闭。
 func (b *Bridge) ServeConn(c net.Conn, label string, control bool) error {
+	return b.serve(c, kindRemote, label, control)
+}
+
+func (b *Bridge) serve(c net.Conn, kind, label string, control bool) error {
 	b.mu.Lock()
 	ctx := b.runCtx
 	if ctx == nil {
@@ -379,7 +390,7 @@ func (b *Bridge) ServeConn(c net.Conn, label string, control bool) error {
 	b.wg.Add(1)
 	b.mu.Unlock()
 	defer b.wg.Done()
-	b.acceptClient(ctx, c, kindRemote, label, control)
+	b.acceptClient(ctx, c, kind, label, control)
 	return nil
 }
 

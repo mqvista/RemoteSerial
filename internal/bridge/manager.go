@@ -26,6 +26,8 @@ type Manager struct {
 	hosted  bool       // 有其他通道开启接入
 	bridges map[string]*Bridge
 	order   []string
+
+	virtuals map[string]*virtual // 桥接编号 → 它的虚拟串口
 }
 
 // NewManager 创建管理器。onChange 在任何桥接状态变化时被调用。
@@ -35,6 +37,7 @@ func NewManager(log *slog.Logger, admit AdmitFunc, onChange func()) *Manager {
 		admit:    admit,
 		onChange: onChange,
 		bridges:  map[string]*Bridge{},
+		virtuals: map[string]*virtual{},
 	}
 	go m.rateLoop()
 	return m
@@ -150,6 +153,7 @@ func (m *Manager) Apply(cfgs []config.Bridge) {
 	for _, b := range toSync {
 		m.sync(b)
 	}
+	m.syncVirtuals()
 	if m.onChange != nil {
 		m.onChange()
 	}
@@ -167,6 +171,7 @@ func (m *Manager) SetEnabled(id string, enabled bool) error {
 	b.cfg.Enabled = enabled
 	b.mu.Unlock()
 	m.sync(b)
+	m.syncVirtuals()
 	if enabled && b.Status().State == StateWaitingNetwork {
 		return msg.SerialStartsLater()
 	}
@@ -212,7 +217,14 @@ func (m *Manager) Status() []Status {
 	m.mu.Unlock()
 	out := make([]Status, 0, len(list))
 	for _, b := range list {
-		out = append(out, b.Status())
+		st := b.Status()
+		m.mu.Lock()
+		v := m.virtuals[st.ID]
+		m.mu.Unlock()
+		if v != nil {
+			v.fill(&st)
+		}
+		out = append(out, st)
 	}
 	return out
 }
@@ -260,8 +272,13 @@ func (m *Manager) StopAll() {
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
 	m.mu.Lock()
-	all := m.allLocked()
+	all, virtuals := m.allLocked(), m.virtuals
+	m.virtuals = map[string]*virtual{}
 	m.mu.Unlock()
+	for _, v := range virtuals {
+		v.cancel()
+		<-v.done
+	}
 	for _, b := range all {
 		b.stop(StateDisabled)
 	}

@@ -19,7 +19,7 @@ const bridges = [
   serial('b2', 'Inverter', 'COM7', '9600 8E1', { tcpPort: 2219 }),
   serial('b3', 'Barcode scanner', 'COM9', '9600 8N1', { tcpPort: 2220, state: 'WaitingDevice', deviceOpen: false, problem: { code: 'serial.portMissing' } }),
   serial('b4', 'A very long device name that has to be cut off somewhere', '/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A50285BI-if00-port0', '1500000 8N1', { tcpPort: 2221, state: 'Connected', client: 'engineering-workstation-with-a-long-name', clientKind: 'remote', clientSince: ago(95), fromDevice: 1 << 20, toDevice: 2048, rateFromDevice: 130000, rateToDevice: 90 }),
-  serial('b5', 'Energy meter', 'rfc2217://meter-gateway.plant-network.example:2217', '9600 8E1', { tcpPort: 2224 }),
+  serial('b5', 'Energy meter', 'rfc2217://meter-gateway.plant-network.example:2217', '9600 8E1', { tcpPort: 2224, virtual: true, virtualPort: 'COM12' }),
   serial('b6', 'Scale', 'socket://192.168.10.10:4001', '9600 8N1', { tcpPort: 2225, active: '', state: 'WaitingDevice', deviceOpen: false, problem: { code: 'serial.unreachable', args: { address: '192.168.10.10:4001' }, detail: 'connection refused' } }),
 ]
 const demoSerials = ['b1', 'b2', 'b3']

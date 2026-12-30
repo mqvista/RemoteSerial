@@ -205,6 +205,7 @@ func normalizeBridge(b *config.Bridge) {
 			b.Port, b.Match = scheme+strings.ToLower(strings.TrimSpace(strings.TrimSuffix(b.Port[n:], "/"))), nil
 		}
 	}
+	b.Virtual = b.Virtual && b.Network()
 	b.Parity = strings.ToUpper(strings.TrimSpace(b.Parity))
 	if b.Parity == "" {
 		b.Parity = "N"

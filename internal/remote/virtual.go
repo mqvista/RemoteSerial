@@ -2,8 +2,6 @@ package remote
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"strings"
 	"sync"
 
@@ -96,7 +94,7 @@ func (v *virtual) set(change func()) {
 func (v *virtual) run(ctx context.Context) {
 	vserial.Run(ctx, vserial.Options{
 		Name:   strings.TrimSpace("RemoteSerial " + v.f.Name),
-		Serial: virtualSerial(v.l.saved.ID, v.f.Device),
+		Serial: vserial.SerialNumber(v.l.saved.ID, v.f.Device),
 		Log:    v.l.m.o.Log.With("remote", v.l.saved.ID, "serial", v.f.Device),
 		Open: func(ctx context.Context, onModem func(rfc2217.ModemStatus)) (vserial.Remote, error) {
 			c, err := v.l.openTarget(ctx, link.Hello{Target: link.TargetSerial, ID: v.f.Device, Form: link.FormControl})
@@ -115,10 +113,4 @@ func (v *virtual) run(ctx context.Context) {
 		v.set(func() { v.name, v.missing = name, err })
 	})
 	v.set(func() { v.name, v.open = "", false })
-}
-
-// virtualSerial 是虚拟设备的 USB 序列号。同一台远端的同一个串口始终相同，系统据此沿用原来的 COM 号。
-func virtualSerial(remote, device string) string {
-	sum := sha256.Sum256([]byte(remote + "/" + device))
-	return "RS" + strings.ToUpper(hex.EncodeToString(sum[:6]))
 }

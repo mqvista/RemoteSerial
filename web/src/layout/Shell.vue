@@ -95,7 +95,7 @@ provide(menuKey, { narrow, open, show })
           :to="{ name: 'serial', params: { id: b.id } }"
           icon="serial"
           :label="bridgeName(b)"
-          :meta="['stopped', 'absent', 'error'].includes(serialUse(b)) ? useText(b) : bridgePort(b)"
+          :meta="['stopped', 'absent', 'error'].includes(serialUse(b)) ? useText(b) : virtualName(b.virtualPort) || bridgePort(b)"
           :off="['stopped', 'absent', 'error'].includes(serialUse(b))"
         />
         <TreeLink

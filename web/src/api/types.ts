@@ -111,6 +111,10 @@ export interface BridgeStatus {
   rateFromDevice?: number // 最近一秒的速率（字节/秒）
   rateToDevice?: number
   problem?: MsgPayload
+  virtual?: boolean // 网络串口：另在本机给出虚拟串口
+  virtualPort?: string
+  virtualOpen?: boolean
+  virtualProblem?: MsgPayload
 }
 
 export interface PortMatch {
@@ -135,6 +139,7 @@ export interface BridgeConfig {
   idleTimeoutSec: number
   disconnectOnUnplug?: boolean // 设备拔出时断开客户端，设备不在时拒绝新连接
   openOnConnect?: boolean // 有客户端连上才打开串口
+  virtual?: boolean // 网络串口：另在本机给出虚拟串口
   enabled: boolean
 }
 

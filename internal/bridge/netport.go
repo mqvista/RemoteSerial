@@ -30,6 +30,7 @@ type netPort struct {
 
 	mu    sync.Mutex
 	modem serial.ModemStatusBits
+	mode  rfc2217.Mode // 已送出的参数
 }
 
 // rawPort 是只传原始数据的网络串口。参数与控制线由对方决定，要求改动时不理会。
@@ -98,6 +99,7 @@ func (p *netPort) start(c net.Conn, mode rfc2217.Mode, dtr, rts bool, log *slog.
 	if err := p.Negotiate(netAgreeTimeout); err != nil {
 		return err
 	}
+	p.mode = mode
 	return errors.Join(p.NoFlowControl(), p.Client.SetMode(mode), p.SetLines(dtr, rts), p.WatchModem())
 }
 
@@ -115,7 +117,18 @@ func (p *netPort) GetModemStatusBits() (*serial.ModemStatusBits, error) {
 	return &m, nil
 }
 
-func (p *netPort) SetMode(m *serial.Mode) error { return p.Client.SetMode(netMode(m)) }
+// SetMode 只在参数有变化时送出：使用者的四项参数是分开来的，每项都会带着全部参数调用一次。
+func (p *netPort) SetMode(m *serial.Mode) error {
+	mode := netMode(m)
+	p.mu.Lock()
+	same := mode == p.mode
+	p.mode = mode
+	p.mu.Unlock()
+	if same {
+		return nil
+	}
+	return p.Client.SetMode(mode)
+}
 
 func (p *netPort) Break(d time.Duration) error {
 	if err := p.Client.Break(true); err != nil {

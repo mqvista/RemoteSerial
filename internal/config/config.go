@@ -214,6 +214,8 @@ type Bridge struct {
 	DisconnectOnUnplug bool `json:"disconnectOnUnplug,omitempty"`
 	// OpenOnConnect：有客户端连上才打开串口，客户端断开即关闭，平时让给其他程序使用
 	OpenOnConnect bool `json:"openOnConnect,omitempty"`
+	// Virtual：网络串口另在本机给出虚拟串口（R-011、R-017）；本机的串口没有
+	Virtual bool `json:"virtual,omitempty"`
 }
 
 // 网络串口的 Port 的开头，其后是主机:端口，写法与 pyserial 相同（R-017）。
