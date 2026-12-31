@@ -43,14 +43,18 @@ const binds = computed(() => {
   return [{ value: '', label: m('ui.all') }, ...list]
 })
 
+// 每次状态推送都重新读取，本机的 IP 变了才跟得上；读到之前保留原来的内容，不闪烁
 const addresses = ref<string[]>([])
 watch(
-  () => [state.value?.state, state.value?.listen, state.value?.fingerprint],
-  async () => {
-    addresses.value = []
-    if (state.value?.state !== 'online') return
+  state,
+  async (now) => {
+    if (now?.state !== 'online') {
+      addresses.value = []
+      return
+    }
     try {
-      addresses.value = (await api.channelAddress('direct')).addresses
+      const list = (await api.channelAddress('direct')).addresses
+      if (state.value?.state === 'online') addresses.value = list
     } catch {
       // 通道刚关闭
     }

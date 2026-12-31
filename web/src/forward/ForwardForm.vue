@@ -17,7 +17,8 @@ const f = defineModel<ForwardDraft>({ required: true })
 
 const testing = ref(false)
 const result = ref<ProbeResult | null>(null)
-watch(() => [f.value.target, f.value.protocol], () => (result.value = null))
+// 分开列出：合成一个数组的话，每次状态推送都算作变化，测试结果随即消失
+watch([() => f.value.target, () => f.value.protocol], () => (result.value = null))
 async function test() {
   testing.value = true
   result.value = null
