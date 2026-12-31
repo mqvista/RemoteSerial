@@ -82,11 +82,14 @@ func (s *Shell) Open() {
 	}
 }
 
-// Visible 返回窗口是不是开着，更新后的重启据此决定要不要再打开它。
+// Visible 返回窗口是不是开着，更新后的重启据此决定要不要再打开它。最小化的不算：重新打开会弹到最前。
 func (s *Shell) Visible() (visible, known bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.hwnd == 0 {
+		return false, true
+	}
+	if min, _, _ := procIsIconic.Call(s.hwnd); min != 0 {
 		return false, true
 	}
 	v, _, _ := procIsWindowVisible.Call(s.hwnd)

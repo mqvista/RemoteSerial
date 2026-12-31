@@ -215,6 +215,9 @@ func GetStatus(o Options) Status {
 	return st
 }
 
+// RefreshTask 把旧版本建立的登录后启动任务改成现在的写法；没有任务时什么也不做。
+func RefreshTask(o Options) error { return refreshTask(o) }
+
 // Run 直接执行动作，要求调用方已具备所需权限。
 func Run(o Options, action string) error {
 	if !ValidAction(action) {

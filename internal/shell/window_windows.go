@@ -33,10 +33,6 @@ const (
 	timerReady  = 2
 	timerIdle   = 3
 
-	wmApp         = 0x8000
-	msgOpen       = wmApp + 1 // 打开或前置
-	msgQuit       = wmApp + 2
-	msgCoreReady  = wmApp + 3 // core 已开始监听；wParam 是第几次载入
 	blankPage     = "about:blank"
 	windowClass   = "rsagent"
 	webHostClass  = "rsagent-web"
@@ -48,6 +44,7 @@ const (
 var (
 	gdi32                      = windows.NewLazySystemDLL("gdi32.dll")
 	procRegisterClassExW       = user32.NewProc("RegisterClassExW")
+	procRegisterWindowMessageW = user32.NewProc("RegisterWindowMessageW")
 	procDefWindowProcW         = user32.NewProc("DefWindowProcW")
 	procGetMessageW            = user32.NewProc("GetMessageW")
 	procTranslateMessage       = user32.NewProc("TranslateMessage")
@@ -123,9 +120,23 @@ type window struct {
 	quitting bool
 }
 
+// 发给窗口的消息，编号由系统按名称分配。不用 WM_APP 起的固定编号：别的程序也常用它们，广播时会送到这里，窗口就自己弹出来。
+var (
+	msgOpen      uintptr // 打开或前置
+	msgQuit      uintptr
+	msgCoreReady uintptr // core 已开始监听；wParam 是第几次载入
+)
+
+func registerMessage(name string) uintptr {
+	n, _ := windows.UTF16PtrFromString(name)
+	id, _, _ := procRegisterWindowMessageW.Call(uintptr(unsafe.Pointer(n)))
+	return id
+}
+
 var (
 	current       *window // 同一时刻只有一个
 	registerClass = sync.OnceFunc(func() {
+		msgOpen, msgQuit, msgCoreReady = registerMessage("rsagent.open"), registerMessage("rsagent.quit"), registerMessage("rsagent.coreReady")
 		var inst windows.Handle
 		_ = windows.GetModuleHandleEx(0, nil, &inst)
 		const idcArrow = 32512

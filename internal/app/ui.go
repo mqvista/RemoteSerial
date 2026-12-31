@@ -62,6 +62,9 @@ func RunUI(ctx context.Context, o Options) error {
 		absent = state == coreNone
 	}
 	update.CleanupApplied(paths.DataDir, buildinfo.Version)
+	go func() { // 没有权限修改时照旧，不影响使用
+		_ = deploy.RefreshTask(deploy.Options{ExePath: currentExe(), DataDir: paths.DataDir, Listen: listen})
+	}()
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()

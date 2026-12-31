@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 	"unicode/utf16"
+	"unicode/utf8"
 	"unsafe"
 
 	"github.com/kardianos/service"
@@ -111,11 +112,16 @@ func taskInstall(o Options) error {
 	if isElevated() {
 		runLevel = "HighestAvailable"
 	}
-	args := "ui --data-dir " + quoteArg(o.DataDir)
+	return taskCreate(taskName, taskXML(o, u.Username, runLevel))
+}
+
+// taskXML 是任务的定义。每 5 分钟运行一次，所以要带 --background：程序已在运行时，不带它会唤起窗口。
+func taskXML(o Options, userName, runLevel string) string {
+	args := "ui --background --data-dir " + quoteArg(o.DataDir)
 	if o.Listen != "" {
 		args += " --listen " + o.Listen
 	}
-	xml := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-16"?>
+	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
     <Description>RemoteSerial Agent: starts at user logon and checks every 5 minutes; does not start a second copy if already running</Description>
@@ -166,19 +172,55 @@ func taskInstall(o Options) error {
     </Exec>
   </Actions>
 </Task>
-`, xmlEscape(taskName), xmlEscape(u.Username), xmlEscape(u.Username), runLevel,
+`, xmlEscape(taskName), xmlEscape(userName), xmlEscape(userName), runLevel,
 		xmlEscape(o.ExePath), xmlEscape(args), xmlEscape(filepath.Dir(o.ExePath)))
+}
 
+func taskCreate(name, xml string) error {
 	tmp := filepath.Join(os.TempDir(), "rsagent-task.xml")
 	if err := os.WriteFile(tmp, utf16LE(xml), 0o644); err != nil {
 		return err
 	}
 	defer os.Remove(tmp)
-	out, err := runHidden("schtasks", "/Create", "/TN", taskName, "/XML", tmp, "/F")
+	out, err := runHidden("schtasks", "/Create", "/TN", name, "/XML", tmp, "/F")
 	if err != nil {
 		return fmt.Errorf("schtasks create failed: %s", strings.TrimSpace(decodeConsole(out)))
 	}
 	return nil
+}
+
+// refreshTask 给 0.12 及更早版本建立的任务补上 --background，其余设置不变。
+func refreshTask(o Options) error {
+	out, err := runHidden("schtasks", "/Query", "/TN", taskName, "/XML")
+	if err != nil {
+		return nil // 没有任务，或无权查看
+	}
+	xml, changed := backgroundTask(decodeConsole(out), o.ExePath)
+	if !changed {
+		return nil
+	}
+	return taskCreate(taskName, xml)
+}
+
+// backgroundTask 在启动 exe 的任务定义里加上 --background；不需要或不能改时返回 false。
+func backgroundTask(xml, exe string) (string, bool) {
+	const open = "<Arguments>ui"
+	_, body, _ := strings.Cut(xml, "?>")
+	if strings.ContainsAny(body, "?"+string(utf8.RuneError)) {
+		return "", false // schtasks 按系统代码页输出，写不出的字符成了问号，写回去会改坏路径
+	}
+	// 启动的是另一份程序时不动：它可能是不认识这个参数的旧版本
+	_, rest, _ := strings.Cut(body, "<Command>")
+	command, _, _ := strings.Cut(rest, "</Command>")
+	if !strings.EqualFold(command, xmlEscape(exe)) {
+		return "", false
+	}
+	_, rest, found := strings.Cut(body, open)
+	args, _, _ := strings.Cut(rest, "</Arguments>")
+	if !found || (args != "" && args[0] != ' ') || strings.Contains(args, "--background") {
+		return "", false
+	}
+	return strings.Replace(xml, open, open+" --background", 1), true
 }
 
 func taskRemove() error {
